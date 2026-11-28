@@ -5,6 +5,7 @@ Références : règles Capstone, client public BGA Gaia Project 260921-2211
 (modules gpj-actions, map, bonusTiles, research, factions, ui).
 """
 import json
+import sys
 from argparse import ArgumentParser
 from itertools import islice
 from conversions import Conversions
@@ -42,7 +43,7 @@ def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
-def analyze(d, projections=None):
+def analyze(d, projections=None, diagnostics=None):
     pid = str(d['gamestate']['active_player'])
     p = d['players'][pid]
     board = d['board']
@@ -366,7 +367,7 @@ def analyze(d, projections=None):
         famille = 'Agrandir l’alliance Ivits' if race==8 and any(
             str(b['playerId'])==pid and b.get('isPartOfFed')
             for h in cells for b in h['buildings']) else 'Alliance avec satellites'
-        for buildings, satellites in federations_with_satellites(d,pid,distance):
+        for buildings, satellites in federations_with_satellites(d,pid,distance,diagnostics):
             structures = ' + '.join(map(str,buildings))
             trajet = ' + '.join(map(str,satellites))
             nombre = len(satellites)
@@ -517,7 +518,10 @@ if __name__=='__main__':
             print((' → '.join(chemin) or 'Aucune conversion')+' · '+etat.description())
         raise SystemExit
     projections={}
-    results=analyze(data,projections)
+    diagnostics=[]
+    results=analyze(data,projections,diagnostics)
+    for message in diagnostics:
+        print(message, file=sys.stderr)
     coups=[(g,row) for g,rows in results.items() for row in rows]
     def options(group,row):
         projet=projections[group,row[0]]

@@ -159,7 +159,7 @@ byId('import').onchange=async e=>{
     section.open=Object.keys(data.moves).length===1;
     byId('imported').append(section);count+=choices.length;
    }
-   status.textContent=header+' — '+count+' choix calculés.';
+   status.textContent=header+' — '+count+' choix calculés.'+(data.diagnostics?.length?' '+data.diagnostics.join(' '):'');
   };
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}

@@ -21,7 +21,8 @@ from analyse import analyze
 from boosters import description
 position = json.loads(export_bga)
 p = position['players'][str(position['gamestate']['active_player'])]
-json.dumps({'moves': analyze(position), 'booster': description(int(p.get('boosterId') or 0), p,
+diagnostics = []
+json.dumps({'moves': analyze(position, diagnostics=diagnostics), 'diagnostics': diagnostics, 'booster': description(int(p.get('boosterId') or 0), p,
            bool(position['board'].get('config', {}).get('lostFleet')))})
 `);
     postMessage(JSON.parse(result));

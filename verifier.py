@@ -254,3 +254,20 @@ assert not analyze(case).get('Projet Gaia')
 p['research'][4]=1
 assert analyze(case).get('Projet Gaia')
 print('Les 30 avancements et les variantes Économie de la Flotte perdue sont vérifiés.')
+
+# Cinq satellites nécessaires. Tester le paiement standard et celui des Ivits.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+case['map']={str(q):{'0':hexagone(q)} for q in range(8)}
+for q, bat in [(0,9),(1,5),(7,5)]:
+    case['map'][str(q)]['0']=hexagone(q,1,[(pid,bat)])
+p.update(gold=0,ore=0,qic=0,knowledge=0,power=[0,5,0,0])
+assert any(cost=='5 jetons' for _,cost,_ in analyze(case)['Alliance avec satellites'])
+p['power']=[0,4,0,0]
+assert not analyze(case).get('Alliance avec satellites')
+p.update(raceId=8,qic=5)
+assert any(cost=='5 QIC' for _,cost,_ in analyze(case)['Alliance avec satellites'])
+p['qic']=4
+assert not analyze(case).get('Alliance avec satellites')
+print('Alliances à cinq satellites, paiements et fonds insuffisants vérifiés.')

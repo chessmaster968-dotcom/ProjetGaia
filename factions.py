@@ -1,4 +1,5 @@
 """Règles de faction appliquées à l'état BGA du joueur actif."""
+from collections import deque
 from functools import lru_cache
 from conversions import Conversions
 
@@ -70,8 +71,8 @@ def federation_without_satellites(d,pid,distance):
             yield ' + '.join(f"({h['q']}, {h['r']})" for h,_ in cluster)
 
 
-def federations_with_satellites(d, pid, distance):
-    """Cherche les itinéraires minimaux jusqu'à quatre satellites."""
+def federations_with_satellites(d, pid, distance, diagnostics=None):
+    """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
     p = d['players'][pid]
     cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
     existing = {key for key, h in cells.items() if any(
@@ -98,6 +99,20 @@ def federations_with_satellites(d, pid, distance):
              if key not in blocked and not h['planetType']
              and all(str(b['playerId']) != pid and b['buildingId'] in (1,3)
                      for b in h['buildings'])}
+    satellites_poses = sum(
+        str(b['playerId']) == pid and b['buildingId'] == 1
+        for h in cells.values() for b in h['buildings'])
+    maximum = min(len(space), max(0, 25-satellites_poses))
+    flotte = bool(d['board'].get('config', {}).get('lostFleet'))
+    conversions = Conversions(p, flotte)
+    ivits = p['raceId'] == 8
+
+    def cout(nombre):
+        return (0,0,0,nombre if ivits else 0,0,0 if ivits else nombre,0)
+
+    while maximum and not conversions.possible(conversions.depart, cout(maximum)):
+        maximum -= 1
+
     allowed = space | pieces.keys() | (existing if extension_ivits else set())
     offsets = ((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
     neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in offsets} & allowed
@@ -111,21 +126,50 @@ def federations_with_satellites(d, pid, distance):
             nodes |= added
         return frozenset(nodes)
 
+    # Distance en nouveaux satellites vers chaque bâtiment. Les bâtiments traversés
+    # sont gratuits, ce qui donne une borne optimiste pour écarter les branches.
+    distances = {}
+    for cible in pieces:
+        distances[cible] = {cible: 0}
+        file = deque([cible])
+        while file:
+            noeud = file.popleft()
+            cout_noeud = int(noeud in space)
+            distance_suivante = distances[cible][noeud] + cout_noeud
+            for voisin in neighbors[noeud]:
+                if distance_suivante < distances[cible].get(voisin, maximum+1):
+                    distances[cible][voisin] = distance_suivante
+                    (file.append if cout_noeud else file.appendleft)(voisin)
+
     frontier = ({grow_buildings(set(existing))} if extension_ivits
                 else {grow_buildings({key}) for key in pieces})
     winners = {}
-    for cost in range(5):
+    limite_frontiere = 2_000
+    for cost in range(maximum+1):
+        if not frontier:
+            break
         following = set()
-        for connected in frontier:
+        for connected in sorted(frontier, key=sorted):
             buildings = connected & pieces.keys()
             satellites = connected & space
             if sum(pieces[key] for key in buildings) >= threshold:
                 routes = winners.setdefault(frozenset(buildings), [])
                 if not routes or len(routes[0]) == cost:
                     routes.append(satellites)
-            elif cost < 4:
-                for target in adjacent(connected) & space - connected:
+            elif cost < maximum and len(following) <= limite_frontiere:
+                restant = maximum-cost
+                if sum(pieces[key] for key, couts in distances.items()
+                       if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
+                    continue
+                for target in sorted(adjacent(connected) & space - connected):
                     following.add(grow_buildings(set(connected) | {target}))
+                    if len(following) > limite_frontiere:
+                        break
+        if len(following) > limite_frontiere:
+            if diagnostics is not None:
+                diagnostics.append(f'Alliances : recherche complète jusqu’à {cost} satellite(s). '
+                                   'Les trajets plus longs peuvent manquer.')
+            break
         frontier = following
     for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
         for satellites in sorted(routes, key=sorted):
