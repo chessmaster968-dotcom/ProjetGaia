@@ -63,7 +63,7 @@ def analyze(d, projections=None):
         return offres
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -91,6 +91,8 @@ def analyze(d, projections=None):
                 tuile=BOOSTERS.get(booster)
                 bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
                 label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
+            elif pv_action:
+                label+=f' · +{pv_action+vp} PV ({pv_action} pour l’action, {vp} de bonus)'
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
@@ -328,6 +330,12 @@ def analyze(d, projections=None):
         add('Recherche',TRACKS[track-1],k=4,track=track,events={'recherche':1})
         if 15 in types_visites and free(41):
             add('Recherche via Éclipse',TRACKS[track-1],k=2,power=3,track=track,events={'recherche':1})
+    if (not fleet and free(6)) or (fleet and 15 in types_visites and free(32)):
+        base=2 if fleet else 3
+        types=metrics['types']
+        origine='Éclipse' if fleet else 'plateau de recherche'
+        add('Action QIC',f'{origine} · {base} PV + 1 par type de planète colonisé ({types})',
+            q=2,events={'action QIC':1},pv_action=base+types)
     if not fleet and free(10):
         tech_choices('Technologie QIC','Acquérir',q=4)
     if 17 in types_visites and free(34):

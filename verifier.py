@@ -68,3 +68,28 @@ after=result['players'][pid]
 assert after['techs'][0]['isCovered'] and not after['fedTiles'][0]['isGreen']
 assert after['research'][2]==p['research'][2]+1
 assert advanced not in [tile for tile,_,_ in technologies(result,pid)[0]]
+
+# Le plateau de base et l’Éclipse ont deux cases distinctes de score par type.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+board=case['board']
+p.update(qic=2, power=[0,0,0,0], ore=0, knowledge=0)
+board['usedActions'][6]=board['usedActions'][32]=0
+assert not analyze(case).get('Action QIC')  # Seul le Crépuscule a été exploré.
+eclipse=next(ship for ship in board['lostFleet']['ships'] if ship['type']==15)
+eclipse['playerIds'].append(int(pid))
+assert '+3 PV (3 pour l’action' in analyze(case)['Action QIC'][0][0]
+p['artifacts']=[1]
+p['techs']=[{'techId':35,'isCovered':0,'isActionUsed':0}]
+assert '+8 PV (4 pour l’action, 4 de bonus)' in analyze(case)['Action QIC'][0][0]
+board['usedActions'][32]=2
+assert not analyze(case).get('Action QIC')
+board['config']['lostFleet']=False
+p.update(artifacts=[],techs=[])
+assert '+4 PV (4 pour l’action' in analyze(case)['Action QIC'][0][0]
+p['qic']=1
+assert not analyze(case).get('Action QIC')
+p.update(qic=2)
+board['usedActions'][6]=2
+assert not analyze(case).get('Action QIC')
