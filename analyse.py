@@ -26,6 +26,15 @@ ALLIANCE_REWARDS = {
     14: (4, '2 minerais et 1 QIC'), 15: (8, '8 crédits'),
     16: (4, '4 connaissances'), 17: (7, '1 jeton en bol III et 2 jetons en bol I'),
 }
+TERRAFORM_COST = (3,3,2,1,1,1)
+NAVIGATION_RANGE = (1,1,2,2,3,4)
+GAIA_COST = (0,6,6,4,3,3)
+ECONOMY_INCOME = ('', '2 crédits et charge 1', '1 minerai, 2 crédits et charge 2',
+                  '1 minerai, 3 crédits et charge 3', '2 minerais, 4 crédits et charge 4')
+FLEET_ECONOMY_INCOME = {
+    False: ('1 minerai, 2 crédits et charge 3', '2 minerais, 2 crédits et charge 2'),
+    True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
+}
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
 from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power
 
@@ -78,22 +87,59 @@ def analyze(d, projections=None):
         if payment is not None:
             path, depart=payment
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
-            events=events or {}
-            vp=bonus_manche(board,events)
-            if track and p['research'][track]==4:
-                label+=' · retourner une tuile Alliance verte'
+            events=dict(events or {})
+            nouveaux_jetons=0
+            if track:
+                niveau=p['research'][track]+1
+                if niveau==5:
+                    label+=' · retourner une tuile Alliance verte'
                 if track==1:
-                    tuile=int(board.get('bonusFedToken') or 0)
-                    if tuile:
-                        points, gain=ALLIANCE_REWARDS.get(tuile,(0,''))
-                        if tuile in (2,14) and not qic_income(p):
-                            gain=gain.replace('1 QIC','1 minerai (Gleens)')
-                        effets=' et '.join(filter(None,[f'{points} PV' if points else '',gain]))
-                        label+=f' · Terraformation 5 : gagner la tuile Alliance {tuile}'
-                        if effets:
-                            label+=f' ({effets})'
-                elif track==2:
-                    label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
+                    label+=f' · coût par étape : {TERRAFORM_COST[niveau]} minerai(s)'
+                    if niveau in (1,4):
+                        label+=' · +2 minerais'
+                    if niveau==5:
+                        tuile=int(board.get('bonusFedToken') or 0)
+                        if tuile:
+                            points, gain=ALLIANCE_REWARDS.get(tuile,(0,''))
+                            if tuile in (2,14) and not qic_income(p):
+                                gain=gain.replace('1 QIC','1 minerai (Gleens)')
+                            effets=' et '.join(filter(None,[f'{points} PV' if points else '',gain]))
+                            label+=f' · Terraformation 5 : gagner la tuile Alliance {tuile}'
+                            if effets:
+                                label+=f' ({effets})'
+                            pv_action+=points
+                            events['alliance']=events.get('alliance',0)+1
+                if track==2:
+                    label+=f' · portée de base : {NAVIGATION_RANGE[niveau]}'
+                    if niveau==5:
+                        label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
+                qic_gagnes=(1,1,2,2,4)[niveau-1] if track==3 else int(track==2 and niveau in (1,3))
+                if qic_gagnes:
+                    unite='QIC' if qic_income(p) else 'minerai(s) (Gleens)'
+                    label+=f' · +{qic_gagnes} {unite}'
+                if track==4:
+                    label+=f' · coût d’un projet Gaia : {GAIA_COST[niveau]} jetons'
+                    if niveau in (1,3,4):
+                        label+=' · +1 gaiaformeur'
+                    elif niveau==2:
+                        nouveaux_jetons=3
+                        label+=' · +3 jetons en bol I'
+                    elif niveau==5:
+                        pv_action+=4+sum(h['planetType']==8 for h,_ in colonies)
+                        label+=' · 4 PV + 1 par planète Gaia avec une structure'
+                if track==5:
+                    if niveau==5:
+                        label+=' · +3 minerais et +6 crédits · fin du revenu de cette piste'
+                    else:
+                        revenu=ECONOMY_INCOME[niveau]
+                        if fleet and niveau in (3,4):
+                            overlay=bool((board.get('lostFleet') or {}).get('economyResearch'))
+                            revenu=FLEET_ECONOMY_INCOME[overlay][niveau-3]
+                        label+=f' · revenu de la piste : {revenu}'
+                if track==6:
+                    label+=(' · +9 connaissances · fin du revenu de cette piste' if niveau==5
+                            else f' · revenu de la piste : {niveau} connaissance(s)')
+            vp=bonus_manche(board,events)
             if tech==40:
                 label+=' · mine bonus immédiate : construction gratuite et jusqu’à 2 étapes offertes'
             elif tech==42:
@@ -123,13 +169,13 @@ def analyze(d, projections=None):
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
-            if charge or pierre_gaia or group=='Explorer':
+            if charge or nouveaux_jetons or pierre_gaia or group=='Explorer':
                 if gaia_itars:
                     depart=replace(depart,gaia=depart.gaia-4)
                 if pierre_gaia:
                     depart=replace(depart,pierre=0)
                 multiplicateur=2 if race==13 and pi else 1
-                fins=sorted({etat.charger(charge,priorite)[0]
+                fins=sorted({replace(etat,i=etat.i+nouveaux_jetons).charger(charge,priorite)[0]
                              for etat in depart.payer(power,tokens,multiplicateur)
                              for priorite in (False,True)})
                 if not fins:
@@ -236,7 +282,7 @@ def analyze(d, projections=None):
     tink=p.get('activeTinkerTokenId',0)
     if race==15 and pi and special_ready and tink in (1,4):
         modes.append(('Bricolage',45,0,{1:1,4:3}[tink],0,0))
-    reach=[1,1,2,2,3,4][p['research'][2]]+int(any(
+    reach=NAVIGATION_RANGE[p['research'][2]]+int(any(
         t['techId']==41 and not t.get('isCovered') for t in p['techs']))
     def range_cost(h,bonus=0):
         dist=min((distance(h,a) for a in origins),default=999)
@@ -265,7 +311,7 @@ def analyze(d, projections=None):
             if steps and terra==0 and not bonus_mine: continue
             if action==36 and (pt!=11 or shared): continue
             asteroid=pt==11 and not shared
-            ore=int(not asteroid and not gratuite)+[3,3,2,1,1,1][p['research'][1]]*max(0,terra-steps)
+            ore=int(not asteroid and not gratuite)+TERRAFORM_COST[p['research'][1]]*max(0,terra-steps)
             qic=0 if gaiaformed else range_cost(h,extra)
             if pt==8 and not shared and not gaiaformed:
                 if race==4: ore+=1
@@ -301,8 +347,9 @@ def analyze(d, projections=None):
                         q=range_cost(h),power=2,formers=1)
                 if mode=='Portée normale' and booster==14 and free(15):
                     add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1)
-                n=[6,6,6,4,3,3][p['research'][4]]
-                add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1)
+                n=GAIA_COST[p['research'][4]]
+                if n:
+                    add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1)
             if kind in {s['type'] for s in ships} and not any(s['type']==kind for s in visited):
                 vp=7 if race==10 else 5
                 if p.get('numShuttles',0) and p['score']>=vp and (race!=5 or p['race5brainstonePos']>0):

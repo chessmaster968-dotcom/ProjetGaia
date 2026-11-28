@@ -222,3 +222,35 @@ for famille in ('Amélioration','Comptoir via Rébellion'):
 assert compteurs(case,pid)[1]['mines']==1
 from factions import structure_power
 assert structure_power(p,mine,mine['buildings'][0])==1
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(knowledge=4,fedTiles=[{'fedTokenId':3,'isGreen':1}])
+case['board']['bonusFedToken']=4
+attendus=[
+    ['+2 minerais','coût par étape : 2','coût par étape : 1','+2 minerais','7 pour l’action'],
+    ['+1 QIC','portée de base : 2','+1 QIC','portée de base : 3','Planète perdue'],
+    ['+1 QIC','+1 QIC','+2 QIC','+2 QIC','+4 QIC'],
+    ['+1 gaiaformeur','+3 jetons en bol I','+1 gaiaformeur','+1 gaiaformeur','4 pour l’action'],
+    ['2 crédits et charge 1','1 minerai, 2 crédits et charge 2','revenu de la piste',
+     'revenu de la piste','+3 minerais et +6 crédits'],
+    ['1 connaissance(s)','2 connaissance(s)','3 connaissance(s)','4 connaissance(s)','+9 connaissances']
+]
+from analyse import TRACKS
+for colonne, effets in enumerate(attendus,1):
+    for niveau, effet in enumerate(effets):
+        p['research']=[0]*7
+        p['research'][colonne]=niveau
+        options=analyze(case)['Recherche']
+        assert any(label.startswith(TRACKS[colonne-1]+' ·') and effet in label for label,_,_ in options), (colonne,niveau)
+for overlay, revenu in [(0,'2 crédits et charge 3'),(1,'3 crédits et 1 PV')]:
+    case['board']['lostFleet']['economyResearch']=overlay
+    p['research'][5]=2
+    assert any(revenu in label for label,_,_ in analyze(case)['Recherche'])
+p['research']=[0]*7
+p.update(numAvailGaiaformers=1,power=[0,6,0,0],qic=4)
+assert not analyze(case).get('Projet Gaia')
+p['research'][4]=1
+assert analyze(case).get('Projet Gaia')
+print('Les 30 avancements et les variantes Économie de la Flotte perdue sont vérifiés.')
