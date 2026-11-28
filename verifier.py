@@ -93,3 +93,35 @@ assert not analyze(case).get('Action QIC')
 p.update(qic=2)
 board['usedActions'][6]=2
 assert not analyze(case).get('Action QIC')
+
+# Chaque case de vaisseau disparaît lorsque son action partagée est consommée.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+board=case['board']
+p.update(gold=15,ore=10,knowledge=8,qic=6,power=[0,0,0,6],numAvailGaiaformers=1,
+         fedTiles=[{'fedTokenId':4,'isGreen':0},{'fedTokenId':11,'isGreen':1}],
+         techs=[{'techId':30,'coveredTechId':3,'isCovered':0,'isActionUsed':0}])
+for ship in board['lostFleet']['ships']:
+    ship['playerIds']=[int(pid)]
+cases=[h for row in case['map'].values() for h in row.values()]
+for typ in (9,11):
+    cible=next(h for h in cases if not h['buildings'] and h['planetType'] and h['planetType']<9)
+    cible['planetType']=typ
+actions={30:'Alliance via Crépuscule',31:'Action QIC via T. F. Mars',32:'Action QIC',
+         33:'Échange via Rébellion',34:'Technologie via Rébellion',35:'Mine via T. F. Mars',
+         36:'Astéroïde via Éclipse',37:'Mine via le Crépuscule',38:'Projet Gaia via T. F. Mars',
+         39:'Laboratoire via Crépuscule',40:'Comptoir via Rébellion',41:'Recherche via Éclipse'}
+for index in actions:
+    board['usedActions'][index]=0
+options=analyze(case)
+assert '7 pour l’action' in options[actions[30]][0][0]
+assert options[actions[30]][0][1]=='3 QIC'
+assert '3 pour l’action' in options[actions[31]][0][0]
+assert all('2 puissance' in cost and 'jetons' not in cost for _,cost,_ in options[actions[38]])
+for index,famille in actions.items():
+    assert options.get(famille), (index,famille)
+    board['usedActions'][index]=2
+    assert not analyze(case).get(famille), (index,famille)
+    board['usedActions'][index]=0
+print('Les douze cases des vaisseaux et leur occupation sont vérifiées.')

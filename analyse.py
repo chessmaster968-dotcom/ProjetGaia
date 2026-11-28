@@ -14,9 +14,18 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, gains_technologie, EFFETS
+from objectifs import bonus_manche, technologies, pistes, compteurs, gains_technologie, EFFETS, STANDARD
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
+ALLIANCE_REWARDS = {
+    1: (12, ''), 2: (8, '1 QIC'), 3: (8, '2 jetons en bol I'),
+    4: (7, '2 minerais'), 5: (7, '2 crédits'), 6: (6, '2 connaissances'),
+    7: (0, '1 minerai, 1 connaissance et 2 crédits'), 10: (12, ''),
+    11: (0, 'gagner une technologie'), 12: (0, 'mine bonus à portée illimitée, terraformation à payer'),
+    13: (0, 'mine bonus avec jusqu’à 3 étapes offertes, portée extensible en QIC'),
+    14: (4, '2 minerais et 1 QIC'), 15: (8, '8 crédits'),
+    16: (4, '4 connaissances'), 17: (7, '1 jeton en bol III et 2 jetons en bol I'),
+}
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
 from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, structure_power
 
@@ -91,7 +100,7 @@ def analyze(d, projections=None):
                 tuile=BOOSTERS.get(booster)
                 bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
                 label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
-            elif pv_action:
+            elif pv_action or events.get('action QIC'):
                 label+=f' · +{pv_action+vp} PV ({pv_action} pour l’action, {vp} de bonus)'
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
@@ -271,6 +280,9 @@ def analyze(d, projections=None):
         if twilight and free(37): range_modes.append(('Crépuscule',3,1))
         for mode,extra,knowledge in range_modes:
             if kind==9 and not h['buildings'] and p['numAvailGaiaformers']:
+                if mode=='Portée normale' and 16 in types_visites and free(38):
+                    add('Projet Gaia via T. F. Mars',xy+' · transformation immédiate',
+                        q=range_cost(h),power=2,formers=1)
                 if mode=='Portée normale' and booster==14 and free(15):
                     add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1)
                 n=[6,6,6,4,3,3][p['research'][4]]
@@ -293,7 +305,7 @@ def analyze(d, projections=None):
         if b==4 and p['buildings']['5']:
             neighbor=any(distance(z,h)<=2 and any(str(u['playerId'])!=pid and u['buildingId']>=4 for u in z['buildings']) for z in cells)
             add('Amélioration','Comptoir '+xy,3 if neighbor else 6,2,construit=h,events={"comptoir":1})
-            if 17 in types_visites and free(40):
+            if h['planetType']!=10 and 17 in types_visites and free(40):
                 add('Comptoir via Rébellion',xy,o=1,power=3,construit=h,events={'comptoir':1})
         if b==5 and p['buildings']['6']:
             if twilight and free(39):
@@ -336,10 +348,33 @@ def analyze(d, projections=None):
         origine='Éclipse' if fleet else 'plateau de recherche'
         add('Action QIC',f'{origine} · {base} PV + 1 par type de planète colonisé ({types})',
             q=2,events={'action QIC':1},pv_action=base+types)
+    if 16 in types_visites and free(31):
+        standard = {int(t['techId']) for t in p['techs'] if int(t['techId']) in STANDARD}
+        standard.update(int(t.get('coveredTechId') or 0) for t in p['techs'])
+        count = len(standard & STANDARD)
+        add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({count}, couvertes incluses)',
+            q=2,events={'action QIC':1},pv_action=2+count)
+    if twilight and free(30):
+        tuiles = sorted({int(t['fedTokenId']) for t in p['fedTiles'] if t.get('fedTokenId')})
+        for tuile in tuiles:
+            if tuile == 11:
+                tech_choices('Alliance via Crépuscule','Réactiver la tuile 11',
+                    q=3,events={'action QIC':1})
+            elif tuile in ALLIANCE_REWARDS:
+                points, gains = ALLIANCE_REWARDS[tuile]
+                if tuile in (2,14) and not qic_income(p):
+                    gains = gains.replace('1 QIC','1 minerai (Gleens)')
+                label = f'Réactiver la tuile {tuile}'
+                if gains:
+                    label += f' · {gains}'
+                add('Alliance via Crépuscule',label,q=3,events={'action QIC':1},pv_action=points)
+    if 17 in types_visites and free(33):
+        gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
+        add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=2)
     if not fleet and free(10):
         tech_choices('Technologie QIC','Acquérir',q=4)
     if 17 in types_visites and free(34):
-        tech_choices('Technologie via Rébellion','Acquérir',q=3)
+        tech_choices('Technologie via Rébellion','Acquérir',q=3,events={'action QIC':1})
     for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
         if free(index):
             add('Puissance',label,power=pw)
