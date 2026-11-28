@@ -60,7 +60,7 @@ assert len(synthese(case)['manches'])==6
 assert gains_technologie(33,'passage',{'astéroïdes':3})=={'PV':6}
 assert gains_technologie(31,'acquisition',{'secteurs lointains':2})=={'PV':8}
 print('Objectifs, technologies et conditions de la Flotte perdue vérifiés.')
-from objectifs import prendre_avancee
+from objectifs import prendre_avancee, compteurs
 board['advTechs'][6]=advanced
 result=prendre_avancee(case,pid,advanced,1,2,[0])
 assert result['board']['advTechs'][6]==0 and board['advTechs'][6]==advanced
@@ -201,3 +201,24 @@ assert all('Terraformation 5' not in label and 'Navigation 5' not in label
 case['gamestate']['name']='stateGainTech'
 case['board']['techs'][-1]=40
 assert any('mine bonus immédiate' in label for label,_,_ in analyze(case)['Technologie'])
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(gold=10,ore=6,power=[0,0,0,4])
+mine=next(h for row in case['map'].values() for h in row.values()
+          if any(str(b['playerId'])==pid and b['buildingId']==4 for b in h['buildings']))
+xy=f"({mine['q']}, {mine['r']})"
+ship=next(s for s in case['board']['lostFleet']['ships'] if s['type']==17)
+ship['playerIds'].append(int(pid))
+case['board']['usedActions'][40]=0
+avant=analyze(case)
+for famille in ('Amélioration','Comptoir via Rébellion'):
+    assert any(xy in libelle for libelle,_,_ in avant[famille])
+mine['planetType']=10
+apres=analyze(case)
+for famille in ('Amélioration','Comptoir via Rébellion'):
+    assert all(xy not in libelle for libelle,_,_ in apres[famille])
+assert compteurs(case,pid)[1]['mines']==1
+from factions import structure_power
+assert structure_power(p,mine,mine['buildings'][0])==1
