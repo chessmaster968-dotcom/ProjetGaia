@@ -42,3 +42,11 @@ temoin=json.loads(Path(__file__).with_name('coup61.json').read_text())
 r=analyze(temoin)
 assert len(r['Mine via le Crépuscule'])==17 and sum(map(len,r.values()))==83
 print('Conversions en chaîne, paiements alternatifs et 83 choix du coup témoin vérifiés.')
+
+# La décision après l'action principale n'ouvre pas un deuxième tour.
+temoin['gamestate']['name']='stateConvert'
+choix=analyze(temoin)
+assert set(choix)=={'Fin de tour'}
+assert any(nom=='Terminer le tour' for nom,_,_ in choix['Fin de tour'])
+assert any('III vers Gaia' in nom for nom,_,_ in choix['Fin de tour'])
+assert any('6 PV de protoplanète' in nom for lignes in r.values() for nom,_,_ in lignes)

@@ -121,6 +121,13 @@ def analyze(d, projections=None):
                     events={**(events or {}),'recherche':int(bool(track))},tech=tech,cover=cover,track=track,**options)
 
     phase=d['gamestate']['name']
+    if phase=='stateConvert':
+        moteur=Conversions(p,fleet)
+        group='Fin de tour'
+        for label,etat in moteur.transitions(moteur.depart):
+            results[group].append((label,'réserves après conversion : '+etat.description(),'direct'))
+        results[group].append(('Terminer le tour','gratuit','direct'))
+        return results
     if phase in ('stateSetupPlacePI','stateSetupPlaceMine'):
         kind='Institut' if race in (8,15) else 'Mine'
         for h in cells:
@@ -230,6 +237,7 @@ def analyze(d, projections=None):
                 if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
             if race==9 and pi and newtype: label+=' · +3 connaissances'
             if race==16 and pi and newsector: label+=' · +2 crédits et 1 connaissance'
+            if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             if race==4 and pt==8: label+=' · +2 PV Gleens'
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
             add(mode,label,credits,ore,price,qic,pw,formers=int(asteroid and action!=36 and not gratuite),construit=h,
@@ -357,7 +365,7 @@ if __name__=='__main__':
         projet=projections[group,row[0]]
         return moteur.paiements(projet['cout'],projet['vers_gaia'])
     if args.paiements is not None:
-        if not libre or not 1<=args.paiements<=len(coups):
+        if phase=='stateConvert' or not libre or not 1<=args.paiements<=len(coups):
             parser.error('Numéro de coup ou phase incompatible')
         group,row=coups[args.paiements-1]
         print(group+' · '+row[0])
@@ -373,7 +381,7 @@ if __name__=='__main__':
         for row in rows:
             numero+=1
             detail=''
-            if libre:
+            if libre and phase!='stateConvert':
                 projet=projections[group,row[0]]
                 cle=(projet['cout'],projet['vers_gaia'])
                 if cle not in apercus:

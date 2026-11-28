@@ -8,7 +8,10 @@
 </style>
 <main>
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
-<div class="layout">
+<section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
+<input id="import" type="file" accept=".json,application/json"><p id="decision" role="status"></p>
+<div id="imported"></div><button id="example" hidden>Revoir le coup témoin</button></section>
+<div id="witness"><div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
 <svg id="map" aria-label="Carte de la partie"></svg>
 <p class="key"><b>Anneau doré</b> · cible du filtre actif. Le chiffre indique le propriétaire d’une pièce, selon son numéro dans l’export. ◆ indique un vaisseau.</p>
@@ -16,7 +19,7 @@
 <section><h2>Coups calculés</h2><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select>
 <label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select>
 <p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><div class="list" id="moves"></div>
-</section></div><section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></main>
+</section></div><section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -109,6 +112,56 @@ async function load(){
  for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';render()};
  byId('clear').onclick=()=>{selected='';render()};render();
 }
+const phaseLabels={statePlayerTurn:'Choisir une action principale',stateConvert:'Faire une conversion ou terminer le tour',
+ stateSetupChooseBooster:'Choisir un booster initial',stateChargePwr:'Accepter ou décliner la charge',
+ stateIncomeChoice:'Choisir l’ordre des revenus',stateGainTech:'Choisir une technologie',
+ stateResearchAdv:'Choisir une piste de recherche',statePlaceLost:'Placer la planète perdue',
+ stateExtraMineBuild:'Construire la mine bonus ou renoncer'};
+let worker, version=0;
+function resetImport(){
+ version++;
+ worker?.terminate();
+ byId('imported').replaceChildren();
+ byId('decision').textContent='';
+}
+byId('example').onclick=()=>{
+ resetImport();byId('import').value='';byId('witness').hidden=false;
+ byId('position').hidden=false;byId('example').hidden=true;
+};
+byId('import').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ resetImport();const current=version;
+ byId('witness').hidden=true;byId('position').hidden=true;byId('example').hidden=false;
+ const status=byId('decision');
+ try{
+  const source=await file.text();if(version!==current)return;
+  const d=JSON.parse(source),state=d.gamestate;
+  if(!state||!d.players||!d.board)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
+  const player=d.players[state.active_player];
+  const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
+  const header=[player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
+  status.textContent=header+' — Calcul en cours…';
+  if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
+  worker=new Worker('lecteur.js');
+  worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
+  worker.onmessage=({data})=>{
+   if(current!==version)return;
+   if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
+   let count=0;
+   for(const [family,choices] of Object.entries(data.moves)){
+    const section=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent=family+' ('+choices.length+')';section.append(summary);
+    for(const [label,cost,prep] of choices){
+     const row=document.createElement('p');row.textContent=[label,cost,prep].join(' · ');section.append(row);
+    }
+    section.open=Object.keys(data.moves).length===1;
+    byId('imported').append(section);count+=choices.length;
+   }
+   status.textContent=header+' — '+count+' choix calculés.';
+  };
+  worker.postMessage(source);
+ }catch(err){if(current===version)status.textContent=err.message}
+};
 load().catch(()=>{byId('position').textContent='Impossible de charger les fichiers de la partie. Ouvre cette page depuis GitHub Pages.'});
 </script>
 </html>

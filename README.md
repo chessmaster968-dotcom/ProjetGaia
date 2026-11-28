@@ -1,5 +1,9 @@
 # Analyseur Projet Gaia
 
+Sur la page du simulateur, utiliser **Analyser mon export BGA** pour lire le joueur actif, la phase et les coups calculés sur le fichier importé. Le navigateur charge Python (Pyodide) puis analyse le JSON localement. Le bouton **Revoir le coup témoin** ramène à la carte et au rapport préchargés. Une phase inconnue affiche un message et ne reprend pas les coups de l’exemple.
+
+En phase de conversions de fin de tour, chaque ligne présente une première conversion et ses réserves résultantes. On peut également terminer le tour. Pour explorer les chaînes de conversions, utiliser l’option `--conversions`.
+
 Ouvrir coups.md pour la liste calculée du coup 61. Le couple (q, r) identifie une case de la carte BGA. Chaque ligne regroupe les préparations qui conduisent à la même action, sur la même cible, par le même mode. Les différentes actions spéciales de mine sont comptées séparément.
 
 Le fichier analyse.py est la source modifiable en Python 3.10 ou supérieur, sans dépendance. Le fichier coup61.json permet de reproduire les calculs.
