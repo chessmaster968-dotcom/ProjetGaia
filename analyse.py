@@ -80,6 +80,24 @@ def analyze(d, projections=None):
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
             events=events or {}
             vp=bonus_manche(board,events)
+            if track and p['research'][track]==4:
+                label+=' · retourner une tuile Alliance verte'
+                if track==1:
+                    tuile=int(board.get('bonusFedToken') or 0)
+                    if tuile:
+                        points, gain=ALLIANCE_REWARDS.get(tuile,(0,''))
+                        if tuile in (2,14) and not qic_income(p):
+                            gain=gain.replace('1 QIC','1 minerai (Gleens)')
+                        effets=' et '.join(filter(None,[f'{points} PV' if points else '',gain]))
+                        label+=f' · Terraformation 5 : gagner la tuile Alliance {tuile}'
+                        if effets:
+                            label+=f' ({effets})'
+                elif track==2:
+                    label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
+            if tech==40:
+                label+=' · mine bonus immédiate : construction gratuite et jusqu’à 2 étapes offertes'
+            elif tech==42:
+                label+=' · +1 minerai et +3 connaissances'
             active={t['techId'] for t in p['techs'] if not t.get('isCovered')} - {cover}
             if tech in EFFETS:
                 post=dict(metrics)
@@ -139,8 +157,6 @@ def analyze(d, projections=None):
             for track in tracks:
                 target=TRACKS[track-1] if track else 'aucune progression'
                 payment=f' · recouvrir {cover} et retourner une Alliance' if cover else ''
-                if track and p['research'][track]==4:
-                    payment+=' · retourner une Alliance pour le niveau 5'
                 add(group,f'{label} · technologie {tech} · {target}{payment}',c,o,
                     events={**(events or {}),'recherche':int(bool(track))},tech=tech,cover=cover,track=track,**options)
 

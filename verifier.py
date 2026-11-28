@@ -185,3 +185,19 @@ assert analyze(case).get('Agrandir l’alliance Ivits')
 case['map']['5']['0']=hexagone(5,2,[(pid,4)])
 assert any(cost=='gratuit' for _,cost,_ in analyze(case)['Agrandir l’alliance Ivits'])
 print('Agrandissement Ivits avec et sans satellite et bonus de terraformation vérifiés.')
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(knowledge=4,fedTiles=[{'fedTokenId':3,'isGreen':1}])
+p['research'][1:3]=[4,4]
+case['board']['bonusFedToken']=4
+research=analyze(case)['Recherche']
+assert any('gagner la tuile Alliance 4 (7 PV et 2 minerais)' in label for label,_,_ in research)
+assert any('placer immédiatement la Planète perdue et sa mine' in label for label,_,_ in research)
+p['fedTiles'][0]['isGreen']=0
+assert all('Terraformation 5' not in label and 'Navigation 5' not in label
+           for label,_,_ in analyze(case)['Recherche'])
+case['gamestate']['name']='stateGainTech'
+case['board']['techs'][-1]=40
+assert any('mine bonus immédiate' in label for label,_,_ in analyze(case)['Technologie'])
