@@ -1,0 +1,40 @@
+"""Régression des 14 identifiants BGA, du choix initial au passage final."""
+import json
+from pathlib import Path
+from analyse import analyze
+
+d = json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid = d['gamestate']['active_player']
+p = d['players'][pid]
+cases = [h for row in d['map'].values() for h in row.values()]
+mine = next(h for h in cases if any(str(b['playerId']) == pid and b['buildingId'] == 4 for b in h['buildings']))
+mine.update(planetType=8, tileNum=201)
+p.update(numAvailGaiaformers=1, numGaiaformersInGaiaArea=1, artifacts=[1])
+vide = next(h for h in cases if h['planetType'] == 9 and not h['buildings'])
+vide['buildings'].append({'playerId':pid, 'buildingId':2, 'isPartOfFed':0})
+lab = next(h for h in cases if h['planetType'] == 1 and not h['buildings'])
+lab['buildings'].append({'playerId':pid, 'buildingId':6, 'isPartOfFed':0})
+d['board']['availBoosters'] = list(range(1, 15))
+d['gamestate']['name'] = 'stateSetupChooseBooster'
+choix = analyze(d)['Booster initial']
+assert len(choix) == 14 and all('revenu :' in label for label,_,_ in choix)
+d['gamestate']['name'] = 'statePlayerTurn'
+d['board']['roundNum'] = 6
+# Mine Gaia et mine virtuelle, trois gaiaformeurs, quatre types, un secteur lointain.
+for numero, pv in enumerate([0,0,0,0,0,2,2,3,4,1,9,4,2,0], 1):
+    p['boosterId'] = numero
+    lignes = analyze(d)['Passer']
+    assert len(lignes) == 1 and f'passage : +{pv} PV' in lignes[0][0], (numero,lignes)
+p['boosterId'] = 7
+p['techs'] = [{'techId':20,'isCovered':0,'isActionUsed':0}]
+d['board'].update(roundNum=2, availBoosters=[6,9,14])
+assert all('passage : +5 PV (dont 2 du booster 7 rendu)' in ligne for ligne,_,_ in analyze(d)['Passer'])
+print('14 boosters, cumul avec les technologies, sélection initiale et dernière manche vérifiés.')
+
+for numero, action, famille in [(1,13,'Booster terraformation'),(2,14,'Booster portée'),(14,15,'Booster Projet Gaia')]:
+    p.update(boosterId=numero, qic=8)
+    vide['buildings'].clear()
+    d['board']['usedActions'][action] = 0
+    assert analyze(d).get(famille), numero
+    d['board']['usedActions'][action] = 1
+    assert not analyze(d).get(famille), numero

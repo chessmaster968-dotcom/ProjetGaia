@@ -1,0 +1,47 @@
+"""Boosters dans l'ordre des identifiants BGA (gpj-bonusTiles.js)."""
+from dataclasses import dataclass
+from factions import qic_income
+
+
+@dataclass(frozen=True)
+class Booster:
+    revenu: str
+    action: str = ''
+    compteur: str = ''
+    taux: int = 0
+
+
+BOOSTERS = {
+    1: Booster('2 crédits', 'mine avec 1 étape de terraformation offerte'),
+    2: Booster('charge de 2 puissances', 'portée +3 pour une mine, un projet Gaia ou l’exploration d’un vaisseau'),
+    3: Booster('1 minerai et 1 connaissance'),
+    4: Booster('1 minerai et 2 nouveaux jetons en bol I'),
+    5: Booster('2 crédits et 1 QIC'),
+    6: Booster('1 minerai', compteur='mines', taux=1),
+    7: Booster('1 minerai', compteur='comptoirs', taux=2),
+    8: Booster('1 connaissance', compteur='laboratoires', taux=3),
+    9: Booster('charge de 4 puissances', compteur='instituts et académies', taux=4),
+    10: Booster('4 crédits', compteur='planètes Gaia colonisées', taux=1),
+    11: Booster('1 minerai', compteur='gaiaformeurs', taux=3),
+    12: Booster('1 minerai', compteur='types de planètes colonisés', taux=1),
+    13: Booster('3 crédits', compteur='secteurs de l’espace lointain colonisés', taux=2),
+    14: Booster('charge de 2 puissances', 'projet Gaia immédiat sans déplacer de puissance'),
+}
+
+
+def description(numero, joueur, flotte):
+    if not numero:
+        return 'Aucun booster'
+    tuile = BOOSTERS[numero]
+    revenu = tuile.revenu
+    if numero == 5 and not qic_income(joueur):
+        revenu = '2 crédits et 1 minerai (Gleens)'
+    action = tuile.action
+    if numero == 2 and not flotte:
+        action = 'portée +3 pour une mine ou un projet Gaia'
+    texte = f'Booster {numero} · revenu : {revenu}'
+    if action:
+        texte += f' · action 1×/manche : {action}'
+    if tuile.compteur:
+        texte += f' · au passage : {tuile.taux} PV × {tuile.compteur}'
+    return texte

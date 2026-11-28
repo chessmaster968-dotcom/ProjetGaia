@@ -8,6 +8,7 @@ import json
 from argparse import ArgumentParser
 from itertools import islice
 from conversions import Conversions
+from boosters import BOOSTERS, description as description_booster
 from collections import defaultdict
 from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
@@ -41,6 +42,13 @@ def analyze(d, projections=None):
     pay=payment_solver(p,fleet,avec_bols=True)
     results = defaultdict(list)
     metrics=compteurs(d,pid)[1]
+    booster=int(p.get('boosterId') or 0)
+    compteurs_booster={**metrics, 'planètes Gaia colonisées':metrics['Gaia'],
+        'types de planètes colonisés':metrics['types'],
+        'secteurs de l’espace lointain colonisés':metrics['secteurs lointains'],
+        'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
+                       +sum(b==2 for _,b in owned)}
+
     def voisinage(h):
         offres = {}
         for case in cells:
@@ -79,7 +87,12 @@ def analyze(d, projections=None):
                     vp+=gains_technologie(tile,event,metrics,times).get('PV',0)
             vp+=7*(tech==3)
             vp+=3*events.get('mine Gaia',0)*(4 in active)
-            label+=f' · +{vp} PV (manche et technologies)'
+            if events.get('passage'):
+                tuile=BOOSTERS.get(booster)
+                bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
+                label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
+            else:
+                label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
             if charge or pierre_gaia or group=='Explorer':
                 if gaia_itars:
@@ -154,7 +167,7 @@ def analyze(d, projections=None):
             raise ValueError('Lots de puissance des revenus absents de cet export')
         return results
     if phase=='stateSetupChooseBooster':
-        for booster in board['availBoosters']: add('Booster initial',f'Booster {booster}')
+        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet))
         return results
     if phase=='stateGainTech':
         tech_choices('Technologie','Acquérir')
@@ -185,8 +198,8 @@ def analyze(d, projections=None):
     modes=[('Mine ordinaire',0,0,0,0,0),('Mine avec 1 étape offerte',11,0,1,0,3),
            ('Mine avec 2 étapes offertes',12,0,2,0,5)]
     if twilight: modes.append(('Mine via le Crépuscule',37,3,0,1,0))
-    if p['boosterId']==1: modes.append(('Booster terraformation',13,0,1,0,0))
-    if p['boosterId']==2: modes.append(('Booster portée',14,3,0,0,0))
+    if booster==1: modes.append(('Booster terraformation',13,0,1,0,0))
+    if booster==2: modes.append(('Booster portée',14,3,0,0,0))
     if fleet and race==4: modes.append(('Exploration Gleens',16,2,0,0,0))
     if fleet and race==18: modes.append(('Exploration des Géants',17,0,2,0,0))
     types_visites={v['type'] for v in visited}
@@ -251,13 +264,13 @@ def analyze(d, projections=None):
         kind=h['planetType']
         xy=f"({h['q']}, {h['r']})"
         range_modes=[('Portée normale',0,0)]
-        if p['boosterId']==2 and free(14): range_modes.append(('Booster',3,0))
+        if booster==2 and free(14): range_modes.append(('Booster',3,0))
         if fleet and race==4 and free(16): range_modes.append(('Gleens',2,0))
         if twilight and free(37): range_modes.append(('Crépuscule',3,1))
         for mode,extra,knowledge in range_modes:
             if kind==9 and not h['buildings'] and p['numAvailGaiaformers']:
-                if mode=='Portée normale' and p['boosterId']==14 and free(15):
-                    add('Booster Projet Gaia',xy,q=range_cost(h),formers=1)
+                if mode=='Portée normale' and booster==14 and free(15):
+                    add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1)
                 n=[6,6,6,4,3,3][p['research'][4]]
                 add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1)
             if kind in {s['type'] for s in ships} and not any(s['type']==kind for s in visited):
@@ -337,7 +350,7 @@ def analyze(d, projections=None):
         add('Passer','Dernière manche',events={'passage':1})
         return results
     for boost in board['availBoosters']:
-        add('Passer',f'Booster {boost} · '+{7:'comptoirs',8:'laboratoires',9:'institut et académies'}.get(boost,''),events={'passage':1})
+        add('Passer','Prendre '+description_booster(int(boost),p,fleet),events={'passage':1})
     return results
 
 if __name__=='__main__':

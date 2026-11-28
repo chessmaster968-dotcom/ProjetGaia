@@ -147,6 +147,8 @@ byId('import').onchange=async e=>{
   worker.onmessage=({data})=>{
    if(current!==version)return;
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
+   const booster=document.createElement('p');booster.textContent='Tuile détenue · '+data.booster;
+   byId('imported').append(booster);
    let count=0;
    for(const [family,choices] of Object.entries(data.moves)){
     const section=document.createElement('details'),summary=document.createElement('summary');
