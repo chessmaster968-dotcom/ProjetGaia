@@ -27,7 +27,7 @@ ALLIANCE_REWARDS = {
     16: (4, '4 connaissances'), 17: (7, '1 jeton en bol III et 2 jetons en bol I'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, structure_power
+from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -294,11 +294,20 @@ def analyze(d, projections=None):
                     add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
                         q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
-    for group in federation_without_satellites(d,pid,distance):
-        tiles={i for i,n in enumerate(board.get('availFedTokens',[])) if i and n}
-        tiles.update(s['availFedTokenId'] for s in visited if s.get('availFedTokenId'))
-        for tile in sorted(tiles):
-            add('Alliance sans satellite',f'{group} · tuile {tile}',events={'alliance':1})
+    tiles={i for i,n in enumerate(board.get('availFedTokens',[])) if i and n}
+    tiles.update(s['availFedTokenId'] for s in visited if s.get('availFedTokenId'))
+    if tiles:
+        for group in federation_without_satellites(d,pid,distance):
+            for tile in sorted(tiles):
+                add('Alliance sans satellite',f'{group} · tuile {tile}',events={'alliance':1})
+        for buildings, satellites in federations_with_satellites(d,pid,distance):
+            structures = ' + '.join(map(str,buildings))
+            trajet = ' + '.join(map(str,satellites))
+            nombre = len(satellites)
+            for tile in sorted(tiles):
+                add('Alliance avec satellites',f'{structures} · satellites {trajet} · tuile {tile}',
+                    q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
+                    events={'alliance':1})
     for h,b in colonies:
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue

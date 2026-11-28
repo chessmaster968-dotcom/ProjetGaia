@@ -68,3 +68,61 @@ def federation_without_satellites(d,pid,distance):
         if any(distance(h,old)<=1 for h,_ in cluster for old in existing): continue
         if sum(structure_power(p,h,b) for h,b in cluster)>=threshold:
             yield ' + '.join(f"({h['q']}, {h['r']})" for h,_ in cluster)
+
+
+def federations_with_satellites(d, pid, distance):
+    """Cherche les itinéraires minimaux jusqu'à quatre satellites."""
+    p = d['players'][pid]
+    cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
+    existing = {key for key, h in cells.items() if any(
+        str(b['playerId']) == pid and b.get('isPartOfFed') for b in h['buildings'])}
+    if p['raceId'] == 8 and existing:
+        return
+    blocked = {key for key, h in cells.items() if any(
+        distance(h, cells[old]) <= 1 for old in existing)}
+    pieces = {key: sum(structure_power(p, h, b) for b in h['buildings']
+                       if str(b['playerId']) == pid and b['buildingId'] >= 3)
+              for key, h in cells.items() if key not in blocked}
+    pieces = {key: power for key, power in pieces.items() if power}
+    threshold = 6 if p['raceId'] == 3 and institute(p) else 7
+    if sum(pieces.values()) < threshold:
+        return
+
+    space = {key for key, h in cells.items()
+             if key not in blocked and not h['planetType']
+             and all(str(b['playerId']) != pid and b['buildingId'] in (1,3)
+                     for b in h['buildings'])}
+    allowed = space | pieces.keys()
+    offsets = ((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
+    neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in offsets} & allowed
+                 for key in allowed}
+
+    def adjacent(nodes):
+        return set().union(*(neighbors[key] for key in nodes))
+
+    def grow_buildings(nodes):
+        while added := (adjacent(nodes) & pieces.keys()) - nodes:
+            nodes |= added
+        return frozenset(nodes)
+
+    frontier = {grow_buildings({key}) for key in pieces}
+    winners = {}
+    for cost in range(5):
+        following = set()
+        for connected in frontier:
+            buildings = connected & pieces.keys()
+            satellites = connected & space
+            if sum(pieces[key] for key in buildings) >= threshold:
+                routes = winners.setdefault(frozenset(buildings), [])
+                if not routes or len(routes[0]) == cost:
+                    routes.append(satellites)
+            elif cost < 4:
+                for target in adjacent(connected) & space - connected:
+                    following.add(grow_buildings(set(connected) | {target}))
+        frontier = following
+    for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
+        for satellites in sorted(routes, key=sorted):
+            if not satellites or any(group < buildings and len(paths[0]) < len(satellites)
+                                     for group, paths in winners.items()):
+                continue
+            yield sorted(buildings), sorted(satellites)

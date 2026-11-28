@@ -145,3 +145,22 @@ assert len(analyze(case)['Artefact'])==11
 ship['playerIds']=[]
 assert not analyze(case).get('Artefact')
 print('Les treize artefacts et les conditions d’accès sont vérifiés.')
+
+from factions import federations_with_satellites
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+def hexagone(q, typ=0, pieces=()):
+    return {'q':q,'r':0,'planetType':typ,'tileNum':1,
+            'buildings':[{'playerId':player,'buildingId':bat,'isPartOfFed':False}
+                         for player,bat in pieces]}
+case['map']={str(q):{'0':h} for q,h in enumerate([
+    hexagone(0,1,[(pid,9)]),hexagone(1,1,[(pid,5)]),
+    hexagone(2,0,[('2',1)]),hexagone(3,1,[(pid,5)])
+])}
+routes=list(federations_with_satellites(case,pid,distance))
+assert routes==[([(0,0),(1,0),(3,0)],[(2,0)])]
+assert any(cost=='1 jetons' for _,cost,_ in analyze(case)['Alliance avec satellites'])
+case['map']['2']['0']['planetType']=18
+assert not analyze(case).get('Alliance avec satellites')
+print('Alliance avec satellite, coût et interdiction sur les vaisseaux vérifiés.')
