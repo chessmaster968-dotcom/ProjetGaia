@@ -90,4 +90,4 @@ cible=next(h for row in d['map'].values() for h in row.values() if h['planetType
 xy=f"({cible['q']}, {cible['r']})"
 assert any(xy in label and '2 pour l’action' in label for label,_,_ in analyze(d)['Mine ordinaire'])
 p['buildings']['9']=1
-assert any('+1 minerai, +1 connaissance et +2 crédits' in label for label,_,_ in analyze(d)['Institut'])
+assert any('1 minerai, 1 connaissance et 2 crédits' in label for label,_,_ in analyze(d)['Institut'])

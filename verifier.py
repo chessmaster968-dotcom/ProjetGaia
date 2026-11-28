@@ -271,3 +271,20 @@ assert any(cost=='5 QIC' for _,cost,_ in analyze(case)['Alliance avec satellites
 p['qic']=4
 assert not analyze(case).get('Alliance avec satellites')
 print('Alliances à cinq satellites, paiements et fonds insuffisants vérifiés.')
+
+from analyse import ALLIANCE_REWARDS
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+case['map']={str(q):{'0':hexagone(q,1,[(pid,bat)])}
+             for q,bat in enumerate((9,5,5))}
+case['board']['availFedTokens']=[int(n in ALLIANCE_REWARDS) for n in range(18)]
+case['board']['roundBonus'][case['board']['roundNum']]=4
+options=analyze(case)['Alliance sans satellite']
+assert len(options)==len(ALLIANCE_REWARDS)
+for tuile,(pv,gains) in ALLIANCE_REWARDS.items():
+    ligne=next(label for label,_,_ in options if f' · tuile {tuile} (' in label)
+    assert not gains or gains in ligne, (tuile,ligne)
+    assert f'+{pv+5} PV' in ligne, (tuile,ligne)
+print('Toutes les tuiles Alliance et leur cumul avec les PV de manche sont vérifiés.')

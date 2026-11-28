@@ -22,8 +22,8 @@ ALLIANCE_REWARDS = {
     1: (12, ''), 2: (8, '1 QIC'), 3: (8, '2 jetons en bol I'),
     4: (7, '2 minerais'), 5: (7, '2 crédits'), 6: (6, '2 connaissances'),
     7: (0, '1 minerai, 1 connaissance et 2 crédits'), 10: (12, ''),
-    11: (0, 'gagner une technologie'), 12: (0, 'mine bonus à portée illimitée, terraformation à payer'),
-    13: (0, 'mine bonus avec jusqu’à 3 étapes offertes, portée extensible en QIC'),
+    11: (0, 'gagner une technologie'), 12: (0, 'mine bonus gratuite à portée illimitée, terraformation et accès Gaia à payer'),
+    13: (0, 'mine bonus gratuite avec jusqu’à 3 étapes offertes, portée extensible en QIC'),
     14: (4, '2 minerais et 1 QIC'), 15: (8, '8 crédits'),
     16: (4, '4 connaissances'), 17: (7, '1 jeton en bol III et 2 jetons en bol I'),
 }
@@ -81,8 +81,14 @@ def analyze(d, projections=None, diagnostics=None):
                 offres[autre]=max(valeur,offres.get(autre,0))
         return offres
 
+    def recompense_alliance(tuile):
+        points, gains=ALLIANCE_REWARDS.get(tuile,(0,''))
+        if tuile in (2,14) and not qic_income(p):
+            gains=gains.replace('1 QIC','1 minerai (Gleens)')
+        return points,gains
+
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -90,6 +96,7 @@ def analyze(d, projections=None, diagnostics=None):
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
             events=dict(events or {})
             nouveaux_jetons=0
+            nouveaux_jetons_iii=0
             if track:
                 niveau=p['research'][track]+1
                 if niveau==5:
@@ -101,14 +108,8 @@ def analyze(d, projections=None, diagnostics=None):
                     if niveau==5:
                         tuile=int(board.get('bonusFedToken') or 0)
                         if tuile:
-                            points, gain=ALLIANCE_REWARDS.get(tuile,(0,''))
-                            if tuile in (2,14) and not qic_income(p):
-                                gain=gain.replace('1 QIC','1 minerai (Gleens)')
-                            effets=' et '.join(filter(None,[f'{points} PV' if points else '',gain]))
+                            tuile_alliance=tuile
                             label+=f' · Terraformation 5 : gagner la tuile Alliance {tuile}'
-                            if effets:
-                                label+=f' ({effets})'
-                            pv_action+=points
                             events['alliance']=events.get('alliance',0)+1
                 if track==2:
                     label+=f' · portée de base : {NAVIGATION_RANGE[niveau]}'
@@ -140,6 +141,14 @@ def analyze(d, projections=None, diagnostics=None):
                 if track==6:
                     label+=(' · +9 connaissances · fin du revenu de cette piste' if niveau==5
                             else f' · revenu de la piste : {niveau} connaissance(s)')
+            if tuile_alliance is not None:
+                points,gains=recompense_alliance(tuile_alliance)
+                effets=' et '.join(filter(None,[f'{points} PV' if points else '',gains]))
+                if effets:
+                    label+=f' ({effets})'
+                pv_action+=points
+                nouveaux_jetons+=2 if tuile_alliance in (3,17) else 0
+                nouveaux_jetons_iii+=int(tuile_alliance==17)
             vp=bonus_manche(board,events)
             if tech==40:
                 label+=' · mine bonus immédiate : construction gratuite et jusqu’à 2 étapes offertes'
@@ -170,13 +179,13 @@ def analyze(d, projections=None, diagnostics=None):
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
-            if charge or nouveaux_jetons or pierre_gaia or group=='Explorer':
+            if charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group=='Explorer':
                 if gaia_itars:
                     depart=replace(depart,gaia=depart.gaia-4)
                 if pierre_gaia:
                     depart=replace(depart,pierre=0)
                 multiplicateur=2 if race==13 and pi else 1
-                fins=sorted({replace(etat,i=etat.i+nouveaux_jetons).charger(charge,priorite)[0]
+                fins=sorted({replace(etat,i=etat.i+nouveaux_jetons,iii=etat.iii+nouveaux_jetons_iii).charger(charge,priorite)[0]
                              for etat in depart.payer(power,tokens,multiplicateur)
                              for priorite in (False,True)})
                 if not fins:
@@ -359,11 +368,11 @@ def analyze(d, projections=None, diagnostics=None):
                         q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
     tiles={i for i,n in enumerate(board.get('availFedTokens',[])) if i and n}
-    tiles.update(s['availFedTokenId'] for s in visited if s.get('availFedTokenId'))
+    tiles.update(int(s['availFedTokenId']) for s in visited if s.get('availFedTokenId'))
     if tiles:
         for group in federation_without_satellites(d,pid,distance):
             for tile in sorted(tiles):
-                add('Alliance sans satellite',f'{group} · tuile {tile}',events={'alliance':1})
+                add('Alliance sans satellite',f'{group} · tuile {tile}',tuile_alliance=tile,events={'alliance':1})
         famille = 'Agrandir l’alliance Ivits' if race==8 and any(
             str(b['playerId'])==pid and b.get('isPartOfFed')
             for h in cells for b in h['buildings']) else 'Alliance avec satellites'
@@ -375,7 +384,7 @@ def analyze(d, projections=None, diagnostics=None):
                 liaison = f' · satellites {trajet}' if satellites else ''
                 add(famille,f'{structures}{liaison} · tuile {tile}',
                     q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
-                    events={'alliance':1})
+                    tuile_alliance=tile,events={'alliance':1})
     for h,b in colonies:
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue
@@ -390,7 +399,7 @@ def analyze(d, projections=None, diagnostics=None):
             tech_choices('Laboratoire',xy,5,3,{'laboratoire':1},construit=h)
         if b==(6 if race==12 else 5) and not pi:
             if race==18: tech_choices('Institut',xy,6,4,{'académie ou institut':1},construit=h)
-            else: add('Institut',xy+(' · tuile Alliance Gleens : +1 minerai, +1 connaissance et +2 crédits' if race==4 else ''),6,4,
+            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,tuile_alliance=7 if race==4 else None,
                       construit=h,events={'académie ou institut':1,'alliance':int(race==4)})
         if b==(5 if race==12 else 6):
             for slot in ('7','8'):
@@ -436,14 +445,14 @@ def analyze(d, projections=None, diagnostics=None):
         for tuile in tuiles:
             label = f'{prefixe} · réactiver la tuile Alliance {tuile}'
             if tuile == 11:
-                tech_choices(groupe,label,**paiement)
+                if technologies(d,pid)[0]:
+                    tech_choices(groupe,label,**paiement)
+                else:
+                    add(groupe,label,tuile_alliance=tuile,**paiement)
             elif tuile in ALLIANCE_REWARDS:
-                points, gains = ALLIANCE_REWARDS[tuile]
-                if tuile in (2,14) and not qic_income(p):
-                    gains = gains.replace('1 QIC','1 minerai (Gleens)')
-                if gains:
-                    label += f' · {gains}'
-                add(groupe,label,pv_action=points,**paiement)
+                add(groupe,label,tuile_alliance=tuile,**paiement)
+    if not fleet and free(7):
+        reactiver_alliance('Alliance via QIC','Plateau de recherche',q=3,events={'action QIC':1})
     if twilight and free(30):
         reactiver_alliance('Alliance via Crépuscule','Crépuscule',q=3,events={'action QIC':1})
     if 17 in types_visites and free(33):
