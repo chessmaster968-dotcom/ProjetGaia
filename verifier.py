@@ -164,3 +164,24 @@ assert any(cost=='1 jetons' for _,cost,_ in analyze(case)['Alliance avec satelli
 case['map']['2']['0']['planetType']=18
 assert not analyze(case).get('Alliance avec satellites')
 print('Alliance avec satellite, coût et interdiction sur les vaisseaux vérifiés.')
+
+# Deuxième tuile Ivits : 12 de puissance existante + un comptoir à 2.
+p=case['players'][pid]
+p.update(raceId=8,qic=1,techs=[],fedTiles=[{ 'fedTokenId':4,'isGreen':1}])
+case['map']={str(q):{'0':h} for q,h in enumerate([
+    hexagone(0,2,[(pid,9)]),hexagone(1,2,[(pid,7)]),hexagone(2,2,[(pid,8)]),
+    hexagone(3,2,[(pid,5)]),hexagone(4,0,[(pid,3)]),hexagone(5),
+    hexagone(6,2,[(pid,5)])
+])}
+for q in range(5):
+    case['map'][str(q)]['0']['buildings'][0]['isPartOfFed']=True
+assert any(cost=='1 QIC' and 'satellites (5, 0)' in label
+           for label,cost,_ in analyze(case)['Agrandir l’alliance Ivits'])
+p['fedTiles'].append({ 'fedTokenId':5,'isGreen':1})
+assert not analyze(case).get('Agrandir l’alliance Ivits')
+case['board']['bonusFedToken']=5
+p['research'][1]=5
+assert analyze(case).get('Agrandir l’alliance Ivits')
+case['map']['5']['0']=hexagone(5,2,[(pid,4)])
+assert any(cost=='gratuit' for _,cost,_ in analyze(case)['Agrandir l’alliance Ivits'])
+print('Agrandissement Ivits avec et sans satellite et bonus de terraformation vérifiés.')

@@ -300,12 +300,16 @@ def analyze(d, projections=None):
         for group in federation_without_satellites(d,pid,distance):
             for tile in sorted(tiles):
                 add('Alliance sans satellite',f'{group} · tuile {tile}',events={'alliance':1})
+        famille = 'Agrandir l’alliance Ivits' if race==8 and any(
+            str(b['playerId'])==pid and b.get('isPartOfFed')
+            for h in cells for b in h['buildings']) else 'Alliance avec satellites'
         for buildings, satellites in federations_with_satellites(d,pid,distance):
             structures = ' + '.join(map(str,buildings))
             trajet = ' + '.join(map(str,satellites))
             nombre = len(satellites)
             for tile in sorted(tiles):
-                add('Alliance avec satellites',f'{structures} · satellites {trajet} · tuile {tile}',
+                liaison = f' · satellites {trajet}' if satellites else ''
+                add(famille,f'{structures}{liaison} · tuile {tile}',
                     q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
                     events={'alliance':1})
     for h,b in colonies:

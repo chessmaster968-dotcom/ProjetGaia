@@ -76,15 +76,21 @@ def federations_with_satellites(d, pid, distance):
     cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
     existing = {key for key, h in cells.items() if any(
         str(b['playerId']) == pid and b.get('isPartOfFed') for b in h['buildings'])}
-    if p['raceId'] == 8 and existing:
-        return
-    blocked = {key for key, h in cells.items() if any(
-        distance(h, cells[old]) <= 1 for old in existing)}
+    extension_ivits = p['raceId'] == 8 and bool(existing)
+    blocked = set() if extension_ivits else {
+        key for key, h in cells.items() if any(distance(h, cells[old]) <= 1 for old in existing)
+    }
     pieces = {key: sum(structure_power(p, h, b) for b in h['buildings']
                        if str(b['playerId']) == pid and b['buildingId'] >= 3)
               for key, h in cells.items() if key not in blocked}
     pieces = {key: power for key, power in pieces.items() if power}
     threshold = 6 if p['raceId'] == 3 and institute(p) else 7
+    if extension_ivits:
+        tokens = p['fedTiles']
+        bonus = int(d['board'].get('bonusFedToken') or 0)
+        terraforming_bonus = p['research'][1] == 5 and any(
+            int(tile.get('fedTokenId') or 0) == bonus for tile in tokens)
+        threshold = 7 * (len(tokens) + 1 - int(terraforming_bonus))
     if sum(pieces.values()) < threshold:
         return
 
@@ -92,7 +98,7 @@ def federations_with_satellites(d, pid, distance):
              if key not in blocked and not h['planetType']
              and all(str(b['playerId']) != pid and b['buildingId'] in (1,3)
                      for b in h['buildings'])}
-    allowed = space | pieces.keys()
+    allowed = space | pieces.keys() | (existing if extension_ivits else set())
     offsets = ((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
     neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in offsets} & allowed
                  for key in allowed}
@@ -105,7 +111,8 @@ def federations_with_satellites(d, pid, distance):
             nodes |= added
         return frozenset(nodes)
 
-    frontier = {grow_buildings({key}) for key in pieces}
+    frontier = ({grow_buildings(set(existing))} if extension_ivits
+                else {grow_buildings({key}) for key in pieces})
     winners = {}
     for cost in range(5):
         following = set()
@@ -122,7 +129,7 @@ def federations_with_satellites(d, pid, distance):
         frontier = following
     for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
         for satellites in sorted(routes, key=sorted):
-            if not satellites or any(group < buildings and len(paths[0]) < len(satellites)
+            if (not satellites and not extension_ivits) or any(group < buildings and len(paths[0]) < len(satellites)
                                      for group, paths in winners.items()):
                 continue
             yield sorted(buildings), sorted(satellites)
