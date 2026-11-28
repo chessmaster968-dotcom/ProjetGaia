@@ -67,3 +67,27 @@ d,p=position(18);assert 'Exploration des Géants' in analyze(d)
 d['board']['usedActions'][17]=1
 assert 'Exploration des Géants' not in analyze(d)
 print('18 factions, phases, pouvoirs et indisponibilités vérifiés sur positions construites.')
+
+d,p=position(6)
+mine=next(h for row in d['map'].values() for h in row.values()
+          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+xy=f"({mine['q']}, {mine['r']})"
+assert any(xy in label for label,_,_ in analyze(d)['Institut Ambas'])
+mine['planetType']=10
+assert all(xy not in label for label,_,_ in analyze(d).get('Institut Ambas',[]))
+
+d,p=position(2)
+for j in range(4,5):
+    d['players'][str(j)]=deepcopy(d['players']['2'])
+assert len(d['players'])==4
+p['power']=[0,2,0,0]
+assert any('+2 connaissances et charger 1 puissance' in label and 'charge 1' in label
+           for label,_,_ in analyze(d)['Mine ordinaire'])
+
+d,p=position(4)
+p.update(gold=15,ore=8,qic=8)
+cible=next(h for row in d['map'].values() for h in row.values() if h['planetType']==8 and not h['buildings'])
+xy=f"({cible['q']}, {cible['r']})"
+assert any(xy in label and '2 pour l’action' in label for label,_,_ in analyze(d)['Mine ordinaire'])
+p['buildings']['9']=1
+assert any('+1 minerai, +1 connaissance et +2 crédits' in label for label,_,_ in analyze(d)['Institut'])

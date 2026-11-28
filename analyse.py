@@ -274,14 +274,14 @@ def analyze(d, projections=None):
             label=f'{name} {xy}'
             if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
                 label+=' · +2 connaissances'
-                if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
+                if fleet and len(d['players'])>=3: label+=' et charger 1 puissance'
             if race==9 and pi and newtype: label+=' · +3 connaissances'
             if race==16 and pi and newsector: label+=' · +2 crédits et 1 connaissance'
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
-            if race==4 and pt==8: label+=' · +2 PV Gleens'
+            pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
             add(mode,label,credits,ore,price,qic,pw,formers=int(asteroid and action!=36 and not gratuite),construit=h,
-                charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
+                pv_action=pv_gleens,charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
                 events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
                         'nouveau secteur':int(newsector),'nouveau type':int(newtype and not shared)})
     if bonus_mine:
@@ -342,13 +342,13 @@ def analyze(d, projections=None):
             tech_choices('Laboratoire',xy,5,3,{'laboratoire':1},construit=h)
         if b==(6 if race==12 else 5) and not pi:
             if race==18: tech_choices('Institut',xy,6,4,{'académie ou institut':1},construit=h)
-            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,
+            else: add('Institut',xy+(' · tuile Alliance Gleens : +1 minerai, +1 connaissance et +2 crédits' if race==4 else ''),6,4,
                       construit=h,events={'académie ou institut':1,'alliance':int(race==4)})
         if b==(5 if race==12 else 6):
             for slot in ('7','8'):
                 if p['buildings'][slot]: tech_choices('Académie',xy+' · '+slot,6,6,{'académie ou institut':1},construit=h)
         if special_ready and pi:
-            if race==6 and b==4: add('Institut Ambas','Échanger avec la mine '+xy)
+            if race==6 and b==4 and h['planetType']!=10: add('Institut Ambas','Échanger avec la mine '+xy)
             if race==11 and b==6 and p['buildings']['5']:
                 for track in pistes(d,pid) or [0]:
                     add('Institut Firaks',xy+' · comptoir · '+(TRACKS[track-1] if track else 'sans progression'),
