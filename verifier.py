@@ -125,3 +125,23 @@ for index,famille in actions.items():
     assert not analyze(case).get(famille), (index,famille)
     board['usedActions'][index]=0
 print('Les douze cases des vaisseaux et leur occupation sont vérifiées.')
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+ship=next(ship for ship in case['board']['lostFleet']['ships'] if ship['type']==18)
+ship['availArtifacts']=list(range(1,14))
+p.update(power=[0,6,0,0], research=[0,3,0,0,2,0,4],
+         fedTiles=[{'fedTokenId':4,'isGreen':0}])
+choix=analyze(case)['Artefact']
+assert len(choix)==13 and all(cout=='6 jetons' for _,cout,_ in choix)
+for index, fragment in {1:'7 pour l’action',2:'7 pour l’action',3:'6 pour l’action',
+                        4:'12 pour l’action',5:'6 pour l’action',11:'tuile Alliance 4',
+                        12:'bol III',13:'1 connaissance et 1 minerai'}.items():
+    assert fragment in choix[index-1][0], (index,choix[index-1])
+p['fedTiles']=[]
+p['artifacts']=[1]
+assert len(analyze(case)['Artefact'])==11
+ship['playerIds']=[]
+assert not analyze(case).get('Artefact')
+print('Les treize artefacts et les conditions d’accès sont vérifiés.')

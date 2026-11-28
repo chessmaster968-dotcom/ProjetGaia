@@ -72,7 +72,7 @@ def analyze(d, projections=None):
         return offres
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -100,7 +100,7 @@ def analyze(d, projections=None):
                 tuile=BOOSTERS.get(booster)
                 bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
                 label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
-            elif pv_action or events.get('action QIC'):
+            elif afficher_pv or pv_action or events.get('action QIC'):
                 label+=f' · +{pv_action+vp} PV ({pv_action} pour l’action, {vp} de bonus)'
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
@@ -354,20 +354,21 @@ def analyze(d, projections=None):
         count = len(standard & STANDARD)
         add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({count}, couvertes incluses)',
             q=2,events={'action QIC':1},pv_action=2+count)
-    if twilight and free(30):
+    def reactiver_alliance(groupe, prefixe, **paiement):
         tuiles = sorted({int(t['fedTokenId']) for t in p['fedTiles'] if t.get('fedTokenId')})
         for tuile in tuiles:
+            label = f'{prefixe} · réactiver la tuile Alliance {tuile}'
             if tuile == 11:
-                tech_choices('Alliance via Crépuscule','Réactiver la tuile 11',
-                    q=3,events={'action QIC':1})
+                tech_choices(groupe,label,**paiement)
             elif tuile in ALLIANCE_REWARDS:
                 points, gains = ALLIANCE_REWARDS[tuile]
                 if tuile in (2,14) and not qic_income(p):
                     gains = gains.replace('1 QIC','1 minerai (Gleens)')
-                label = f'Réactiver la tuile {tuile}'
                 if gains:
                     label += f' · {gains}'
-                add('Alliance via Crépuscule',label,q=3,events={'action QIC':1},pv_action=points)
+                add(groupe,label,pv_action=points,**paiement)
+    if twilight and free(30):
+        reactiver_alliance('Alliance via Crépuscule','Crépuscule',q=3,events={'action QIC':1})
     if 17 in types_visites and free(33):
         gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
         add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=2)
@@ -385,10 +386,35 @@ def analyze(d, projections=None):
         if tid in (10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
             reward=gains_technologie(tid,'action',metrics)
             add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()))
-    for art in twilight.get('availArtifacts',[]):
-        if art:
-            effects={7:'3 PV + 1 PV par type colonisé', 10:'5 crédits et 2 minerais', 6:'3 PV par secteur extérieur colonisé'}
-            add('Artefact',f'Crépuscule · {effects.get(art,art)}',tokens=6)
+    if twilight:
+        qic_gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
+        effects = {
+            1: ('Mine virtuelle sur astéroïde', 7),
+            2: ('Mine virtuelle sur protoplanète', 7),
+            3: ('3 PV par niveau de Projet Gaia', 3*p['research'][4]),
+            4: ('3 PV par niveau de Science', 3*p['research'][6]),
+            5: ('3 PV par piste au niveau 3 ou plus', 3*sum(n>=3 for n in p['research'][1:7])),
+            6: ('3 PV par secteur lointain colonisé', 3*metrics['secteurs lointains']),
+            7: ('3 PV + 1 PV par type colonisé', 3+metrics['types']),
+            8: (f'3 connaissances et {qic_gain}', 0),
+            9: ('3 crédits et 3 minerais', 0),
+            10: ('5 crédits et 2 minerais', 0),
+            12: ('Revenu : 2 jetons directement en bol III', 0),
+            13: ('Revenu : 1 connaissance et 1 minerai', 0),
+        }
+        held = {int(art) for art in p['artifacts']}
+        for art in dict.fromkeys(int(a) for a in twilight.get('availArtifacts',[]) if a):
+            if art in held:
+                continue
+            prefixe = f'Crépuscule · artefact {art}'
+            if art == 11:
+                reactiver_alliance('Artefact',prefixe,tokens=6)
+            elif art in effects:
+                label, points = effects[art]
+                events = {'mine':1,'nouveau type':int(
+                    not any(h['planetType']==art+10 for h,_ in colonies))}
+                add('Artefact',f'{prefixe} · {label}',tokens=6,pv_action=points,
+                    events=events if art in (1,2) else None, afficher_pv=True)
     if board['roundNum']==6:
         add('Passer','Dernière manche',events={'passage':1})
         return results
