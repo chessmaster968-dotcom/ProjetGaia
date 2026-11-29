@@ -350,7 +350,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=reponses');
+  worker=new Worker('lecteur.js?v=charge-passage');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -403,7 +403,7 @@ function afficherSequences({result,error}){
  }
  status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
   +(result.limite?' Budget atteint.':'')
-  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les charges passives gratuites sont acceptées dans ces scénarios.';
+  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  for(const [index,seq] of result.sequences.entries()){
   const bloc=document.createElement('details'), titre=document.createElement('summary');

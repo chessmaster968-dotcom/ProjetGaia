@@ -4,7 +4,7 @@ async function initialiser() {
   importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
   const py = await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','sequences'].map(async name => {
-    const response = await fetch(name + '.py?v=reponses');
+    const response = await fetch(name + '.py?v=charge-passage');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));

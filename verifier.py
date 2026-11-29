@@ -375,3 +375,14 @@ assert sum(suivant['players'][pid]['power'])==sum(case['players'][pid]['power'])
 assert all('artefact 7' not in l for l,_,_ in analyze(suivant).get('Artefact',[]))
 assert 7 not in case['players'][pid]['artifacts']
 print('Une action simulée consomme l’artefact et ses jetons sans modifier l’export.')
+
+# La mine voisine offre une charge gratuite, même après le passage.
+voisin=case['players']['3']
+voisin.update(hasPassed=1,power=[0,0,1,0])
+effets={}
+analyze(case,effets)
+mine=next(e for (g,_),e in effets.items() if g=='Mine via le Crépuscule' and e['offres'].get('3')==1)
+suivant,_=appliquer(case,'Mine via le Crépuscule',mine)
+assert suivant['players']['3']['power']==[0,0,0,1]
+assert suivant['players']['3']['hasPassed']==1
+assert voisin['power']==[0,0,1,0]

@@ -130,7 +130,7 @@ def appliquer(position, groupe, coup):
         apres['hasPassed']=1
     joueurs={**position['players'],pid:apres}
     for autre,offre in coup['offres'].items():
-        if offre and not joueurs[autre].get('hasPassed'):
+        if offre:
             voisin=joueurs[autre]
             gratuit=next((bols for nom,bols,prix in reactions(voisin,offre)
                           if nom!='Décliner' and prix==0),None)
