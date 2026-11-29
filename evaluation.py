@@ -1,5 +1,6 @@
 """Estimation de la réserve en équivalents PV, commune aux coups et aux suites."""
 from dataclasses import dataclass
+from objectifs import REVENUS_TECH
 
 
 
@@ -29,6 +30,11 @@ class Evaluation:
         if self.manche==6:
             return (r.credits+r.minerai+r.connaissance+r.qic)//3
         return .3*r.credits+.75*r.minerai+.8*r.connaissance+1.1*r.qic
+
+    def revenu_technologie(self, tile):
+        minerai,credits,connaissance,charge=REVENUS_TECH.get(tile,(0,0,0,0))
+        valeur=.75*minerai+.3*credits+.8*connaissance+.15*self.multiplicateur*charge
+        return valeur*sum(.85**tour for tour in range(6-self.manche))
 
     def cycle(self, b):
         if self.manche==6:

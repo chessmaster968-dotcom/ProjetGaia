@@ -6,14 +6,14 @@ from time import monotonic
 from analyse import analyze, distance
 from evaluation import Evaluation
 from conversions import Conversions, Reserve
-from objectifs import objectifs_fin
+from objectifs import objectifs_fin, compteurs, EFFETS, gains_technologie
 from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
 GROUPES = {
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
     'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
-    'Puissance', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
+    'Puissance', 'Action technologique', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
     'Technologie via Rébellion', 'Technologie QIC', 'Échange via Rébellion',
     'Alliance via Crépuscule', 'Alliance via QIC',
     'Mine ordinaire', 'Mine avec 1 étape offerte', 'Mine avec 2 étapes offertes',
@@ -39,11 +39,19 @@ def valeur(position, pid):
     poids = (manche+2)/8
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
-    return (joueur['score'], poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols))
+    passage=0
+    if not joueur.get('hasPassed'):
+        tuiles=[t['techId'] for t in joueur['techs'] if not t.get('isCovered')
+                and EFFETS.get(t['techId'],('',))[0]=='passage']
+        if tuiles:
+            metrics=compteurs(position,pid)[1]
+            passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
+    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols),
+            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
 
 
 def appliquer(position, groupe, coup):
-    if groupe not in GROUPES or coup['incomplet']:
+    if groupe not in GROUPES or (coup['incomplet'] and coup['tech']!=40):
         return None
     if (coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE) or coup['vers_gaia']:
         return None
@@ -65,7 +73,7 @@ def appliquer(position, groupe, coup):
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
     apres = b.charger(coup['charge'], True)[0].appliquer(joueur)
     apres.update(gold=solde.credits,ore=solde.minerai,knowledge=solde.connaissance,qic=solde.qic,
-                 numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+(0 if coup['passe'] else coup['pv']))
+                 numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+(coup['pv_tech_passage'] if coup['passe'] else coup['pv']))
     board = dict(position['board'])
     carte = position['map']
     if coup['construction']:
@@ -94,6 +102,11 @@ def appliquer(position, groupe, coup):
         reserves[str(batiment)]-=1
         apres['buildings']=reserves
         carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
+    if coup['tech_utilisee']:
+        tuile=next((t for t in joueur['techs'] if t['techId']==coup['tech_utilisee']),None)
+        if not tuile or tuile.get('isActionUsed') or tuile.get('isCovered'):
+            return None
+        apres['techs']=[{**t,'isActionUsed':1} if t is tuile else t for t in joueur['techs']]
     if coup['tech']:
         tid=coup['tech']
         apres['techs']=[{**t,'isCovered':1} if t['techId']==coup['cover'] else t for t in joueur['techs']]
@@ -102,10 +115,6 @@ def appliquer(position, groupe, coup):
             apres['fedTiles']=[dict(t) for t in joueur['fedTiles']]
             next(t for t in apres['fedTiles'] if t['isGreen'])['isGreen']=0
             board['advTechs']=[0 if t==tid else t for t in board['advTechs']]
-        if tid in (40,41,42) and tid not in board['techs']:
-            flotte=board.get('lostFleet') or {}
-            board['lostFleet']={**flotte,'ships':[{**s,'availTech':0} if s.get('availTech')==tid else s
-                                               for s in flotte.get('ships',[])]}
     if piste:
         apres['research']=list(joueur['research'])
         apres['research'][piste]+=1
@@ -133,7 +142,30 @@ def appliquer(position, groupe, coup):
                           if nom!='Décliner' and prix==0),None)
             if gratuit is not None:
                 joueurs[autre]=gratuit.appliquer(voisin)
-    return {**position,'players':joueurs,'board':board,'map':carte}, chemin
+    suivant={**position,'players':joueurs,'board':board,'map':carte}
+    if coup['tech']==40:
+        # Résoudre la mine dans le même tour, avant toute réponse adverse.
+        flotte={**board['lostFleet'],'extraMineFree':1,'extraMineDist':0,'extraMineSteps':2}
+        phase={**suivant,'board':{**board,'lostFleet':flotte},
+               'gamestate':{**position['gamestate'],'name':'stateExtraMineBuild'}}
+        choix={}
+        analyze(phase,choix)
+        meilleur=sum(valeur(suivant,pid))
+        retenu=('Renoncer à la mine bonus',)
+        for (famille,label),mine in choix.items():
+            if not mine['construction']:
+                continue
+            resultat=appliquer(phase,famille,mine)
+            if resultat:
+                fin,conversions=resultat
+                estimation_mine=sum(valeur(fin,pid))
+                if estimation_mine>meilleur:
+                    meilleur=estimation_mine
+                    suivant={**fin,'gamestate':position['gamestate'],
+                             'board':{**fin['board'],'lostFleet':board['lostFleet']}}
+                    retenu=('Mine bonus : '+label,)+tuple(conversions)
+        chemin=tuple(chemin)+retenu
+    return suivant, chemin
 
 
 def chercher(position, notes):
@@ -207,7 +239,7 @@ def chercher(position, notes):
         effet=effets.get((groupe,label))
         if not effet or effet['passe']:
             continue
-        signature=(groupe,effet['construction'],effet['artefact'],effet['action'])
+        signature=(groupe,effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
         if signature in signatures:
             continue
         applique=appliquer(position,groupe,effet)

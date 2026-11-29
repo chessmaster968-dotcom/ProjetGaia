@@ -116,10 +116,11 @@ def noter(position, diagnostics):
             immediate = 0 if coup['passe'] and manche==6 else points(coup)
             delta = valeur(apres)-valeur(depart)
             delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
-            score = immediate+delta+delta_suite
+            revenu = estimation.revenu_technologie(coup['tech'])-estimation.revenu_technologie(coup['cover'])
+            score = immediate+delta+delta_suite+revenu
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
-                meilleur = {'score':round(score,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
+                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
                            'cycle_info':{'manches':6-manche,'charge':estimation.charge,'nouveaux':estimation.nouveaux+estimation.directs,'multiplicateur':estimation.multiplicateur},

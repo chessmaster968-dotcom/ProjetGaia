@@ -24,6 +24,7 @@ EFFETS = {
     24:('comptoir','fois',3,'PV'),30:('acquisition','instituts et académies',6,'PV'),
     31:('acquisition','secteurs lointains',4,'PV'),32:('passage','secteurs lointains',2,'PV'),
     33:('passage','astéroïdes',2,'PV'),34:('étape','fois',2,'PV'),35:('action QIC','fois',4,'PV')}
+REVENUS_TECH = {6:(1,0,0,1), 7:(0,1,1,0), 8:(0,4,0,0)}  # minerai, crédits, connaissances, charges
 STANDARD = set(range(1,10)) | {40,41,42}
 
 def bonus_manche(board, events):

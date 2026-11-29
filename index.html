@@ -275,7 +275,7 @@ function render(){
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
     ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
-    ['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
+    ['Revenus futurs des technologies',evaluation.revenu_tech],['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
     ['Urgence avant ton prochain tour',evaluation.urgence||0]
    ]){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
@@ -389,7 +389,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=paiement-mine');
+  worker=new Worker('lecteur.js?v=technologies');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -442,7 +442,7 @@ function afficherSequences({result,error}){
  }
  status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
   +(result.limite?' Budget atteint.':'')
-  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les cinq contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
+  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les six contributions affichées en équivalent PV. Les PV des technologies de passage sont projetés selon la position. Le booster de passage est exclu. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  for(const [index,seq] of result.sequences.entries()){
   const bloc=document.createElement('details'), titre=document.createElement('summary');
@@ -463,7 +463,7 @@ function afficherSequences({result,error}){
     li.append(joueur,texte);etapes.append(li);
    }
    const detail=document.createElement('dl');
-   ['PV immédiats','Recherche pondérée','Objectifs finaux pondérés','Variation des ressources','Cycle de puissance estimé'].forEach((label,i)=>{
+   ['PV marqués et passage technologique projeté','Recherche pondérée','Objectifs finaux pondérés','Variation des ressources','Cycle de puissance estimé','Revenus futurs des technologies'].forEach((label,i)=>{
     const terme=document.createElement('dt'), delta=document.createElement('dd');
     terme.textContent=label;delta.textContent=nombre.format(variante.detail[i]);detail.append(terme,delta);
    });

@@ -1,0 +1,78 @@
+"""Effets des technologies sur le paiement, la réserve et le tour suivant."""
+import json
+from pathlib import Path
+from copy import deepcopy
+from analyse import analyze
+from sequences import appliquer
+from evaluation import Evaluation
+from objectifs import compteurs
+
+position=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=str(position['gamestate']['active_player'])
+joueur=position['players'][pid]
+joueur.update(ore=0,gold=0,knowledge=0,qic=0,power=[0,4,0,0])
+joueur['techs']=[{'techId':t,'isCovered':0,'isActionUsed':0} for t in (9,10,11,12)]
+effets={}
+analyze(position,effets,ignorer_alliances=True)
+actions={e['tech_utilisee']:e for (g,_),e in effets.items() if g=='Action technologique'}
+assert set(actions)=={9,10,11,12}
+for tid in actions:
+    suivant,_=appliquer(position,'Action technologique',actions[tid])
+    p=suivant['players'][pid]
+    assert (p['ore'],p['gold'],p['knowledge'],p['qic'])=={
+        9:(0,0,0,0),10:(0,5,0,1),11:(3,0,0,0),12:(0,0,3,0)}[tid]
+    if tid==9:
+        assert p['power']==[0,0,4,0]
+    if tid==10:
+        from conversions import Conversions
+        assert next(Conversions(p,True).paiements((5,0,0,1,0,0,0)))[1].credits==0
+    apres={}
+    analyze(suivant,apres,ignorer_alliances=True)
+    assert {e['tech_utilisee'] for (g,_),e in apres.items() if g=='Action technologique'}==set(actions)-{tid}
+    assert appliquer(suivant,'Action technologique',actions[tid]) is None
+assert all(not t['isActionUsed'] for t in joueur['techs'])
+joueur['techs'][0]['isCovered']=1
+assert appliquer(position,'Action technologique',actions[9]) is None
+joueur.update(raceId=4)
+joueur['buildings']['8']=1
+effets={}
+analyze(position,effets,ignorer_alliances=True)
+assert next(e for e in effets.values() if e['tech_utilisee']==10)['gains']=={'credits':5,'minerai':1}
+
+phase=deepcopy(position)
+phase['gamestate']['name']='stateGainTech'
+p=phase['players'][pid]
+p.update(raceId=5,techs=[],research=[0,5,5,5,5,5,5])
+phase['board']['techs']=[1,2,3,6,7,8,40,41,42]
+phase['board']['roundBonus'][phase['board']['roundNum']]=3
+p.update(gold=10,ore=5,qic=3)
+effets={}
+analyze(phase,effets)
+def choix(tid):
+    return next(e for e in effets.values() if e['tech']==tid)
+assert choix(1)['gains']=={'minerai':1,'qic':1}
+assert choix(2)['gains']=={'connaissance':compteurs(phase,pid)[1]['types']}
+assert choix(42)['gains']=={'minerai':1,'connaissance':3}
+estimation=Evaluation.position(phase,pid)
+for tid in (6,7,8):
+    assert estimation.revenu_technologie(tid)>0
+    assert not choix(tid)['gains']
+# Simuler une acquisition en action QIC sans imposer un coup futur à la mine bonus.
+mine,_=appliquer(phase,'Technologie QIC',choix(40))
+assert mine['players'][pid]['buildings']['4']==p['buildings']['4']-1
+assert any(t['techId']==40 for t in mine['players'][pid]['techs'])
+print('Acquisition, conversion Gleens, disponibilité individuelle et dépenses suivantes vérifiées.')
+
+# Les technologies standard de vaisseau restent accessibles aux autres joueurs.
+p['techs']=[]
+phase['board']['techs']=[1,2,3,4,5,6,7,8,9]
+ship=next(s for s in phase['board']['lostFleet']['ships'] if 'availTech' in s)
+ship.update(availTech=42,playerIds=list(map(int,phase['players'])))
+effets={}
+analyze(phase,effets)
+suivant,_=appliquer(phase,'Technologie QIC',choix(42))
+from objectifs import technologies
+assert all(t!=42 for t,_,_ in technologies(suivant,pid)[0])
+autre=next(j for j in phase['players'] if j!=pid)
+suivant['players']={**suivant['players'],autre:{**suivant['players'][autre],'techs':[]}}
+assert any(t==42 for t,_,_ in technologies(suivant,autre)[0])
