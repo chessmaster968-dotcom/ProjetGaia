@@ -43,6 +43,9 @@
 .sequence-scenario h3{margin:0;font-size:1rem}.sequence-scenario ol{padding-left:22px;margin-bottom:8px}
 .sequence-scenario li{margin:5px 0;font-size:.88rem}.sequence-scenario dl{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:8px 0}
 .sequence-scenario dd{margin:0;font-variant-numeric:tabular-nums}.sequence-scenario dt{color:#c8dce8}
+#map.has-target .ring{opacity:.2}
+#map-marker{pointer-events:none;color:#63fff1}
+#map-target-info{border-left:4px solid #63fff1;padding:5px 10px;color:#e3fffc;margin:4px 0 8px}
 </style>
 <main>
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -57,6 +60,7 @@
 <button id="zoom-in" type="button" aria-label="Agrandir la carte">+</button>
 <button id="zoom-reset" type="button">Vue entière</button>
 <output id="zoom-level">100 %</output></div>
+<p id="map-target-info" role="status" hidden></p>
 <div class="map-scroll" id="map-scroll" tabindex="0" aria-label="Faire défiler la carte">
 <svg id="map" aria-label="Carte de la partie"></svg></div>
 <div id="players" class="map-legend key"></div>
@@ -92,6 +96,7 @@ function parseMoves(source){
 }
 function resetBoard(){
  rows.length=0;rings.clear();notes={};
+ showMapTarget('');
  byId('urgence-info').hidden=true;
  byId('chercher-sequences').hidden=true;
  byId('sequences-panel').hidden=true;
@@ -189,6 +194,21 @@ function drawMap(data){
   el.append(g);
  });
 }
+function showMapTarget(key){
+ const map=byId('map'), info=byId('map-target-info');
+ byId('map-marker')?.remove();
+ const cell=rings.get(key)?.parentElement;
+ map.classList.toggle('has-target',Boolean(cell));
+ info.hidden=!cell;
+ info.textContent=cell?'Case repérée · '+cell.querySelector('title').textContent:'';
+ if(!cell)return;
+ const marker=svgElement('g',{id:'map-marker',transform:cell.getAttribute('transform'),'aria-hidden':'true'});
+ marker.append(svgElement('circle',{r:10,fill:'none',stroke:'#061720','stroke-width':4}),
+               svgElement('circle',{r:10,fill:'none',stroke:'currentColor','stroke-width':2}));
+ const arrows='M-3 -16 L0 -12 L3 -16 Z M3 16 L0 12 L-3 16 Z M-16 3 L-12 0 L-16 -3 Z M16 -3 L12 0 L16 3 Z';
+ marker.append(svgElement('path',{d:arrows,fill:'white',stroke:'#0a2430','stroke-width':.8}));
+ map.append(marker);
+}
 const actionsMenacees={
  1:'gagner deux jetons',2:'prendre deux minerais',3:'prendre sept crédits',
  4:'prendre deux connaissances',5:'prendre trois connaissances',
@@ -200,6 +220,7 @@ const actionsMenacees={
  39:'laboratoire du Crépuscule',40:'comptoir de la Rébellion',41:'recherche de l’Éclipse'
 };
 function render(){
+ showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
  const filtered=rows.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(r.prep==='direct')));
  const keys=new Set(filtered.map(r=>r.key));
@@ -290,8 +311,13 @@ function render(){
    target.onclick=()=>{
     highlighted=r.key;
     for(const button of list.querySelectorAll('.target'))button.setAttribute('aria-pressed',String(button===target));
-    for(const [key,ring] of rings)ring.setAttribute('stroke',key===highlighted||key===selected?'white':keys.has(key)?'#ffd77a':'none');
-    rings.get(r.key)?.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
+    setZoom(Math.max(zoom,2));
+    showMapTarget(r.key);
+    const viewport=byId('map-scroll'), cell=rings.get(r.key).getBoundingClientRect();
+    const frame=viewport.getBoundingClientRect();
+    viewport.scrollLeft+=cell.left+cell.width/2-frame.left-frame.width/2;
+    viewport.scrollTop+=cell.top+cell.height/2-frame.top-frame.height/2;
+    byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
    };contenu.append(target);
   }
   item.append(rang,contenu,score);list.append(item);
