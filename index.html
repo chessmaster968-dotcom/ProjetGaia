@@ -36,7 +36,7 @@
 @media(max-width:760px){.layout{grid-template-columns:1fr}.rank-table th:first-child{width:33px}.rank-table th:last-child{width:78px}.rank-table td{padding:10px 5px}}
 .urgency{display:block;color:#ffdb9e;font-size:.74rem;margin-top:4px}
 
-#sequences-panel{margin-top:18px}.sequence-card{border-top:1px solid var(--line);padding:12px 0}
+#sequences-panel{margin-bottom:18px}.sequence-card{border-top:1px solid var(--line);padding:12px 0}
 .sequence-card>summary{cursor:pointer;font-weight:700;color:#dcecf7}.sequence-card>summary strong{color:var(--gold)}
 .sequence-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
 .sequence-scenario{background:#10232f;border:1px solid var(--line);border-radius:9px;padding:12px}
@@ -49,7 +49,8 @@
 <section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json"><p id="decision" role="status"></p>
 <button id="example" hidden>Revoir le coup témoin</button></section>
-<div id="witness"><div class="layout">
+<div id="witness"><section id="sequences-panel" hidden><h2>Suites à deux coups</h2><p id="sequences-status" role="status"></p><div id="sequences-results"></div></section>
+<div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
 <div class="map-tools" aria-label="Zoom de la carte">
 <button id="zoom-out" type="button" aria-label="Réduire le zoom">−</button>
@@ -63,9 +64,8 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="urgence-info" class="key" hidden></p><button id="chercher-sequences" type="button" hidden>Comparer des suites à deux coups</button><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
+<p id="urgence-info" class="key" hidden></p><button id="chercher-sequences" type="button" hidden>Voir la comparaison à deux coups</button><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
-<section id="sequences-panel" hidden><h2>Suites à deux coups</h2><p id="sequences-status" role="status"></p><div id="sequences-results"></div></section>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
@@ -360,7 +360,11 @@ byId('import').onchange=async e=>{
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
    byId('chercher-sequences').hidden=state.name!=='statePlayerTurn'||!Object.keys(notes).length;
-   byId('chercher-sequences').disabled=false;
+   if(!byId('chercher-sequences').hidden){
+    byId('sequences-panel').hidden=false;
+    byId('sequences-status').textContent='Comparaison des réponses adverses en cours…';
+    worker.postMessage({type:'sequences'});
+   }
    const evaluees=Object.values(notes).flatMap(Object.values);
    if(evaluees.length){
     const menaces=evaluees.filter(note=>note.menace).length;
@@ -395,7 +399,7 @@ function afficherSequences({result,error}){
  }
  status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
   +(result.limite?' Budget atteint.':'')
-  +' Tri par valeur du scénario le moins favorable parmi ceux étudiés. Les PV du passage sont laissés de côté. Les charges passives gratuites sont acceptées dans ces scénarios.';
+  +' Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les charges passives gratuites sont acceptées dans ces scénarios.';
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  for(const [index,seq] of result.sequences.entries()){
   const bloc=document.createElement('details'), titre=document.createElement('summary');
@@ -403,7 +407,7 @@ function afficherSequences({result,error}){
   const valeur=document.createElement('strong');valeur.textContent=nombre.format(seq.minimum)+' PV équiv.';
   const parties=seq.coup.split(' · ');
   const fin=parties[1]?.startsWith('technologie ')||parties[1]?.startsWith('artefact ')?3:1;
-  titre.append(seq.groupe+' · '+parties.slice(0,fin).join(' · ')+' — ',valeur);
+  titre.append((index+1)+'. '+seq.groupe+' · '+parties.slice(0,fin).join(' · ')+' — ',valeur);
   bloc.append(titre);
   const comparaison=document.createElement('div');comparaison.className='sequence-comparison';
   for(const variante of seq.variantes){
@@ -427,12 +431,7 @@ function afficherSequences({result,error}){
  }
 }
 byId('chercher-sequences').onclick=()=>{
- byId('chercher-sequences').disabled=true;
- byId('sequences-results').replaceChildren();
- byId('sequences-panel').hidden=false;
- byId('sequences-status').textContent='Comparaison des réponses adverses en cours…';
  byId('sequences-panel').scrollIntoView({block:'start'});
- worker.postMessage({type:'sequences'});
 };
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
 for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
