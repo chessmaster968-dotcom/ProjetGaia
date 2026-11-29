@@ -7,6 +7,7 @@ from analyse import analyze, distance
 from conversions import Conversions
 from objectifs import objectifs_fin
 from puissance import reactions
+from notation import ordre_adverse, statut_adverse
 
 GROUPES = {
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
@@ -142,11 +143,7 @@ def chercher(position, notes):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return None
     pid=str(position['gamestate']['active_player'])
-    ordre=[str(j) for j in (position.get('playerorder') or position.get('playerList') or position['players'])]
-    if pid not in ordre:
-        return None
-    index=ordre.index(pid)
-    adversaires=ordre[index+1:]+ordre[:index]
+    adversaires=[j for j,p in ordre_adverse(position) if statut_adverse(p)=='peut jouer']
     debut=monotonic()
     visites=0
 
@@ -221,9 +218,6 @@ def chercher(position, notes):
             courant=apres
             ligne=[premier]
             for autre in adversaires:
-                p=courant['players'].get(autre)
-                if not p or p.get('hasPassed') or p.get('eliminated') or p.get('zombie'):
-                    continue
                 reponse=choisir(courant,autre,cible if contestation else None)
                 if reponse is None:
                     break

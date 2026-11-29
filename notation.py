@@ -135,18 +135,28 @@ def noter(position, diagnostics):
     evaluer_urgence(position, notes)
     return coups,notes
 
-def evaluer_urgence(position, notes):
-    """Compare un tour d'attente avec la position actuelle, à carte fixe."""
+def ordre_adverse(position):
     pid = str(position['gamestate']['active_player'])
     joueurs = position['players']
     ordre = [str(j) for j in (position.get('playerorder') or position.get('playerList') or joueurs)]
     if pid not in ordre:
-        return
+        return []
     index = ordre.index(pid)
+    return [(j,joueurs[j]) for j in ordre[index+1:]+ordre[:index] if j in joueurs]
+
+
+def statut_adverse(p):
+    if str(p.get('hasPassed')).lower() in ('1','true'):
+        return 'a passé'
+    if any(str(p.get(k)).lower() in ('1','true') for k in ('eliminated','zombie')):
+        return 'hors jeu'
+    return 'peut jouer'
+
+
+def evaluer_urgence(position, notes):
     menaces = {}
-    for adversaire in ordre[index+1:] + ordre[:index]:
-        p = joueurs.get(adversaire)
-        if not p or p.get('hasPassed') or p.get('eliminated') or p.get('zombie'):
+    for adversaire,p in ordre_adverse(position):
+        if statut_adverse(p) != 'peut jouer':
             continue
         etat = {**position,'gamestate':{**position['gamestate'],'active_player':adversaire}}
         details = {}
@@ -172,17 +182,25 @@ def evaluer_urgence(position, notes):
                 break
             poids = (1-ecart/6)*(1 if direct else 0.75)
             for conflit in coup['conflits']:
-                if conflit not in menaces or poids>menaces[conflit][0]:
-                    menaces[conflit]=(poids,p.get('name') or 'Joueur '+adversaire,label,direct)
+                par_joueur = menaces.setdefault(conflit,{})
+                if adversaire not in par_joueur or poids>par_joueur[adversaire][0]:
+                    par_joueur[adversaire]=(poids,p.get('name') or 'Joueur '+adversaire,label,direct)
 
     for variantes in notes.values():
         secours = max((n['score'] for n in variantes.values()
                        if not any(c in menaces for c in n['conflits'])),default=0)
         for note in variantes.values():
-            risques = [(menaces[c],c) for c in note['conflits'] if c in menaces]
-            if not risques:
+            par_joueur = {}
+            for conflit in note['conflits']:
+                for j, menace in menaces.get(conflit,{}).items():
+                    if j not in par_joueur or menace[0]>par_joueur[j][0][0]:
+                        par_joueur[j]=(menace,conflit)
+            risques = par_joueur.values()
+            if not par_joueur:
                 continue
             (poids,joueur,label,direct), (nature,cible) = max(risques,key=lambda item:item[0][0])
+            note['menaces']=[dict(joueur=j,nature=n,cible=str(c),coup=l,direct=d)
+                             for (_,j,l,d),(n,c) in risques]
             urgence = round(min(4,max(0,note['score']-max(0,secours))*poids*0.5),2)
             note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
                         menace={'joueur':joueur,'nature':nature,'cible':str(cible),

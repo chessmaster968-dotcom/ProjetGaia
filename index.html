@@ -253,13 +253,16 @@ function render(){
    explique.append(el('p','Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
                    evaluation.stock_apres<evaluation.stock_avant?'loss':''));
    explique.append(el('p','Paiement retenu : '+evaluation.paiement),el('p',evaluation.bols));
-   if(evaluation.menace){
-    const m=evaluation.menace;
-    const cible=m.nature==='action'?(actionsMenacees[m.cible]||'action partagée '+m.cible):m.nature+' '+m.cible;
-    explique.append(el('p',m.joueur+' peut te devancer sur '+cible
-      +(m.direct?' avec un paiement direct.':' après conversion.'),'loss'));
-    explique.append(el('p','Coup adverse plausible : '+m.coup));
-   }
+   const risques=evaluation.menaces||[];
+   if(risques.length){
+    const reponses=el('details',undefined,'move-details');
+    reponses.append(el('summary','Si tu attends · '+risques.map(m=>m.joueur).join(', ')));
+    for(const m of risques){
+     const cible=m.nature==='action'?(actionsMenacees[m.cible]||'action partagée '+m.cible):m.nature+' '+m.cible;
+     reponses.append(el('strong',m.joueur+' peut prendre '+cible),el('p',m.coup+(m.direct?' · Paiement direct':' · Après conversion')));
+    }
+    contenu.append(reponses);
+   }else contenu.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
    if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
    if(evaluation.delta_suite<0&&evaluation.suite_reference)
     explique.append(el('p','Suite dégradée : '+evaluation.suite_reference,'loss'));
@@ -347,7 +350,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=sequences');
+  worker=new Worker('lecteur.js?v=reponses');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -373,7 +376,8 @@ byId('import').onchange=async e=>{
     info.hidden=false;
     info.textContent=menaces
      ? 'Analyse adverse active · '+menaces+' coups contestés · '+revalorisees+' priorités relevées.'
-     : 'Analyse adverse active · aucune concurrence plausible détectée avant ton prochain tour.';
+     : 'Aucune concurrence plausible détectée avant ton prochain tour.';
+    info.textContent+=' '+data.adversaires.map(([nom,statut])=>nom+' · '+statut).join(' / ');
    }else if(state.name!=='statePlayerTurn'){
     const info=byId('urgence-info');info.hidden=false;
     info.textContent='Analyse adverse disponible au choix de l’action principale.';
@@ -399,7 +403,7 @@ function afficherSequences({result,error}){
  }
  status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
   +(result.limite?' Budget atteint.':'')
-  +' Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les charges passives gratuites sont acceptées dans ces scénarios.';
+  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les charges passives gratuites sont acceptées dans ces scénarios.';
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  for(const [index,seq] of result.sequences.entries()){
   const bloc=document.createElement('details'), titre=document.createElement('summary');
@@ -407,7 +411,7 @@ function afficherSequences({result,error}){
   const valeur=document.createElement('strong');valeur.textContent=nombre.format(seq.minimum)+' PV équiv.';
   const parties=seq.coup.split(' · ');
   const fin=parties[1]?.startsWith('technologie ')||parties[1]?.startsWith('artefact ')?3:1;
-  titre.append((index+1)+'. '+seq.groupe+' · '+parties.slice(0,fin).join(' · ')+' — ',valeur);
+  titre.append(seq.variantes.length+' scénario'+(seq.variantes.length>1?'s':'')+' · '+(index+1)+'. '+seq.groupe+' · '+parties.slice(0,fin).join(' · ')+' — ',valeur);
   bloc.append(titre);
   const comparaison=document.createElement('div');comparaison.className='sequence-comparison';
   for(const variante of seq.variantes){

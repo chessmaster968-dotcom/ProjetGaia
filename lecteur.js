@@ -4,7 +4,7 @@ async function initialiser() {
   importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
   const py = await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','sequences'].map(async name => {
-    const response = await fetch(name + '.py?v=sequences');
+    const response = await fetch(name + '.py?v=reponses');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -26,14 +26,14 @@ onmessage = async ({data}) => {
     py.globals.set('export_bga', data);
     const result = py.runPython(`
 import json
-from notation import noter
+from notation import noter, ordre_adverse, statut_adverse
 from boosters import description
 from objectifs import synthese
 position = json.loads(export_bga)
 p = position['players'][str(position['gamestate']['active_player'])]
 diagnostics = []
 moves, notes = noter(position, diagnostics)
-json.dumps({'moves': moves, 'notes': notes, 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
+json.dumps({'adversaires': [(a.get('name') or j,statut_adverse(a)) for j,a in ordre_adverse(position)], 'moves': moves, 'notes': notes, 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
            bool(position['board'].get('config', {}).get('lostFleet')))})
 `);
     postMessage(JSON.parse(result));
