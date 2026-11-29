@@ -55,7 +55,7 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
+<p id="urgence-info" class="key" hidden></p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div><section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
@@ -81,7 +81,8 @@ function parseMoves(source){
  }
 }
 function resetBoard(){
- rows.length=0;rings.clear();notes={};selected='';highlighted='';
+ rows.length=0;rings.clear();notes={};
+ byId('urgence-info').hidden=true;selected='';highlighted='';
  setZoom(1);
  byId('map').replaceChildren();
  byId('family').options.length=1;
@@ -213,14 +214,14 @@ function render(){
   const rang=el('td',evaluation?String(rangs.get(r)):'—');
   const contenu=el('td'),score=el('td');
   const parties=r.label.split(' · ');
-  const longueur=parties[1]?.startsWith('technologie ')?3:1;
+  const longueur=parties[1]?.startsWith('technologie ')||parties[1]?.startsWith('artefact ')?3:1;
   const titre=parties.slice(0,longueur).join(' · '), effets=parties.slice(longueur);
   contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
   if(evaluation){
    score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
-   if(evaluation.urgence>0)score.append(el('span','Urgence '+nombre.format(evaluation.urgence),'urgency'));
+   score.append(el('span','Urgence '+nombre.format(evaluation.urgence||0),evaluation.urgence>0?'urgency':'score-unit'));
   }else score.append(el('span','—','score-unit'));
   const details=el('details',undefined,'move-details');
   details.append(el('summary','Pourquoi ce coup ?'));
@@ -333,7 +334,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=urgence');
+  worker=new Worker('lecteur.js?v=urgence-visible');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -344,6 +345,19 @@ byId('import').onchange=async e=>{
    }
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
+   const evaluees=Object.values(notes).flatMap(Object.values);
+   if(evaluees.length){
+    const menaces=evaluees.filter(note=>note.menace).length;
+    const revalorisees=evaluees.filter(note=>note.urgence>0).length;
+    const info=byId('urgence-info');
+    info.hidden=false;
+    info.textContent=menaces
+     ? 'Analyse adverse active · '+menaces+' coups contestés · '+revalorisees+' priorités relevées.'
+     : 'Analyse adverse active · aucune concurrence plausible détectée avant ton prochain tour.';
+   }else if(state.name!=='statePlayerTurn'){
+    const info=byId('urgence-info');info.hidden=false;
+    info.textContent='Analyse adverse disponible au choix de l’action principale.';
+   }
    for(const [family,choices] of Object.entries(data.moves)){
     byId('family').add(new Option(family,family));
     for(const [label,cost,prep] of choices)appendMove(family,label,cost,prep);
