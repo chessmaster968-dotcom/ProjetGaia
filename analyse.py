@@ -163,6 +163,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
             events=dict(events or {})
             ressources=dict(gains or {})
+            if race==9 and pi and events.get('mine') and events.get('nouveau type'):
+                label+=' · +3 connaissances (institut des Géodens)'
+                ressources['connaissance']=ressources.get('connaissance',0)+3
             nouveaux_jetons=jetons_i
             nouveaux_jetons_iii=0
             if track:
@@ -469,7 +472,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase=='statePlaceLost':
         for h in cells:
             if h['planetType']==0 and not h['buildings']:
-                add('Planète perdue',f"Mine ({h['q']}, {h['r']})",q=range_cost(h),construit=h,nature=10,events={'mine':1})
+                add('Planète perdue',f"Mine ({h['q']}, {h['r']})",q=range_cost(h),construit=h,nature=10,events={'mine':1,'nouveau type':1})
         return results
     if bonus_mine:
         modes=[('Mine bonus',0,extra_mine.get('extraMineDist',0),extra_mine.get('extraMineSteps',0),0,0)]
@@ -498,7 +501,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
                 label+=' · +2 connaissances'
                 if fleet and len(d['players'])>=3: label+=' et charger 1 puissance'
-            if race==9 and pi and newtype: label+=' · +3 connaissances'
             if race==16 and pi and newsector: label+=' · +2 crédits et 1 connaissance'
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             pv_gleens=2 if race==4 and pt==8 else 0
@@ -512,8 +514,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if qic>qic_portee:
                 acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
-                gains={'connaissance':3} if race==9 and pi and newtype else
-                      {'credits':2,'connaissance':1} if race==16 and pi and newsector else
+                gains={'credits':2,'connaissance':1} if race==16 and pi and newsector else
                       {'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
                 pv_action=pv_gleens,charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
