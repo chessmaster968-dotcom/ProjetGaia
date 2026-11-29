@@ -3,8 +3,8 @@ let runtime;
 async function initialiser() {
   importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
   const py = await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
-  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation'].map(async name => {
-    const response = await fetch(name + '.py?v=urgence');
+  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','sequences'].map(async name => {
+    const response = await fetch(name + '.py?v=sequences');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -14,6 +14,15 @@ async function initialiser() {
 onmessage = async ({data}) => {
   try {
     const py = await (runtime ||= initialiser());
+    if(data?.type==='sequences'){
+      try {
+        const result=py.runPython('from sequences import chercher; json.dumps(chercher(position, notes))');
+        postMessage({ type:'sequences', result:JSON.parse(result) });
+      }catch(error){
+        postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });
+      }
+      return;
+    }
     py.globals.set('export_bga', data);
     const result = py.runPython(`
 import json

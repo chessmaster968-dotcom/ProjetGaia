@@ -321,6 +321,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
+                    'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9) else None,
+                    'action':action,'cible':planete,
                     'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return

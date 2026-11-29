@@ -361,3 +361,17 @@ notes=deepcopy(modele)
 evaluer_urgence(case,notes)
 assert 'menace' not in notes['Artefact']['candidat']
 print('L’urgence reconnaît le même artefact et écarte un joueur ayant passé.')
+
+from sequences import appliquer, chercher
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=str(case['gamestate']['active_player'])
+effets={}
+analyze(case,effets)
+groupe,label=next((g,l) for g,l in effets if g=='Artefact' and 'artefact 7' in l)
+suivant,_=appliquer(case,groupe,effets[groupe,label])
+assert 7 in suivant['players'][pid]['artifacts']
+assert sum(suivant['players'][pid]['power'])==sum(case['players'][pid]['power'])-6
+assert all('artefact 7' not in l for l,_,_ in analyze(suivant).get('Artefact',[]))
+assert 7 not in case['players'][pid]['artifacts']
+print('Une action simulée consomme l’artefact et ses jetons sans modifier l’export.')

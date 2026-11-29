@@ -1,0 +1,248 @@
+"""Recherche bornée de deux actions du joueur, avec des réponses adverses."""
+from dataclasses import replace
+from itertools import islice
+from time import monotonic
+
+from analyse import analyze, distance
+from conversions import Conversions
+from objectifs import objectifs_fin
+from puissance import reactions
+
+GROUPES = {
+    'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
+    'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
+    'Puissance', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
+    'Technologie via Rébellion', 'Technologie QIC', 'Échange via Rébellion',
+    'Alliance via Crépuscule', 'Alliance via QIC',
+    'Mine ordinaire', 'Mine avec 1 étape offerte', 'Mine avec 2 étapes offertes',
+    'Mine via le Crépuscule', 'Mine via T. F. Mars', 'Astéroïde via Éclipse',
+    'Booster portée', 'Booster terraformation', 'Exploration Gleens',
+    'Exploration des Géants', 'Mine bonus', 'Passer',
+}
+MANCHE_FINALE = 6
+BUDGET_SECONDES = 4
+MAX_PREMIERS_COUPS = 6
+MAX_POSITIONS = 24
+
+
+def stock(joueur):
+    return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
+
+
+def valeur(position, pid):
+    joueur = position['players'][pid]
+    manche = position['board']['roundNum']
+    recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
+    objectifs = sum(obj['pv'][pid] for obj in objectifs_fin(position))
+    poids = (manche+2)/8
+    if manche == MANCHE_FINALE:
+        ressources = (joueur['gold']+joueur['ore']+joueur['knowledge']+joueur['qic'])//3
+    else:
+        ressources = (0.3*joueur['gold'] + 0.75*joueur['ore'] + 0.8*joueur['knowledge']
+                      + 1.1*joueur['qic'] + (0.16+0.04*(6-manche))*stock(joueur)
+                      + 0.18*joueur['power'][3])
+    return (joueur['score'], poids*recherche, poids*objectifs, ressources)
+
+
+def appliquer(position, groupe, coup):
+    if groupe not in GROUPES or coup['incomplet']:
+        return None
+    if (coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE) or coup['vers_gaia']:
+        return None
+    pid = str(position['gamestate']['active_player'])
+    joueur = position['players'][pid]
+    piste = coup['piste']
+    if piste and joueur['research'][piste] == 4:
+        return None
+    if coup['construction'] and coup['construction'][1] == 9 and joueur['raceId'] in (4,18):
+        return None
+    moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
+    paiements = list(islice(moteur.paiements(coup['cout']), 4))
+    if not paiements:
+        return None
+    chemin, solde = max(paiements, key=lambda choix: (
+        choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic,
+        choix[1].bols.i+choix[1].bols.ii+choix[1].bols.iii))
+    solde = solde.changer(**coup['gains'])
+    b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
+    apres = b.charger(coup['charge'], True)[0].appliquer(joueur)
+    apres.update(gold=solde.credits,ore=solde.minerai,knowledge=solde.connaissance,qic=solde.qic,
+                 numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+(0 if coup['passe'] else coup['pv']))
+    board = dict(position['board'])
+    carte = position['map']
+    if coup['construction']:
+        (q,r), batiment = coup['construction']
+        q,r = str(q),str(r)
+        case = carte[q][r]
+        pieces = [dict(b) for b in case['buildings']]
+        piece = next((b for b in pieces if str(b['playerId'])==pid),None)
+        ancien = piece['buildingId'] if piece else 0
+        if ancien==2:
+            apres['numAvailGaiaformers']+=1
+        if piece is None:
+            if pieces and joueur['raceId'] != 2:
+                return None
+            # L'association automatique à une alliance est écartée de cette
+            # première recherche si l'emplacement touche déjà une alliance.
+            if any(distance(case,h)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
+                       for b in h['buildings']) for row in carte.values() for h in row.values()):
+                return None
+            pieces.append({'playerId':int(pid),'buildingId':batiment,'isPartOfFed':0})
+        else:
+            piece['buildingId']=batiment
+        reserves = dict(joueur['buildings'])
+        if ancien>=4:
+            reserves[str(ancien)]+=1
+        reserves[str(batiment)]-=1
+        apres['buildings']=reserves
+        carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
+    if coup['tech']:
+        tid=coup['tech']
+        apres['techs']=[{**t,'isCovered':1} if t['techId']==coup['cover'] else t for t in joueur['techs']]
+        apres['techs'].append({'techId':tid,'isCovered':0,'isActionUsed':0,'coveredTechId':coup['cover'] or 0})
+        if coup['cover']:
+            apres['fedTiles']=[dict(t) for t in joueur['fedTiles']]
+            next(t for t in apres['fedTiles'] if t['isGreen'])['isGreen']=0
+            board['advTechs']=[0 if t==tid else t for t in board['advTechs']]
+        if tid in (40,41,42) and tid not in board['techs']:
+            flotte=board.get('lostFleet') or {}
+            board['lostFleet']={**flotte,'ships':[{**s,'availTech':0} if s.get('availTech')==tid else s
+                                               for s in flotte.get('ships',[])]}
+    if piste:
+        apres['research']=list(joueur['research'])
+        apres['research'][piste]+=1
+        if piste==4 and apres['research'][piste] in (1,3,4):
+            apres['numAvailGaiaformers']+=1
+    if coup['action']:
+        board['usedActions']=list(board['usedActions'])
+        board['usedActions'][coup['action']]=int(pid)
+    if groupe=='Académie' and not coup['construction']:
+        apres['hasUsedAcademyAction']=1
+    if coup['artefact']:
+        identifiant=coup['artefact']
+        apres['artifacts']=[*joueur['artifacts'],identifiant]
+        flotte=board['lostFleet']
+        board['lostFleet']={**flotte,'ships':[
+            {**s,'availArtifacts':[a for a in s['availArtifacts'] if int(a or 0)!=identifiant]}
+            if s['type']==18 else s for s in flotte['ships']]}
+    if coup['passe']:
+        apres['hasPassed']=1
+    joueurs={**position['players'],pid:apres}
+    for autre,offre in coup['offres'].items():
+        if offre and not joueurs[autre].get('hasPassed'):
+            voisin=joueurs[autre]
+            gratuit=next((bols for nom,bols,prix in reactions(voisin,offre)
+                          if nom!='Décliner' and prix==0),None)
+            if gratuit is not None:
+                joueurs[autre]=gratuit.appliquer(voisin)
+    return {**position,'players':joueurs,'board':board,'map':carte}, chemin
+
+
+def chercher(position, notes):
+    if position['gamestate']['name'] != 'statePlayerTurn':
+        return None
+    pid=str(position['gamestate']['active_player'])
+    ordre=[str(j) for j in (position.get('playerorder') or position.get('playerList') or position['players'])]
+    if pid not in ordre:
+        return None
+    index=ordre.index(pid)
+    adversaires=ordre[index+1:]+ordre[:index]
+    debut=monotonic()
+    visites=0
+
+    def candidats(etat, joueur):
+        nonlocal visites
+        if visites>=MAX_POSITIONS or monotonic()-debut>=BUDGET_SECONDES:
+            return None
+        visites+=1
+        position_active={**etat,'gamestate':{**etat['gamestate'],'active_player':joueur}}
+        effets={}
+        analyze(position_active,effets,ignorer_alliances=True)
+        return position_active, effets
+
+    def estimer(coup):
+        if coup['passe']:
+            return 0
+        c,o,k,q,pw,tokens,_=coup['cout']
+        cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
+        return coup['pv']+coup['pv_fin']+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+
+    def choisir(etat, joueur, menace=None):
+        candidats_joueur=candidats(etat,joueur)
+        if candidats_joueur is None:
+            return None
+        active, effets=candidats_joueur
+        tries=sorted(effets.items(),key=lambda item:-estimer(item[1]))
+        if menace:
+            seuil=estimer(tries[0][1])-5 if tries else 0
+            tries.sort(key=lambda item: not (estimer(item[1])>=seuil
+                       and menace.intersection(item[1]['conflits'])))
+        for (groupe,label),effet in tries:
+            if monotonic()-debut>=BUDGET_SECONDES:
+                return None
+            resultat=appliquer(active,groupe,effet)
+            if resultat:
+                suivant,chemin=resultat
+                return suivant,{'joueur':etat['players'][joueur].get('name') or joueur,
+                                'groupe':groupe,'coup':label,'pv':effet['pv'],
+                                'paiement':' → '.join(chemin) or 'Direct'},effet
+        return None
+
+    initial=candidats(position,pid)
+    if initial is None:
+        return None
+    _, effets=initial
+    classement=sorted(((note.get('priorite',note['score']),groupe,label)
+                        for groupe, variantes in notes.items() for label,note in variantes.items()),
+                       reverse=True)
+    valeurs_initiales=valeur(position,pid)
+    traces=[]
+    signatures=set()
+    for _,groupe,label in classement:
+        if len(traces)>=MAX_PREMIERS_COUPS or monotonic()-debut>=BUDGET_SECONDES or visites>=MAX_POSITIONS:
+            break
+        effet=effets.get((groupe,label))
+        if not effet or effet['passe']:
+            continue
+        signature=(groupe,effet['construction'],effet['artefact'],effet['action'])
+        if signature in signatures:
+            continue
+        applique=appliquer(position,groupe,effet)
+        if not applique:
+            continue
+        signatures.add(signature)
+        apres,chemin=applique
+        premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
+                 'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
+        avant_reponses=choisir(apres,pid)
+        cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
+        variantes=[]
+        for contestation in (False,True) if cible else (False,):
+            courant=apres
+            ligne=[premier]
+            for autre in adversaires:
+                p=courant['players'].get(autre)
+                if not p or p.get('hasPassed') or p.get('eliminated') or p.get('zombie'):
+                    continue
+                reponse=choisir(courant,autre,cible if contestation else None)
+                if reponse is None:
+                    break
+                courant,etape,_=reponse
+                ligne.append(etape)
+            else:
+                suite=choisir(courant,pid)
+                if suite:
+                    fin,etape,_=suite
+                    ligne.append(etape)
+                    valeurs=valeur(fin,pid)
+                    delta=[round(a-b,2) for a,b in zip(valeurs,valeurs_initiales)]
+                    if all(v['etapes']!=ligne for v in variantes):
+                        variantes.append({'scenario':'Cible disputée' if contestation else 'Réponses bien classées',
+                                         'etapes':ligne,'valeur':round(sum(delta),2),'detail':delta,
+                                         'jetons':[stock(position['players'][pid]),stock(fin['players'][pid])]})
+        if variantes:
+            traces.append({'groupe':groupe,'coup':label,'variantes':variantes,
+                           'minimum':min(v['valeur'] for v in variantes)})
+    return {'profondeur':2 if traces else 0,'positions':visites,
+            'sequences':sorted(traces,key=lambda t:-t['minimum']),
+            'limite':visites>=MAX_POSITIONS or monotonic()-debut>=BUDGET_SECONDES}
