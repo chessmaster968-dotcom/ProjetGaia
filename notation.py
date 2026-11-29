@@ -49,11 +49,47 @@ def noter(position, diagnostics):
     suites = [(label,coup) for (_,label),coup in details.items()
               if (coup['alliance'] or coup['artefact']) and not coup['incomplet']]
 
+    @lru_cache(maxsize=256)
+    def alliances_apres(reserve, amelioration, tech, cover, piste):
+        (q,r), niveau = amelioration
+        q,r = str(q),str(r)
+        pid = str(position['gamestate']['active_player'])
+        carte = position['map']
+        case = carte[q][r]
+        pieces = [dict(b) for b in case['buildings']]
+        propre = next(b for b in pieces if str(b['playerId']) == pid and b['buildingId'] >= 4)
+        ancien = propre['buildingId']
+        propre['buildingId'] = niveau
+        joueur_apres = reserve.bols.appliquer(joueur)
+        joueur_apres.update(gold=reserve.credits, ore=reserve.minerai, knowledge=reserve.connaissance,
+                            qic=reserve.qic, numAvailGaiaformers=reserve.gaiaformeurs)
+        stock_batiments = dict(joueur['buildings'])
+        stock_batiments[str(ancien)] += 1
+        stock_batiments[str(niveau)] -= 1
+        joueur_apres['buildings'] = stock_batiments
+        joueur_apres['research'] = list(joueur['research'])
+        if piste:
+            joueur_apres['research'][piste] += 1
+        if tech:
+            joueur_apres['techs'] = [{**t,'isCovered':1} if t['techId']==cover else t
+                                     for t in joueur['techs']]
+            joueur_apres['techs'].append({'techId':tech,'isCovered':0,'isActionUsed':0})
+        cartes = {**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
+        joueurs = {**position['players'],pid:joueur_apres}
+        effets = {}
+        analyze({**position,'map':cartes,'players':joueurs},effets,alliances_seules=True)
+        return [(label,coup) for (_,label),coup in effets.items() if not coup['incomplet']]
+
     def suite(reserve, premier=None, reference=False):
         meilleur = (0, '')
-        for label,coup in suites:
+        candidats=suites
+        if premier is not None and premier['amelioration'] and not reference:
+            nouvelles=alliances_apres(reserve,premier['amelioration'],premier['tech'],premier['cover'],premier['piste'])
+            candidats=[(label,coup) for label,coup in suites if not coup['alliance']]+nouvelles
+        for label,coup in candidats:
             if premier is not None and (
-                (not reference and coup['lieux'] & premier['lieux'])
+                (not reference and not (premier['amelioration'] and coup['alliance'])
+                 and coup['lieux'] & premier['lieux'])
                 or (coup['artefact'] and coup['artefact']==premier['artefact'])
                 or (coup['alliance'] and premier['alliance'])
             ):
@@ -62,7 +98,7 @@ def noter(position, diagnostics):
             # créditée une seconde fois dans cette projection à carte fixe.
             credit = points(coup)
             if premier is not None and not reference:
-                credit -= poids_fin*min(max(0,coup['pv_fin']),max(0,premier['pv_fin']))
+                credit -= poids_fin*int(not (premier['amelioration'] and coup['alliance']))*min(max(0,coup['pv_fin']),max(0,premier['pv_fin']))
             if credit<=0:
                 continue
             for _,fin in paiements(reserve,coup['cout'],False,1):

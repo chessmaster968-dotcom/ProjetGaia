@@ -43,7 +43,7 @@ def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
-def analyze(d, projections=None, diagnostics=None):
+def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
     pid = str(d['gamestate']['active_player'])
     p = d['players'][pid]
     board = d['board']
@@ -296,6 +296,8 @@ def analyze(d, projections=None, diagnostics=None):
                     'pierre_gaia':pierre_gaia,'gains':ressources,'lieux':frozenset(lieux+satellites),
                     'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
+                    'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
+                    'tech':tech,'cover':cover,'piste':track,
                     'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return
@@ -308,6 +310,29 @@ def analyze(d, projections=None, diagnostics=None):
                 payment=f' · recouvrir {cover} et retourner une Alliance' if cover else ''
                 add(group,f'{label} · technologie {tech} · {target}{payment}',c,o,
                     events={**(events or {}),'recherche':int(bool(track))},tech=tech,cover=cover,track=track,**options)
+
+    def ajouter_alliances():
+        tiles={i for i,n in enumerate(board.get('availFedTokens',[])) if i and n}
+        tiles.update(int(s['availFedTokenId']) for s in visited if s.get('availFedTokenId'))
+        if tiles:
+            for group in federation_without_satellites(d,pid,distance):
+                for tile in sorted(tiles):
+                    add('Alliance sans satellite',f'{group} · tuile {tile}',lieux=tuple((h['q'],h['r']) for h in cells if str((h['q'],h['r'])) in group.split(' + ')),tuile_alliance=tile,events={'alliance':1})
+            famille = 'Agrandir l’alliance Ivits' if race==8 and any(
+                str(b['playerId'])==pid and b.get('isPartOfFed')
+                for h in cells for b in h['buildings']) else 'Alliance avec satellites'
+            for buildings, satellites in federations_with_satellites(d,pid,distance,diagnostics):
+                structures = ' + '.join(map(str,buildings))
+                trajet = ' + '.join(map(str,satellites))
+                nombre = len(satellites)
+                for tile in sorted(tiles):
+                    liaison = f' · satellites {trajet}' if satellites else ''
+                    add(famille,f'{structures}{liaison} · tuile {tile}',
+                        q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
+                        lieux=tuple(buildings),satellites=tuple(satellites),tuile_alliance=tile,events={'alliance':1})
+    if alliances_seules:
+        ajouter_alliances()
+        return results
 
     phase=d['gamestate']['name']
     if phase=='stateConvert':
@@ -463,24 +488,7 @@ def analyze(d, projections=None, diagnostics=None):
                     add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
                         q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
-    tiles={i for i,n in enumerate(board.get('availFedTokens',[])) if i and n}
-    tiles.update(int(s['availFedTokenId']) for s in visited if s.get('availFedTokenId'))
-    if tiles:
-        for group in federation_without_satellites(d,pid,distance):
-            for tile in sorted(tiles):
-                add('Alliance sans satellite',f'{group} · tuile {tile}',lieux=tuple((h['q'],h['r']) for h in cells if str((h['q'],h['r'])) in group.split(' + ')),tuile_alliance=tile,events={'alliance':1})
-        famille = 'Agrandir l’alliance Ivits' if race==8 and any(
-            str(b['playerId'])==pid and b.get('isPartOfFed')
-            for h in cells for b in h['buildings']) else 'Alliance avec satellites'
-        for buildings, satellites in federations_with_satellites(d,pid,distance,diagnostics):
-            structures = ' + '.join(map(str,buildings))
-            trajet = ' + '.join(map(str,satellites))
-            nombre = len(satellites)
-            for tile in sorted(tiles):
-                liaison = f' · satellites {trajet}' if satellites else ''
-                add(famille,f'{structures}{liaison} · tuile {tile}',
-                    q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
-                    lieux=tuple(buildings),satellites=tuple(satellites),tuile_alliance=tile,events={'alliance':1})
+    ajouter_alliances()
     for h,b in colonies:
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue

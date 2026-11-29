@@ -321,3 +321,20 @@ assert artefact['delta_suite']<0 and 'satellites' in artefact['suite_reference']
 assert not artefact['suite']
 assert p['power']==[0,7,0,0]
 print('La note détecte la perte d’une alliance après la défausse d’un artefact.')
+
+# Six de puissance hors alliance. Une mine libre peut débloquer la suivante.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(gold=12,ore=5,knowledge=0,qic=0,power=[0,0,0,0])
+case['map']={str(q):{'0':hexagone(q,1,[(pid,bat)])}
+             for q,bat in [(0,9),(1,5),(2,4),(7,4)]}
+case['map']['7']['0']['buildings'][0]['isPartOfFed']=1
+case['board']['lostFleet']['ships'][0]['availArtifacts']=[]
+_,notes=noter(case,[])
+mine_libre=next(v for l,v in notes['Amélioration'].items() if '(2, 0)' in l)
+mine_alliee=next(v for l,v in notes['Amélioration'].items() if '(7, 0)' in l)
+assert mine_libre['suite'] and mine_libre['delta_suite']>0
+assert not mine_alliee['suite'] and mine_libre['score']>mine_alliee['score']
+assert case['map']['2']['0']['buildings'][0]['buildingId']==4
+print('La note distingue un comptoir qui débloque une alliance d’un comptoir déjà allié.')
