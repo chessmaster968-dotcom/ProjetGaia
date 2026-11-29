@@ -338,3 +338,26 @@ assert mine_libre['suite'] and mine_libre['delta_suite']>0
 assert not mine_alliee['suite'] and mine_libre['score']>mine_alliee['score']
 assert case['map']['2']['0']['buildings'][0]['buildingId']==4
 print('La note distingue un comptoir qui débloque une alliance d’un comptoir déjà allié.')
+
+from copy import deepcopy
+from notation import evaluer_urgence
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=str(case['gamestate']['active_player'])
+adversaire=next(j for j in case['players'] if j!=pid)
+case['playerorder']=[pid,adversaire]
+case['players'][adversaire].update(power=[0,6,0,0],artifacts=[],hasPassed=0,
+                                  gold=0,ore=0,knowledge=0,qic=0,fedTiles=[])
+ship=next(s for s in case['board']['lostFleet']['ships'] if s['type']==18)
+ship.update(playerIds=[int(pid),int(adversaire)],availArtifacts=[7])
+modele={'Artefact':{'candidat':{'score':7,'conflits':(('artefact',7),)},
+                   'autre':{'score':2,'conflits':(('artefact',8),)}}}
+notes=deepcopy(modele)
+evaluer_urgence(case,notes)
+assert notes['Artefact']['candidat']['urgence']>0
+assert 'menace' not in notes['Artefact']['autre']
+case['players'][adversaire]['hasPassed']=1
+notes=deepcopy(modele)
+evaluer_urgence(case,notes)
+assert 'menace' not in notes['Artefact']['candidat']
+print('L’urgence reconnaît le même artefact et écarte un joueur ayant passé.')

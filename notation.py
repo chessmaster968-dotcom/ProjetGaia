@@ -128,7 +128,62 @@ def noter(position, diagnostics):
                            'delta_suite':round(delta_suite,2),
                            'suite_reference':reference_label,'paiement':' → '.join(chemin) or 'Direct',
                            'incomplet':coup['incomplet'],
-                           'charge_adverse':sum(coup['offres'].values())}
+                           'charge_adverse':sum(coup['offres'].values()),
+                           'conflits':coup['conflits']}
         if meilleur is not None:
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
+    evaluer_urgence(position, notes)
     return coups,notes
+
+def evaluer_urgence(position, notes):
+    """Compare un tour d'attente avec la position actuelle, à carte fixe."""
+    pid = str(position['gamestate']['active_player'])
+    joueurs = position['players']
+    ordre = [str(j) for j in (position.get('playerorder') or position.get('playerList') or joueurs)]
+    if pid not in ordre:
+        return
+    index = ordre.index(pid)
+    menaces = {}
+    for adversaire in ordre[index+1:] + ordre[:index]:
+        p = joueurs.get(adversaire)
+        if not p or p.get('hasPassed') or p.get('eliminated') or p.get('zombie'):
+            continue
+        etat = {**position,'gamestate':{**position['gamestate'],'active_player':adversaire}}
+        details = {}
+        options = analyze(etat, details, alliances_seules=False, ignorer_alliances=True)
+        rang = []
+        for groupe, variantes in options.items():
+            for label, _, preparation in variantes:
+                coup = details[groupe,label]
+                if coup['passe']:
+                    continue
+                c,o,k,q,pw,tokens,_ = coup['cout']
+                cout = 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
+                valeur = (coup['pv']+coup['recherche']+coup['pv_fin']-cout
+                          + 0.4*sum(coup['gains'].values()))
+                rang.append((label,coup,valeur,preparation=='direct'))
+        rang.sort(key=lambda option: -option[2])
+        if not rang:
+            continue
+        meilleur = rang[0][2]
+        for label,coup,valeur,direct in rang:
+            ecart = meilleur-valeur
+            if ecart>5:
+                break
+            poids = (1-ecart/6)*(1 if direct else 0.75)
+            for conflit in coup['conflits']:
+                if conflit not in menaces or poids>menaces[conflit][0]:
+                    menaces[conflit]=(poids,p.get('name') or 'Joueur '+adversaire,label,direct)
+
+    for variantes in notes.values():
+        secours = max((n['score'] for n in variantes.values()
+                       if not any(c in menaces for c in n['conflits'])),default=0)
+        for note in variantes.values():
+            risques = [(menaces[c],c) for c in note['conflits'] if c in menaces]
+            if not risques:
+                continue
+            (poids,joueur,label,direct), (nature,cible) = max(risques,key=lambda item:item[0][0])
+            urgence = round(min(4,max(0,note['score']-max(0,secours))*poids*0.5),2)
+            note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
+                        menace={'joueur':joueur,'nature':nature,'cible':str(cible),
+                                'coup':label,'direct':direct})

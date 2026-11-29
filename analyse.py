@@ -27,6 +27,15 @@ ALLIANCE_REWARDS = {
     14: (4, '2 minerais et 1 QIC'), 15: (8, '8 crédits'),
     16: (4, '4 connaissances'), 17: (7, '1 jeton en bol III et 2 jetons en bol I'),
 }
+ACTIONS_PARTAGEES = {
+    'Mine avec 1 étape offerte':11, 'Mine avec 2 étapes offertes':12,
+    'Mine via le Crépuscule':37, 'Mine via T. F. Mars':35, 'Astéroïde via Éclipse':36,
+    'Projet Gaia via T. F. Mars':38, 'Laboratoire via Crépuscule':39,
+    'Comptoir via Rébellion':40, 'Recherche via Éclipse':41,
+    'Action QIC via T. F. Mars':31, 'Alliance via Crépuscule':30,
+    'Technologie via Rébellion':34, 'Échange via Rébellion':33,
+    'Technologie QIC':10, 'Alliance via QIC':7,
+}
 TERRAFORM_COST = (3,3,2,1,1,1)
 NAVIGATION_RANGE = (1,1,2,2,3,4)
 GAIA_COST = (0,6,6,4,3,3)
@@ -43,7 +52,7 @@ def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
-def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
+def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False):
     pid = str(d['gamestate']['active_player'])
     p = d['players'][pid]
     board = d['board']
@@ -146,7 +155,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -288,6 +297,20 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
             impact,pv_fin=impact_objectifs(nature,lieux,satellites,artefact,echange)
             label+=impact
             if projections is not None:
+                conflits=[]
+                action=action_partagee or ACTIONS_PARTAGEES.get(group)
+                if group=='Action QIC':
+                    action=32 if fleet else 6
+                if action:
+                    conflits.append(('action',action))
+                if planete is not None:
+                    conflits.append(('planète',planete))
+                if artefact_id:
+                    conflits.append(('artefact',artefact_id))
+                if track and p['research'][track]==4:
+                    conflits.append(('niveau 5',TRACKS[track-1]))
+                if tech and tech in board['advTechs']:
+                    conflits.append(('technologie avancée',tech))
                 projections[group,label]={'bols':tuple(fins or ()), 'offres':offres,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
                     'pv':vp+pv_action+bonus-(7 if race==10 else 5)*int(group=='Explorer'),
@@ -297,7 +320,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
                     'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
-                    'tech':tech,'cover':cover,'piste':track,
+                    'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return
@@ -458,6 +481,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
                 gains={'connaissance':3} if race==9 and pi and newtype else
                       {'credits':2,'connaissance':1} if race==16 and pi and newsector else
                       {'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
+                planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
                 pv_action=pv_gleens,charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
                 events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
                         'nouveau secteur':int(newsector),'nouveau type':int(newtype and not shared)})
@@ -475,20 +499,21 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
             if kind==9 and not h['buildings'] and p['numAvailGaiaformers']:
                 if mode=='Portée normale' and 16 in types_visites and free(38):
                     add('Projet Gaia via T. F. Mars',xy+' · transformation immédiate',
-                        q=range_cost(h),power=2,formers=1)
+                        q=range_cost(h),power=2,formers=1,planete=(h['q'],h['r']))
                 if mode=='Portée normale' and booster==14 and free(15):
-                    add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1)
+                    add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1,planete=(h['q'],h['r']))
                 n=GAIA_COST[p['research'][4]]
                 if n:
-                    add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1)
+                    add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1,planete=(h['q'],h['r']),action_partagee=37 if mode=='Crépuscule' else None)
             if kind in {s['type'] for s in ships} and not any(s['type']==kind for s in visited):
                 vp=7 if race==10 else 5
                 if p.get('numShuttles',0) and p['score']>=vp and (race!=5 or p['race5brainstonePos']>0):
                     suffix=' · pierre-esprit vers Gaia' if race==5 else ''
                     add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
-                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,
+                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,action_partagee=37 if mode=='Crépuscule' else None,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
-    ajouter_alliances()
+    if not ignorer_alliances:
+        ajouter_alliances()
     for h,b in colonies:
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue
@@ -570,7 +595,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False):
         tech_choices('Technologie via Rébellion','Acquérir',q=3,events={'action QIC':1})
     for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
         if free(index):
-            add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0)
+            add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
     for tile in p['techs']:
         tid=tile['techId']
         if tid==9 and not tile.get('isCovered') and not tile['isActionUsed']:

@@ -34,6 +34,7 @@
 .move-details dt{color:#c6d9e4}.move-details dd{margin:0;font-variant-numeric:tabular-nums}
 .move-details .loss{color:#f6b7a5}.move-details .gain{color:#a6e6ba}.move-details .original{border-top:1px solid var(--line);padding-top:7px}
 @media(max-width:760px){.layout{grid-template-columns:1fr}.rank-table th:first-child{width:33px}.rank-table th:last-child{width:78px}.rank-table td{padding:10px 5px}}
+.urgency{display:block;color:#ffdb9e;font-size:.74rem;margin-top:4px}
 </style>
 <main>
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -54,7 +55,7 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note estimée</th></tr></thead><tbody id="moves"></tbody></table>
+<p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div><section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
@@ -174,6 +175,16 @@ function drawMap(data){
   el.append(g);
  });
 }
+const actionsMenacees={
+ 1:'gagner deux jetons',2:'prendre deux minerais',3:'prendre sept crédits',
+ 4:'prendre deux connaissances',5:'prendre trois connaissances',
+ 11:'terraformation à une étape',12:'terraformation à deux étapes',
+ 30:'réactiver une alliance au Crépuscule',31:'score Tech du T. F. Mars',
+ 32:'score par type de planète à l’Éclipse',33:'échange de la Rébellion',
+ 34:'technologie de la Rébellion',35:'mine du T. F. Mars',36:'astéroïde de l’Éclipse',
+ 37:'portée du Crépuscule',38:'projet Gaia du T. F. Mars',
+ 39:'laboratoire du Crépuscule',40:'comptoir de la Rébellion',41:'recherche de l’Éclipse'
+};
 function render(){
  const group=byId('family').value,prep=byId('prep').value;
  const filtered=rows.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(r.prep==='direct')));
@@ -181,7 +192,7 @@ function render(){
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
  const visible=filtered.filter(r=>!selected||r.key===selected);
  const noteFor=r=>notes[r.group]?.[r.label];
- visible.sort((a,b)=>(noteFor(b)?.score??-Infinity)-(noteFor(a)?.score??-Infinity)
+ visible.sort((a,b)=>(noteFor(b)?.priorite??noteFor(b)?.score??-Infinity)-(noteFor(a)?.priorite??noteFor(a)?.score??-Infinity)
                    ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
  byId('count').textContent=visible.length+' choix'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
@@ -193,7 +204,7 @@ function render(){
   if(classe)node.className=classe;
   return node;
  }
- const classement=rows.slice().sort((a,b)=>(noteFor(b)?.score??-Infinity)-(noteFor(a)?.score??-Infinity)
+ const classement=rows.slice().sort((a,b)=>(noteFor(b)?.priorite??noteFor(b)?.score??-Infinity)-(noteFor(a)?.priorite??noteFor(a)?.score??-Infinity)
                    ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
  const rangs=new Map(classement.map((r,i)=>[r,i+1]));
  for(const r of visible){
@@ -207,8 +218,9 @@ function render(){
   contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
   if(evaluation){
-   score.append(el('strong',nombre.format(evaluation.score),'move-score'+(evaluation.score<0?' negative':'')),
+   score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
+   if(evaluation.urgence>0)score.append(el('span','Urgence '+nombre.format(evaluation.urgence),'urgency'));
   }else score.append(el('span','—','score-unit'));
   const details=el('details',undefined,'move-details');
   details.append(el('summary','Pourquoi ce coup ?'));
@@ -218,7 +230,8 @@ function render(){
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
     ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],
-    ['Effet sur la suite',evaluation.delta_suite]
+    ['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
+    ['Urgence avant ton prochain tour',evaluation.urgence||0]
    ]){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
    }
@@ -226,6 +239,13 @@ function render(){
    explique.append(el('p','Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
                    evaluation.stock_apres<evaluation.stock_avant?'loss':''));
    explique.append(el('p','Paiement retenu : '+evaluation.paiement),el('p',evaluation.bols));
+   if(evaluation.menace){
+    const m=evaluation.menace;
+    const cible=m.nature==='action'?(actionsMenacees[m.cible]||'action partagée '+m.cible):m.nature+' '+m.cible;
+    explique.append(el('p',m.joueur+' peut te devancer sur '+cible
+      +(m.direct?' avec un paiement direct.':' après conversion.'),'loss'));
+    explique.append(el('p','Coup adverse plausible : '+m.coup));
+   }
    if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
    if(evaluation.delta_suite<0&&evaluation.suite_reference)
     explique.append(el('p','Suite dégradée : '+evaluation.suite_reference,'loss'));
@@ -313,7 +333,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=tableau-coups');
+  worker=new Worker('lecteur.js?v=urgence');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
