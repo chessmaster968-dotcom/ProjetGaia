@@ -252,6 +252,16 @@ function render(){
   const titre=parties.slice(0,longueur).join(' · '), effets=parties.slice(longueur);
   contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(evaluation?.mine){
+   const mine=evaluation.mine, guide=el('details',undefined,'move-details');
+   guide.append(el('summary','Comment construire cette mine ?'));
+   if(mine.acces.length)guide.append(el('p','Tu disposes de '+mine.qic_depart+' QIC. '+mine.acces.join(' ')));
+   const etapes=el('ol');
+   for(const instruction of mine.conversions)etapes.append(el('li',instruction));
+   etapes.append(el('li','Construis sur '+titre+' en payant '+r.cost+'.'));
+   guide.append(etapes,el('p','Après paiement · '+mine.solde));
+   contenu.append(guide);
+  }
   if(evaluation){
    score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
@@ -379,7 +389,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=cycle');
+  worker=new Worker('lecteur.js?v=paiement-mine');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;

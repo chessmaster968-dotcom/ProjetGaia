@@ -118,6 +118,7 @@ def noter(position, diagnostics):
             delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
             score = immediate+delta+delta_suite
             if meilleur is None or score>meilleur['score']:
+                chemin_retenu, solde_retenu = chemin, paye
                 meilleur = {'score':round(score,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
@@ -130,6 +131,9 @@ def noter(position, diagnostics):
                            'charge_adverse':sum(coup['offres'].values()),
                            'conflits':coup['conflits']}
         if meilleur is not None:
+            if coup['acces_mine'] is not None:
+                meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
+                                  'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
     evaluer_urgence(position, notes)
     return coups,notes

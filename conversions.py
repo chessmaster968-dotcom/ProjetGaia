@@ -72,6 +72,29 @@ class Conversions:
                 source='pierre-esprit et jetons III' if pierre else 'puissance'
                 yield f'{prix} {source} → 1 {nom}',replace(s.changer(**{res:1}),bols=bols,excedent=solde)
 
+    def expliquer(self, chemin):
+        etat = self.depart
+        instructions = []
+        for nom in chemin:
+            suivant = next(s for action,s in self.transitions(etat) if action==nom)
+            texte = nom
+            if nom=='sacrifier en bol II':
+                texte = ('Envoie un jeton du bol II en zone Gaia' if self.race==14 else 'Défausse un jeton du bol II')
+                texte += ' et déplace un autre jeton du bol II au bol III.'
+            elif 'puissance →' in nom or 'pierre-esprit et jetons III →' in nom:
+                jetons = etat.bols.iii-suivant.bols.iii
+                pieces = []
+                if etat.bols.pierre!=suivant.bols.pierre:
+                    pieces.append('la pierre-esprit (3 puissances)')
+                if jetons:
+                    pieces.append(f'{jetons} jeton'+('s' if jetons>1 else ''))
+                gain = nom.split(' → ')[1]
+                texte = ('Ramène '+' et '.join(pieces)+' du bol III au bol I' if pieces else 'Utilise la puissance restante')
+                texte += f' pour obtenir {gain}.'
+            instructions.append(texte)
+            etat = suivant
+        return instructions
+
     def issues(self,s,cout,vers_gaia=False):
         c,o,k,q,pw,tokens,g=cout
         if s.credits<c or s.minerai<o or s.connaissance<k or s.qic<q or s.gaiaformeurs<g:

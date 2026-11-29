@@ -155,7 +155,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -311,7 +311,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     conflits.append(('niveau 5',TRACKS[track-1]))
                 if tech and tech in board['advTechs']:
                     conflits.append(('technologie avancée',tech))
-                projections[group,label]={'bols':tuple(fins or ()), 'offres':offres,
+                projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
                     'pv':vp+pv_action+bonus-(7 if race==10 else 5)*int(group=='Explorer'),
                     'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
@@ -465,7 +465,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if action==36 and (pt!=11 or shared): continue
             asteroid=pt==11 and not shared
             ore=int(not asteroid and not gratuite)+TERRAFORM_COST[p['research'][1]]*max(0,terra-steps)
-            qic=0 if gaiaformed else range_cost(h,extra)
+            qic_portee=0 if gaiaformed else range_cost(h,extra)
+            qic=qic_portee
             if pt==8 and not shared and not gaiaformed:
                 if race==4: ore+=1
                 else: qic+=2 if race in (15,16,18) else 1
@@ -479,7 +480,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
-            add(mode,label,credits,ore,price,qic,pw,formers=int(asteroid and action!=36 and not gratuite),construit=h,
+            acces=[]
+            if qic_portee:
+                proche=min(origins,key=lambda a:distance(h,a),default=None)
+                if proche:
+                    acces.append(f"Depuis ({proche['q']}, {proche['r']}), la planète est à distance {distance(h,proche)}. "
+                                 f"Ta portée est de {reach+extra}. Extension de portée comprise dans le coût : {qic_portee} QIC (+{2*qic_portee} de portée).")
+            if qic>qic_portee:
+                acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
+            add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
                 gains={'connaissance':3} if race==9 and pi and newtype else
                       {'credits':2,'connaissance':1} if race==16 and pi and newsector else
                       {'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
