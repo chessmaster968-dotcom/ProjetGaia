@@ -52,6 +52,17 @@ for race,group in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firak
 d,p=position(7);p.update(power=[0]*4,qic=0,ore=0,knowledge=0,gold=4)
 assert payment_solver(p,True)(0,0,0,1,0,0)
 d,p=position(9);assert any('3 connaissances' in row[0] for row in analyze(d)['Mine ordinaire'])
+for race, institut_restant, gain in [(9,0,3),(9,1,0),(3,0,0)]:
+    d,p=position(race)
+    p['buildings']['9']=institut_restant
+    p['research'][2]=5
+    d['gamestate']['name']='statePlaceLost'
+    projections={}
+    placements=analyze(d,projections)['Planète perdue']
+    assert placements
+    for label,_,_ in placements:
+        assert projections['Planète perdue',label]['gains'].get('connaissance',0)==gain
+        assert ('+3 connaissances' in label)==bool(gain)
 d,p=position(10);p.update(numAvailGaiaformers=1,qic=0,power=[0]*4)
 assert payment_solver(p,True)(0,0,0,1,0,0)
 d,p=position(12);assert structure_power(p,{'planetType':6},{'buildingId':9})==4
