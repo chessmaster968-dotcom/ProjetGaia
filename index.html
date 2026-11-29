@@ -190,19 +190,22 @@ function render(){
   list.append(item);
  }
 }
+function showScoring(d,score){
+ const panel=byId('scoring');
+ function line(text,tag='p'){const node=document.createElement(tag);node.textContent=text;panel.append(node)}
+ line('Objectifs de manche','h3');
+ score.manches.forEach((bonus,i)=>line('M'+(i+1)+(i+1===d.board.roundNum?' · en cours':'')+' — '+bonus));
+ line('PV des objectifs finaux au classement actuel','h3');
+ for(const goal of score.objectifs)line(goal.objectif+' — '+Object.entries(goal.compteurs).map(([p,n])=>(d.players[p]?.name||'J'+p)+' : '+n+' ('+goal.pv[p]+' PV)').join(' · '));
+ line('Technologies avancées','h3');
+ for(const tile of score.avancees)line(tile.piste+' · '+tile.effet+' — '+(tile.conditions.join(' / ')||'Accessible lors d’un gain de technologie'));
+}
 async function load(current=version){
  const [d,md,score]=await Promise.all(['coup61.json','coups.md','objectifs.json'].map(async path=>{const res=await fetch(path);if(!res.ok)throw Error(path);return path.endsWith('json')?res.json():res.text()}));
  if(current!==version)return;
  resetBoard();
  byId('scoring').parentElement.hidden=false;
- const panel=byId('scoring');
- function line(text,tag='p'){const node=document.createElement(tag);node.textContent=text;panel.append(node)}
- line('Objectifs de manche','h3');
- score.manches.forEach((bonus,i)=>line('M'+(i+1)+(i+1===d.board.roundNum?' · en cours':'')+' — '+bonus));
- line('Classement si la partie se terminait maintenant','h3');
- for(const goal of score.objectifs)line(goal.objectif+' — '+Object.entries(goal.compteurs).map(([p,n])=>'J'+p+' : '+n+' ('+goal.pv[p]+' PV)').join(' · '));
- line('Technologies avancées','h3');
- for(const tile of score.avancees)line(tile.piste+' · '+tile.effet+' — '+(tile.conditions.join(' / ')||'Accessible lors d’un gain de technologie'));
+ showScoring(d,score);
  parseMoves(md);drawMap(d);
  const p=d.players[d.gamestate.active_player];
  byId('position').textContent=score.faction+' · Manche '+d.board.roundNum+' · Coup '+d.notifications.move_nbr+(d.board.config?.lostFleet?' · La Flotte perdue':'');
@@ -242,11 +245,15 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=import-carte');
+  worker=new Worker('lecteur.js?v=objectifs-finaux');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
+   if(data.score){
+    showScoring(d,data.score);
+    byId('scoring').parentElement.hidden=false;
+   }
    byId('resources').textContent+=' · '+data.booster;
    for(const [family,choices] of Object.entries(data.moves)){
     byId('family').add(new Option(family,family));

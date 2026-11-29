@@ -152,17 +152,23 @@ def classement(values):
             for rank in [sum(other>v for other in values.values())]
             for ties in [list(values.values()).count(v)]}
 
+NEUTRAL = (0,10,11,5,4,6,8,3,8,3)
+
+def objectifs_fin(d):
+    board=d['board']
+    stats={pid:compteurs(d,pid)[0] for pid in d['players']}
+    finals=[]
+    for i in board['endGameBonus']:
+        values={pid:v[i] for pid,v in stats.items()}
+        if len(stats)==2:
+            values['neutre']=6 if i==3 and board.get('config',{}).get('lostFleet') else NEUTRAL[i]
+        finals.append({'id':i,'objectif':FIN[i],'compteurs':values,'pv':classement(values)})
+    return finals
+
 def synthese(d):
     b=d['board']; pid=d['gamestate']['active_player']
     players=d['players']
-    stats={p:compteurs(d,p)[0] for p in players}
-    finals=[]
-    for i in b['endGameBonus']:
-        values={p:v[i] for p,v in stats.items()}
-        if len(players)==2:
-            values['neutre']=[0,10,11,6 if b['config'].get('lostFleet') else 5,4,6,8,3,8,3][i]
-        scores=classement(values)
-        finals.append({'objectif':FIN[i],'compteurs':values,'pv':scores})
+    finals=objectifs_fin(d)
     advanced=[]
     for i,(tile,reasons) in enumerate(technologies(d,pid)[1]):
         effect='Tuile épuisée'

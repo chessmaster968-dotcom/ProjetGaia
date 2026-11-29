@@ -288,3 +288,16 @@ for tuile,(pv,gains) in ALLIANCE_REWARDS.items():
     assert not gains or gains in ligne, (tuile,ligne)
     assert f'+{pv+5} PV' in ligne, (tuile,ligne)
 print('Toutes les tuiles Alliance et leur cumul avec les PV de manche sont vérifiés.')
+
+# Un satellite fait passer le joueur de l'égalité à la première place.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+case['board']['endGameBonus']=[6,1]
+case['map']={str(q):{'0':hexagone(q,typ,pieces)} for q,typ,pieces in [
+    (0,1,[(pid,9)]),(1,1,[(pid,5)]),(2,0,[]),(3,1,[(pid,5)])]}
+choix=analyze(case)['Alliance avec satellites']
+assert choix
+assert all('Satellites et stations spatiales 0 → 1 (+6 PV)' in label
+           and 'Bâtiments en alliance 0 → 3 (+6 PV)' in label for label,_,_ in choix)
+assert not case['map']['2']['0']['buildings']
+print('Les projections de classement sont indépendantes et cumulables.')

@@ -15,7 +15,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, gains_technologie, EFFETS, STANDARD
+from objectifs import bonus_manche, technologies, pistes, compteurs, gains_technologie, EFFETS, STANDARD, objectifs_fin, classement
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
@@ -68,6 +68,62 @@ def analyze(d, projections=None, diagnostics=None):
         'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
                        +sum(b==2 for _,b in owned)}
 
+    objectifs_avant=objectifs_fin(d)
+    objectifs_cache={}
+    carte_par_coord={(h['q'],h['r']):h for h in cells}
+    coord_institut=next(((h['q'],h['r']) for h,b in owned if b==9),None)
+
+    def impact_objectifs(construction, coordonnees, satellites, artefact, echange):
+        cle=(construction,coordonnees,satellites,artefact,echange)
+        if cle in objectifs_cache:
+            return objectifs_cache[cle]
+        if not any(cle):
+            return ''
+        carte=dict(d['map'])
+        for xy in set(coordonnees+satellites):
+            h=carte_par_coord[xy]
+            pieces=[dict(b) for b in h['buildings']]
+            propres=[b for b in pieces if str(b['playerId'])==pid and b['buildingId']>=3]
+            type_planete=h['planetType']
+            if xy in satellites:
+                pieces.append({'playerId':pid,'buildingId':1,'isPartOfFed':1})
+            elif construction:
+                bat=4 if construction==10 else construction
+                if propres:
+                    propres[0]['buildingId']=bat
+                else:
+                    voisin_allie=any(str(b['playerId'])==pid and b.get('isPartOfFed')
+                                     for b in pieces)
+                    voisin_allie|=any(
+                        distance(h,autre)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
+                                                     for b in autre['buildings'])
+                        for autre in cells)
+                    pieces=[b for b in pieces if not (str(b['playerId'])==pid and b['buildingId']==2)]
+                    pieces.append({'playerId':pid,'buildingId':bat,'isPartOfFed':int(voisin_allie)})
+                if construction==10:
+                    type_planete=10
+            elif echange:
+                propres[0]['buildingId']=4 if xy==coord_institut else 9
+            else:
+                for b in propres:
+                    b['isPartOfFed']=1
+            q,r=map(str,xy)
+            carte[q]={**carte[q],r:{**h,'buildings':pieces,'planetType':type_planete}}
+        joueurs=d['players']
+        if artefact:
+            joueurs={**joueurs,pid:{**p,'artifacts':[*p['artifacts'],artefact]}}
+        apres=compteurs({**d,'map':carte,'players':joueurs},pid)[0]
+        effets=[]
+        for objectif in objectifs_avant:
+            scores=objectif['compteurs']
+            valeur=apres[objectif['id']]
+            if valeur!=scores[pid]:
+                points=classement({**scores,pid:valeur})[pid]-objectif['pv'][pid]
+                effets.append(f"{objectif['objectif']} {scores[pid]} → {valeur} ({points:+d} PV)")
+        texte=' · Objectifs finaux : '+', '.join(effets) if effets else ''
+        objectifs_cache[cle]=texte
+        return texte
+
     def voisinage(h):
         offres = {}
         for case in cells:
@@ -88,7 +144,7 @@ def analyze(d, projections=None, diagnostics=None):
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -201,6 +257,12 @@ def analyze(d, projections=None, diagnostics=None):
                 label+=' · charge passive possible/offerte '+', '.join(descriptions)
             if fins:
                 label+=(' · charge '+str(charge) if charge else '')+' · '+' ou '.join(x.description() for x in fins)
+            if construit:
+                lieux=((construit['q'],construit['r']),)
+                if nature is None:
+                    nature=(4 if events.get('mine') else 5 if events.get('comptoir')
+                            else 6 if events.get('laboratoire') else 9 if events.get('académie ou institut') else None)
+            label+=impact_objectifs(nature,lieux,satellites,artefact,echange)
             if projections is not None:
                 projections[group,label]={'bols':tuple(fins or ()), 'offres':offres,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia'}
@@ -303,7 +365,7 @@ def analyze(d, projections=None, diagnostics=None):
     if phase=='statePlaceLost':
         for h in cells:
             if h['planetType']==0 and not h['buildings']:
-                add('Planète perdue',f"Mine ({h['q']}, {h['r']})",q=range_cost(h),construit=h,events={'mine':1})
+                add('Planète perdue',f"Mine ({h['q']}, {h['r']})",q=range_cost(h),construit=h,nature=10,events={'mine':1})
         return results
     if bonus_mine:
         modes=[('Mine bonus',0,extra_mine.get('extraMineDist',0),extra_mine.get('extraMineSteps',0),0,0)]
@@ -372,7 +434,7 @@ def analyze(d, projections=None, diagnostics=None):
     if tiles:
         for group in federation_without_satellites(d,pid,distance):
             for tile in sorted(tiles):
-                add('Alliance sans satellite',f'{group} · tuile {tile}',tuile_alliance=tile,events={'alliance':1})
+                add('Alliance sans satellite',f'{group} · tuile {tile}',lieux=tuple((h['q'],h['r']) for h in cells if str((h['q'],h['r'])) in group.split(' + ')),tuile_alliance=tile,events={'alliance':1})
         famille = 'Agrandir l’alliance Ivits' if race==8 and any(
             str(b['playerId'])==pid and b.get('isPartOfFed')
             for h in cells for b in h['buildings']) else 'Alliance avec satellites'
@@ -384,7 +446,7 @@ def analyze(d, projections=None, diagnostics=None):
                 liaison = f' · satellites {trajet}' if satellites else ''
                 add(famille,f'{structures}{liaison} · tuile {tile}',
                     q=nombre if race==8 else 0,tokens=nombre if race!=8 else 0,
-                    tuile_alliance=tile,events={'alliance':1})
+                    lieux=tuple(buildings),satellites=tuple(satellites),tuile_alliance=tile,events={'alliance':1})
     for h,b in colonies:
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue
@@ -403,9 +465,9 @@ def analyze(d, projections=None, diagnostics=None):
                       construit=h,events={'académie ou institut':1,'alliance':int(race==4)})
         if b==(5 if race==12 else 6):
             for slot in ('7','8'):
-                if p['buildings'][slot]: tech_choices('Académie',xy+' · '+slot,6,6,{'académie ou institut':1},construit=h)
+                if p['buildings'][slot]: tech_choices('Académie',xy+' · '+slot,6,6,{'académie ou institut':1},construit=h,nature=int(slot))
         if special_ready and pi:
-            if race==6 and b==4 and h['planetType']!=10: add('Institut Ambas','Échanger avec la mine '+xy)
+            if race==6 and coord_institut and b==4 and h['planetType']!=10: add('Institut Ambas','Échanger avec la mine '+xy,lieux=(coord_institut,(h['q'],h['r'])),echange=True)
             if race==11 and b==6 and p['buildings']['5']:
                 for track in pistes(d,pid) or [0]:
                     add('Institut Firaks',xy+' · comptoir · '+(TRACKS[track-1] if track else 'sans progression'),
@@ -415,7 +477,7 @@ def analyze(d, projections=None, diagnostics=None):
     if race==8 and pi and special_ready and sum(b==3 for _,b in owned)<6:
         for h in cells:
             if h['planetType']==0 and not any(u['buildingId']==3 for u in h['buildings']):
-                add('Institut Ivits',f"Station ({h['q']}, {h['r']})",q=range_cost(h))
+                add('Institut Ivits',f"Station ({h['q']}, {h['r']})",q=range_cost(h),nature=3,lieux=((h['q'],h['r']),))
     if race==12 and special_ready:
         for track in pistes(d,pid):
             if p['research'][track]==min(p['research'][1:]):
@@ -500,7 +562,7 @@ def analyze(d, projections=None, diagnostics=None):
                 events = {'mine':1,'nouveau type':int(
                     not any(h['planetType']==art+10 for h,_ in colonies))}
                 add('Artefact',f'{prefixe} · {label}',tokens=6,pv_action=points,
-                    events=events if art in (1,2) else None, afficher_pv=True)
+                    events=events if art in (1,2) else None, afficher_pv=True,artefact=art if art in (1,2) else None)
     if board['roundNum']==6:
         add('Passer','Dernière manche',events={'passage':1})
         return results

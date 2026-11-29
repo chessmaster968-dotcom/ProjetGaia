@@ -19,10 +19,11 @@ onmessage = async ({data}) => {
 import json
 from analyse import analyze
 from boosters import description
+from objectifs import synthese
 position = json.loads(export_bga)
 p = position['players'][str(position['gamestate']['active_player'])]
 diagnostics = []
-json.dumps({'moves': analyze(position, diagnostics=diagnostics), 'diagnostics': diagnostics, 'booster': description(int(p.get('boosterId') or 0), p,
+json.dumps({'moves': analyze(position, diagnostics=diagnostics), 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
            bool(position['board'].get('config', {}).get('lostFleet')))})
 `);
     postMessage(JSON.parse(result));
