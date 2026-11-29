@@ -4,7 +4,8 @@ from itertools import islice
 from time import monotonic
 
 from analyse import analyze, distance
-from conversions import Conversions
+from evaluation import Evaluation
+from conversions import Conversions, Reserve
 from objectifs import objectifs_fin
 from puissance import reactions
 from notation import ordre_adverse, statut_adverse
@@ -36,13 +37,9 @@ def valeur(position, pid):
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
     objectifs = sum(obj['pv'][pid] for obj in objectifs_fin(position))
     poids = (manche+2)/8
-    if manche == MANCHE_FINALE:
-        ressources = (joueur['gold']+joueur['ore']+joueur['knowledge']+joueur['qic'])//3
-    else:
-        ressources = (0.3*joueur['gold'] + 0.75*joueur['ore'] + 0.8*joueur['knowledge']
-                      + 1.1*joueur['qic'] + (0.16+0.04*(6-manche))*stock(joueur)
-                      + 0.18*joueur['power'][3])
-    return (joueur['score'], poids*recherche, poids*objectifs, ressources)
+    estimation = Evaluation.position(position,pid)
+    reserve = Reserve.joueur(joueur)
+    return (joueur['score'], poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols))
 
 
 def appliquer(position, groupe, coup):
@@ -61,9 +58,9 @@ def appliquer(position, groupe, coup):
     paiements = list(islice(moteur.paiements(coup['cout']), 4))
     if not paiements:
         return None
-    chemin, solde = max(paiements, key=lambda choix: (
-        choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic,
-        choix[1].bols.i+choix[1].bols.ii+choix[1].bols.iii))
+    estimation = Evaluation.position(position,pid)
+    chemin, solde = max(paiements,key=lambda choix: (estimation.total(choix[1]),
+        choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic, -len(choix[0])))
     solde = solde.changer(**coup['gains'])
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
     apres = b.charger(coup['charge'], True)[0].appliquer(joueur)
@@ -174,16 +171,25 @@ def chercher(position, notes):
             seuil=estimer(tries[0][1])-5 if tries else 0
             tries.sort(key=lambda item: not (estimer(item[1])>=seuil
                        and menace.intersection(item[1]['conflits'])))
+        meilleur = None
+        compares = 0
         for (groupe,label),effet in tries:
             if monotonic()-debut>=BUDGET_SECONDES:
-                return None
+                break
             resultat=appliquer(active,groupe,effet)
             if resultat:
                 suivant,chemin=resultat
-                return suivant,{'joueur':etat['players'][joueur].get('name') or joueur,
-                                'groupe':groupe,'coup':label,'pv':effet['pv'],
-                                'paiement':' → '.join(chemin) or 'Direct'},effet
-        return None
+                conteste = bool(menace and estimer(effet)>=seuil and menace.intersection(effet['conflits']))
+                cle = (conteste, sum(valeur(suivant,joueur)))
+                if meilleur is None or cle>meilleur[0]:
+                    etape={'joueur':etat['players'][joueur].get('name') or joueur,
+                           'groupe':groupe,'coup':label,'pv':effet['pv'],
+                           'paiement':' → '.join(chemin) or 'Direct'}
+                    meilleur = (cle,(suivant,etape,effet))
+                compares += 1
+                if compares==4:
+                    break
+        return meilleur[1] if meilleur else None
 
     initial=candidats(position,pid)
     if initial is None:

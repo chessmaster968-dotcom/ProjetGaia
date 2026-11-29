@@ -369,9 +369,9 @@ pid=str(case['gamestate']['active_player'])
 effets={}
 analyze(case,effets)
 groupe,label=next((g,l) for g,l in effets if g=='Artefact' and 'artefact 7' in l)
-suivant,_=appliquer(case,groupe,effets[groupe,label])
+suivant,chemin=appliquer(case,groupe,effets[groupe,label])
 assert 7 in suivant['players'][pid]['artifacts']
-assert sum(suivant['players'][pid]['power'])==sum(case['players'][pid]['power'])-6
+assert sum(suivant['players'][pid]['power'])==sum(case['players'][pid]['power'])+chemin.count('1 minerai → 1 jeton I')-6
 assert all('artefact 7' not in l for l,_,_ in analyze(suivant).get('Artefact',[]))
 assert 7 not in case['players'][pid]['artifacts']
 print('Une action simulée consomme l’artefact et ses jetons sans modifier l’export.')
@@ -386,3 +386,18 @@ suivant,_=appliquer(case,'Mine via le Crépuscule',mine)
 assert suivant['players']['3']['power']==[0,0,0,1]
 assert suivant['players']['3']['hasPassed']==1
 assert voisin['power']==[0,0,1,0]
+
+# Positions jumelles : ne changer qu'un paramètre du cycle à la fois.
+from evaluation import Evaluation
+from puissance import Bols
+from dataclasses import replace
+
+cycle=Evaluation(4,2,6,1,0)
+avant=Bols(0,1,6,1)
+apres=Bols(0,1,0,1)
+def perte(modele):
+    return modele.cycle(avant)-modele.cycle(apres)
+assert perte(cycle)>perte(replace(cycle,multiplicateur=1))
+assert perte(cycle)>perte(replace(cycle,nouveaux=3))
+assert perte(cycle)>perte(replace(cycle,manche=5))>perte(replace(cycle,manche=6))==0
+assert cycle.cycle(avant)>cycle.cycle(Bols(6,1,0,1))>cycle.cycle(apres)

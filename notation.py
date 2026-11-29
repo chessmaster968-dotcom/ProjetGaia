@@ -3,6 +3,7 @@ from dataclasses import replace
 from functools import lru_cache
 from itertools import islice
 
+from evaluation import Evaluation
 from analyse import analyze
 from conversions import Conversions
 
@@ -22,12 +23,8 @@ def noter(position, diagnostics):
         b = reserve.bols
         return b.i + b.ii + b.iii + b.gaia + int(b.pierre >= 0)
 
-    def valeur(reserve):
-        if manche == 6:
-            return (reserve.credits + reserve.minerai + reserve.connaissance + reserve.qic) // 3
-        return (0.3*reserve.credits + 0.75*reserve.minerai + 0.8*reserve.connaissance
-                + 1.1*reserve.qic + (0.16+0.04*(6-manche))*stock(reserve)
-                + 0.18*reserve.bols.iii)
+    estimation = Evaluation.position(position,str(position['gamestate']['active_player']))
+    valeur = estimation.total
 
     def effets(reserve, coup):
         b = reserve.bols
@@ -122,7 +119,9 @@ def noter(position, diagnostics):
             score = immediate+delta+delta_suite
             if meilleur is None or score>meilleur['score']:
                 meilleur = {'score':round(score,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
-                           'recherche':coup['recherche'], 'ressources':round(delta,2),
+                           'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
+                           'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
+                           'cycle_info':{'manches':6-manche,'charge':estimation.charge,'nouveaux':estimation.nouveaux+estimation.directs,'multiplicateur':estimation.multiplicateur},
                            'stock_avant':stock(depart),'stock_apres':stock(apres),
                            'bols':apres.bols.description(),'suite':libelle,
                            'delta_suite':round(delta_suite,2),
@@ -186,9 +185,12 @@ def evaluer_urgence(position, notes):
                 if adversaire not in par_joueur or poids>par_joueur[adversaire][0]:
                     par_joueur[adversaire]=(poids,p.get('name') or 'Joueur '+adversaire,label,direct)
 
+    @lru_cache(maxsize=None)
+    def repli(conflit):
+        return max((n['score'] for n in toutes if conflit not in n['conflits']),default=0)
+
+    toutes = [n for variantes in notes.values() for n in variantes.values()]
     for variantes in notes.values():
-        secours = max((n['score'] for n in variantes.values()
-                       if not any(c in menaces for c in n['conflits'])),default=0)
         for note in variantes.values():
             par_joueur = {}
             for conflit in note['conflits']:
@@ -201,6 +203,7 @@ def evaluer_urgence(position, notes):
             (poids,joueur,label,direct), (nature,cible) = max(risques,key=lambda item:item[0][0])
             note['menaces']=[dict(joueur=j,nature=n,cible=str(c),coup=l,direct=d)
                              for (_,j,l,d),(n,c) in risques]
+            secours = repli((nature,cible))
             urgence = round(min(4,max(0,note['score']-max(0,secours))*poids*0.5),2)
             note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
                         menace={'joueur':joueur,'nature':nature,'cible':str(cible),

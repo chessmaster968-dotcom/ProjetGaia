@@ -243,7 +243,7 @@ function render(){
    const chiffres=el('dl');
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
-    ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],
+    ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
     ['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
     ['Urgence avant ton prochain tour',evaluation.urgence||0]
    ]){
@@ -263,11 +263,14 @@ function render(){
     }
     contenu.append(reponses);
    }else contenu.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
+   const cycle=evaluation.cycle_info;
+   if(cycle?.manches)explique.append(el('p','Cycle estimé sur '+cycle.manches+' manche(s) à venir · revenu projeté hors booster : '+cycle.charge+' charge(s), '+cycle.nouveaux+' nouveau(x) jeton(s) par manche · valeur de dépense en bol III ×'+cycle.multiplicateur+'.'));
    if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
    if(evaluation.delta_suite<0&&evaluation.suite_reference)
     explique.append(el('p','Suite dégradée : '+evaluation.suite_reference,'loss'));
    if(evaluation.incomplet)explique.append(el('p','Effet à évaluer après le choix suivant.'));
-   if(r.group==='Passer')explique.append(el('p','En dernière manche, les PV du booster restent accessibles après un autre coup.'));
+   if(r.group==='Passer' && evaluation.cycle_info?.manches)explique.append(el('p','Le classement à un coup ne simule pas la manche suivante ni le revenu du booster choisi.'));
+   if(r.group==='Passer' && evaluation.cycle_info?.manches===0)explique.append(el('p','En dernière manche, les PV du booster restent accessibles après un autre coup.'));
   }else explique.append(el('p',r.prep==='direct'?'Paiement direct':'Préparation : '+r.prep));
   if(effets.length){
    const description=el('ul',undefined,'original');
@@ -350,7 +353,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=charge-passage');
+  worker=new Worker('lecteur.js?v=cycle');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -403,7 +406,7 @@ function afficherSequences({result,error}){
  }
  status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
   +(result.limite?' Budget atteint.':'')
-  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les quatre contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
+  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les cinq contributions affichées en équivalent PV. Les PV du passage sont laissés de côté. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  for(const [index,seq] of result.sequences.entries()){
   const bloc=document.createElement('details'), titre=document.createElement('summary');
@@ -424,7 +427,7 @@ function afficherSequences({result,error}){
     li.append(joueur,texte);etapes.append(li);
    }
    const detail=document.createElement('dl');
-   ['PV immédiats','Recherche pondérée','Objectifs finaux pondérés','Variation des ressources'].forEach((label,i)=>{
+   ['PV immédiats','Recherche pondérée','Objectifs finaux pondérés','Variation des ressources','Cycle de puissance estimé'].forEach((label,i)=>{
     const terme=document.createElement('dt'), delta=document.createElement('dd');
     terme.textContent=label;delta.textContent=nombre.format(variante.detail[i]);detail.append(terme,delta);
    });

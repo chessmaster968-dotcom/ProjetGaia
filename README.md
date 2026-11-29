@@ -86,3 +86,9 @@ Pour explorer toutes les conversions libres à partir des réserves de la positi
 Le parcours regroupe les chemins qui atteignent le même état et conserve une préparation par solde. Il peut inclure des échanges facultatifs pour préparer un tour futur. Il garde les lots de puissance des Nevlas et de la pierre-esprit pendant les conversions, puis efface leur reliquat à la fin du paiement. Les conversions de phase Gaia des Terraniens utilisent leur traitement spécifique. Pour étudier les conversions après une action, il faut fournir les réserves mises à jour avec ses gains. La liste détaillée peut devenir volumineuse sur une position riche.
 
     python verifier_conversions.py
+
+### Comparer deux versions de la notation
+
+Depuis chaque version, exécuter `python comparer_positions.py export1.json export2.json` avec les mêmes exports. Le résultat donne les trois premiers choix immédiats, les trois meilleures suites étudiées, le nombre de positions et l’atteinte du budget. `references_notation.jsonl` conserve les résultats du moteur 42d191f pour les coups 137, 181, 190 et 95. Les trois premiers ont servi au diagnostic. Le coup 95 sert de comparaison indépendante pour cette modification. Garder de nouveaux imports en réserve pour les prochains ajustements. Le temps limite peut réduire la profondeur effectivement atteinte selon la machine.
+
+La notation du cycle est une estimation en équivalents PV. Elle combine le coût de remplacement des jetons, leur position dans les bols et une capacité de dépense estimée aux manches restantes à revenus constants, hors booster actuel. Les tests de positions jumelles dans `verifier.py` contrôlent le sens de ces variations. La dernière manche conserve la valorisation des ressources de fin de partie. Les réponses adverses et les suites sont sélectives.
