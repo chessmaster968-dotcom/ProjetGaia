@@ -13,6 +13,27 @@
 .map-legend{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:10px}.map-legend span{display:inline-flex;gap:5px;align-items:center}
 .swatch{display:inline-block;width:10px;height:10px;border:1px solid #dbe5ef;border-radius:50%}
 .target{margin-top:8px}.target[aria-pressed=true]{border-color:#ffd77a;color:#ffd77a}
+
+:root{--gold:#f7cc78;--muted:#acc1cf;--line:#395364}
+.layout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.move-panel{min-width:0}.move-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rank-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.94rem}
+.rank-table thead th{background:#213746;color:#c5d6e1;text-align:left;padding:10px 8px}
+.rank-table th:first-child{width:44px;text-align:center}.rank-table th:last-child{width:105px;text-align:right}
+.rank-table tbody tr{border-bottom:1px solid var(--line)}.rank-table tbody tr:first-child{background:#223848}
+.rank-table td{vertical-align:top;padding:12px 8px;overflow-wrap:anywhere}
+.rank-table td:first-child{text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.rank-table td:last-child{text-align:right}
+.move-family{display:block;color:var(--gold);font-size:.78rem;font-weight:700;margin-bottom:4px}
+.move-title{display:block;line-height:1.3;font-size:1rem}.move-cost{display:block;color:#c5d6e1;font-size:.84rem;margin-top:5px}
+.move-score{display:block;font-variant-numeric:tabular-nums;font-size:1.32rem;font-weight:750;color:#a6e6ba;line-height:1.25}
+.move-score.negative{color:#f6b7a5}.score-unit{color:var(--muted);font-size:.7rem}
+.move-details{margin-top:8px}.move-details summary{color:#d2e3ef;cursor:pointer;font-weight:650}
+.move-details p{margin:6px 0;font-size:.86rem}.move-details .explain{padding:10px;background:#10232f;border-radius:8px;margin-top:8px}
+.move-details dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:.83rem}
+.move-details dt{color:#c6d9e4}.move-details dd{margin:0;font-variant-numeric:tabular-nums}
+.move-details .loss{color:#f6b7a5}.move-details .gain{color:#a6e6ba}.move-details .original{border-top:1px solid var(--line);padding-top:7px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.rank-table th:first-child{width:33px}.rank-table th:last-child{width:78px}.rank-table td{padding:10px 5px}}
 </style>
 <main>
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -31,9 +52,9 @@
 <div id="players" class="map-legend key"></div>
 <p class="key"><b>Anneau doré</b> · cible du filtre actif. ▲ Mine · ■ Comptoir · ⬢ Laboratoire · ★ Institut · ▣ Académie · • Satellite. Les vaisseaux portent leurs initiales.</p>
 </section>
-<section><h2>Coups calculés</h2><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select>
-<label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select>
-<p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><div class="list" id="moves"></div>
+<section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
+<div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
+<p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note estimée</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div><section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
@@ -165,50 +186,77 @@ function render(){
  byId('count').textContent=visible.length+' choix'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
+ const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
+ function el(tag,texte,classe){
+  const node=document.createElement(tag);
+  if(texte!==undefined)node.textContent=texte;
+  if(classe)node.className=classe;
+  return node;
+ }
+ const classement=rows.slice().sort((a,b)=>(noteFor(b)?.score??-Infinity)-(noteFor(a)?.score??-Infinity)
+                   ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
+ const rangs=new Map(classement.map((r,i)=>[r,i+1]));
  for(const r of visible){
-  const item=document.createElement('div');item.className='move';
-  const title=document.createElement('strong'),cost=document.createElement('div'),note=document.createElement('small');
-  title.textContent=r.group+' · '+r.label;cost.textContent=r.cost;note.textContent=r.prep==='direct'?'Direct':'Préparation · '+r.prep;
-  item.append(title,cost,note);
   const evaluation=noteFor(r);
+  const item=el('tr',undefined,'move');
+  const rang=el('td',evaluation?String(rangs.get(r)):'—');
+  const contenu=el('td'),score=el('td');
+  const parties=r.label.split(' · ');
+  const longueur=parties[1]?.startsWith('technologie ')?3:1;
+  const titre=parties.slice(0,longueur).join(' · '), effets=parties.slice(longueur);
+  contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
+                 el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
   if(evaluation){
-   const block=document.createElement('details'),summary=document.createElement('summary');
-   summary.textContent='Valeur estimée : '+evaluation.score.toLocaleString('fr-FR')+' PV équivalents';
-   block.append(summary);
-   const lines=[
-    evaluation.pv+' PV immédiats · '+evaluation.recherche+' PV finaux de recherche · '+evaluation.pv_fin+' PV d’objectifs à classement figé',
-    'Ressources : '+evaluation.ressources+' PV équivalents · Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
-    'Paiement retenu : '+evaluation.paiement+' · '+evaluation.bols
-   ];
-   if(evaluation.suite)lines.push('Suite payable estimée : '+evaluation.suite);
-   if(evaluation.delta_suite<0&&evaluation.suite_reference)lines.push('Suite dégradée : '+evaluation.suite_reference+' ('+evaluation.delta_suite+' PV équivalents)');
-   if(evaluation.incomplet)lines.push('Effet enchaîné à évaluer après le choix suivant.');
-   for(const text of lines){const line=document.createElement('p');line.textContent=text;block.append(line)}
-   item.append(block);
+   score.append(el('strong',nombre.format(evaluation.score),'move-score'+(evaluation.score<0?' negative':'')),
+                el('small','PV équiv.','score-unit'));
+  }else score.append(el('span','—','score-unit'));
+  const details=el('details',undefined,'move-details');
+  details.append(el('summary','Pourquoi ce coup ?'));
+  const explique=el('div',undefined,'explain');
+  if(evaluation){
+   const chiffres=el('dl');
+   for(const [nom,valeur] of [
+    ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
+    ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],
+    ['Effet sur la suite',evaluation.delta_suite]
+   ]){
+    chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
+   }
+   explique.append(chiffres);
+   explique.append(el('p','Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
+                   evaluation.stock_apres<evaluation.stock_avant?'loss':''));
+   explique.append(el('p','Paiement retenu : '+evaluation.paiement),el('p',evaluation.bols));
+   if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
+   if(evaluation.delta_suite<0&&evaluation.suite_reference)
+    explique.append(el('p','Suite dégradée : '+evaluation.suite_reference,'loss'));
+   if(evaluation.incomplet)explique.append(el('p','Effet à évaluer après le choix suivant.'));
+   if(r.group==='Passer')explique.append(el('p','En dernière manche, les PV du booster restent accessibles après un autre coup.'));
+  }else explique.append(el('p',r.prep==='direct'?'Paiement direct':'Préparation : '+r.prep));
+  if(effets.length){
+   const description=el('ul',undefined,'original');
+   for(const effet of effets)description.append(el('li',effet));
+   explique.append(description);
   }
+  if(r.balances){
+   const paiements=el('details');
+   paiements.append(el('summary','Comparer les paiements'));
+   for(const balance of r.balances.split(' / / '))paiements.append(el('p',balance));
+   explique.append(paiements);
+  }
+  details.append(explique);contenu.append(details);
   if(r.key){
-   const target=document.createElement('button');target.type='button';target.className='target';
-   target.textContent='Voir sur la carte';target.setAttribute('aria-pressed',String(highlighted===r.key));
+   const target=el('button','Voir sur la carte','target');target.type='button';
+   target.setAttribute('aria-pressed',String(highlighted===r.key));
    target.onclick=()=>{
     highlighted=r.key;
     for(const button of list.querySelectorAll('.target'))button.setAttribute('aria-pressed',String(button===target));
     for(const [key,ring] of rings)ring.setAttribute('stroke',key===highlighted||key===selected?'white':keys.has(key)?'#ffd77a':'none');
     rings.get(r.key)?.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
-   };item.append(target);
+   };contenu.append(target);
   }
-  if(r.balances){
-   const details=document.createElement('details'),summary=document.createElement('summary');
-   summary.textContent='Comparer les paiements · coup '+r.number;
-   details.append(summary);
-   for(const balance of r.balances.split(' / / ')){
-    const line=document.createElement('p');line.textContent=balance;details.append(line);
-   }
-   const legend=document.createElement('small');
-   legend.textContent='Jusqu’à trois exemples. Soldes avant les gains du coup.';
-   details.append(legend);item.append(details);
-  }
-  list.append(item);
+  item.append(rang,contenu,score);list.append(item);
  }
+
 }
 function showScoring(d,score){
  const panel=byId('scoring');
@@ -265,7 +313,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=notation-alliances');
+  worker=new Worker('lecteur.js?v=tableau-coups');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
