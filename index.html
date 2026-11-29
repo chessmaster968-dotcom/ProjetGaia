@@ -41,6 +41,7 @@ const byId=id=>document.getElementById(id);
 const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e9eef1','#64b68a','#a07cc0','#c7ad78','#a59286','#c59fa6'];
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
+let notes={};
 let selected='', highlighted='', zoom=1;
 function svgElement(tag,attrs){
  const el=document.createElementNS(svgNS,tag);
@@ -58,7 +59,7 @@ function parseMoves(source){
  }
 }
 function resetBoard(){
- rows.length=0;rings.clear();selected='';highlighted='';
+ rows.length=0;rings.clear();notes={};selected='';highlighted='';
  setZoom(1);
  byId('map').replaceChildren();
  byId('family').options.length=1;
@@ -158,6 +159,9 @@ function render(){
  const keys=new Set(filtered.map(r=>r.key));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
  const visible=filtered.filter(r=>!selected||r.key===selected);
+ const noteFor=r=>notes[r.group]?.[r.label];
+ visible.sort((a,b)=>(noteFor(b)?.score??-Infinity)-(noteFor(a)?.score??-Infinity)
+                   ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
  byId('count').textContent=visible.length+' choix'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
@@ -166,6 +170,22 @@ function render(){
   const title=document.createElement('strong'),cost=document.createElement('div'),note=document.createElement('small');
   title.textContent=r.group+' · '+r.label;cost.textContent=r.cost;note.textContent=r.prep==='direct'?'Direct':'Préparation · '+r.prep;
   item.append(title,cost,note);
+  const evaluation=noteFor(r);
+  if(evaluation){
+   const block=document.createElement('details'),summary=document.createElement('summary');
+   summary.textContent='Valeur estimée : '+evaluation.score.toLocaleString('fr-FR')+' PV équivalents';
+   block.append(summary);
+   const lines=[
+    evaluation.pv+' PV immédiats · '+evaluation.recherche+' PV finaux de recherche · '+evaluation.pv_fin+' PV d’objectifs à classement figé',
+    'Ressources : '+evaluation.ressources+' PV équivalents · Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
+    'Paiement retenu : '+evaluation.paiement+' · '+evaluation.bols
+   ];
+   if(evaluation.suite)lines.push('Suite payable estimée : '+evaluation.suite);
+   if(evaluation.delta_suite<0&&evaluation.suite_reference)lines.push('Suite dégradée : '+evaluation.suite_reference+' ('+evaluation.delta_suite+' PV équivalents)');
+   if(evaluation.incomplet)lines.push('Effet enchaîné à évaluer après le choix suivant.');
+   for(const text of lines){const line=document.createElement('p');line.textContent=text;block.append(line)}
+   item.append(block);
+  }
   if(r.key){
    const target=document.createElement('button');target.type='button';target.className='target';
    target.textContent='Voir sur la carte';target.setAttribute('aria-pressed',String(highlighted===r.key));
@@ -245,7 +265,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=objectifs-finaux');
+  worker=new Worker('lecteur.js?v=notation');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
@@ -255,6 +275,7 @@ byId('import').onchange=async e=>{
     byId('scoring').parentElement.hidden=false;
    }
    byId('resources').textContent+=' · '+data.booster;
+   notes=data.notes||{};
    for(const [family,choices] of Object.entries(data.moves)){
     byId('family').add(new Option(family,family));
     for(const [label,cost,prep] of choices)appendMove(family,label,cost,prep);

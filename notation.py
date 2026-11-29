@@ -1,0 +1,98 @@
+"""Évaluation des paiements et d'une suite alliance ou artefact."""
+from dataclasses import replace
+from functools import lru_cache
+from itertools import islice
+
+from analyse import analyze
+from conversions import Conversions
+
+
+def noter(position, diagnostics):
+    details = {}
+    coups = analyze(position, details, diagnostics)
+    if position['gamestate']['name'] != 'statePlayerTurn':
+        return coups, {}
+    joueur = position['players'][str(position['gamestate']['active_player'])]
+    flotte = bool(position['board'].get('config', {}).get('lostFleet'))
+    manche = position['board']['roundNum']
+    moteur = Conversions(joueur, flotte)
+    depart = moteur.depart
+
+    def stock(reserve):
+        b = reserve.bols
+        return b.i + b.ii + b.iii + b.gaia + int(b.pierre >= 0)
+
+    def valeur(reserve):
+        if manche == 6:
+            return (reserve.credits + reserve.minerai + reserve.connaissance + reserve.qic) // 3
+        return (0.3*reserve.credits + 0.75*reserve.minerai + 0.8*reserve.connaissance
+                + 1.1*reserve.qic + (0.16+0.04*(6-manche))*stock(reserve)
+                + 0.18*reserve.bols.iii)
+
+    def effets(reserve, coup):
+        b = reserve.bols
+        b = replace(b, i=b.i+coup['jetons_i'], iii=b.iii+coup['jetons_iii'],
+                    pierre=0 if coup['pierre_gaia'] else b.pierre)
+        return replace(reserve.changer(**coup['gains']), bols=b)
+
+    poids_fin = (manche+2)/8
+
+    def points(coup):
+        return coup['pv'] + poids_fin*(coup['pv_fin'] + coup['recherche'])
+
+    @lru_cache(maxsize=384)
+    def paiements(reserve, cout, gaia, nombre):
+        conversions = Conversions(joueur, flotte)
+        conversions.depart = reserve
+        return tuple(islice(conversions.paiements(cout, gaia), nombre))
+
+    suites = [(label,coup) for (_,label),coup in details.items()
+              if (coup['alliance'] or coup['artefact']) and not coup['incomplet']]
+
+    def suite(reserve, premier=None, reference=False):
+        meilleur = (0, '')
+        for label,coup in suites:
+            if premier is not None and (
+                (not reference and coup['lieux'] & premier['lieux'])
+                or (coup['artefact'] and coup['artefact']==premier['artefact'])
+                or (coup['alliance'] and premier['alliance'])
+            ):
+                continue
+            # Une variation de rang déjà créditée au premier coup n'est pas
+            # créditée une seconde fois dans cette projection à carte fixe.
+            credit = points(coup)
+            if premier is not None and not reference:
+                credit -= poids_fin*min(max(0,coup['pv_fin']),max(0,premier['pv_fin']))
+            if credit<=0:
+                continue
+            for _,fin in paiements(reserve,coup['cout'],False,1):
+                net = credit + valeur(effets(fin,coup))-valeur(reserve)
+                if net>meilleur[0]:
+                    meilleur = (net,label)
+        return meilleur
+
+    notes = {}
+    for cle,coup in details.items():
+        reference,reference_label = suite(depart,coup,reference=True)
+        meilleur = None
+        for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],6):
+            apres = effets(paye,coup)
+            apres = max((replace(apres,bols=apres.bols.charger(coup['charge'],ordre)[0])
+                         for ordre in (True,False)), key=valeur)
+            continuation,libelle = (0,'') if coup['passe'] or coup['incomplet'] else suite(apres,coup)
+            immediate = 0 if coup['passe'] and manche==6 else points(coup)
+            delta = valeur(apres)-valeur(depart)
+            delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
+            score = immediate+delta+delta_suite
+            if meilleur is None or score>meilleur['score']:
+                meilleur = {'score':round(score,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
+                           'recherche':coup['recherche'], 'ressources':round(delta,2),
+                           'stock_avant':stock(depart),'stock_apres':stock(apres),
+                           'bols':apres.bols.description(),'suite':libelle,
+                           'delta_suite':round(delta_suite,2),
+                           'suite_reference':reference_label,'paiement':' → '.join(chemin) or 'Direct',
+                           'incomplet':coup['incomplet'],
+                           'charge_adverse':sum(coup['offres'].values())}
+        if meilleur is not None:
+            notes.setdefault(cle[0],{})[cle[1]]=meilleur
+    return coups,notes

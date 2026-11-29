@@ -301,3 +301,23 @@ assert all('Satellites et stations spatiales 0 → 1 (+6 PV)' in label
            and 'Bâtiments en alliance 0 → 3 (+6 PV)' in label for label,_,_ in choix)
 assert not case['map']['2']['0']['buildings']
 print('Les projections de classement sont indépendantes et cumulables.')
+
+from notation import noter
+
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+case['board'].update(roundNum=6,endGameBonus=[6,1])
+case['map']={str(q):{'0':hexagone(q)} for q in range(8)}
+for q, bat in [(0,9),(1,5),(7,5)]:
+    case['map'][str(q)]['0']=hexagone(q,1,[(pid,bat)])
+p.update(gold=0,ore=0,qic=0,knowledge=0,power=[0,7,0,0])
+twilight=next(s for s in case['board']['lostFleet']['ships'] if s['type']==18)
+twilight['availArtifacts']=[1]
+_,notes=noter(case,[])
+artefact=next(iter(notes['Artefact'].values()))
+assert artefact['stock_avant']==7 and artefact['stock_apres']==1
+assert artefact['delta_suite']<0 and 'satellites' in artefact['suite_reference']
+assert not artefact['suite']
+assert p['power']==[0,7,0,0]
+print('La note détecte la perte d’une alliance après la défausse d’un artefact.')
