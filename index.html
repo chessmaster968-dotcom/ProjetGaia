@@ -10,7 +10,7 @@
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
 <section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json"><p id="decision" role="status"></p>
-<div id="imported"></div><button id="example" hidden>Revoir le coup témoin</button></section>
+<button id="example" hidden>Revoir le coup témoin</button></section>
 <div id="witness"><div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
 <svg id="map" aria-label="Carte de la partie"></svg>
@@ -38,13 +38,29 @@ function parseMoves(source){
   if(line.startsWith('## ')){group=line.slice(3).replace(/ \(\d+\)$/,''); byId('family').add(new Option(group,group));}
   else if(group && line.startsWith('| ') && !line.startsWith('| Choix |')){
    const [label,cost,prep,number,balances]=line.slice(1,-1).split('|').map(x=>x.trim());
-   const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
-   rows.push({group,label,cost,prep,number,balances,key:match?match[1]+','+match[2]:''});
+   appendMove(group,label,cost,prep,number,balances);
   }
  }
 }
+function resetBoard(){
+ rows.length=0;rings.clear();selected='';
+ byId('map').replaceChildren();
+ byId('family').options.length=1;
+ byId('prep').value='';
+ byId('scoring').replaceChildren();
+ byId('resources').textContent='';
+ render();
+}
+function appendMove(group,label,cost,prep,number,balances){
+ const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
+ rows.push({group,label,cost,prep,number,balances,key:match?match[1]+','+match[2]:''});
+}
+function showResources(p){
+ byId('resources').textContent=p.gold+' crédits · '+p.ore+' minerais · '+p.knowledge+' connaissances · '+p.qic+' QIC · Bols I/II/III '+p.power.slice(1,4).join('/')+' · Gaia '+p.power[0];
+}
 function drawMap(data){
  const el=byId('map'),cells=Object.values(data.map).flatMap(Object.values);
+ const players=data.playerList?.map(String)||Object.keys(data.players);
  const coords=cells.map(h=>[Math.sqrt(3)*12*(h.q+h.r/2),18*h.r]);
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
  el.setAttribute('viewBox',[Math.min(...xs)-16,Math.min(...ys)-16,Math.max(...xs)-Math.min(...xs)+32,Math.max(...ys)-Math.min(...ys)+32].join(' '));
@@ -55,7 +71,7 @@ function drawMap(data){
   if(h.planetType){
    const title=svgElement('title',{});title.textContent='Case ('+key+')';g.append(title);
    g.append(svgElement('circle',{r:6.2,fill:colors[h.planetType]||'#66788c'}));
-   const mark=h.planetType>=15?'◆':h.buildings.map(b=>b.playerId).join('/');
+   const mark=h.planetType>=15?'◆':h.buildings.map(b=>players.indexOf(String(b.playerId))+1).join('/');
    if(mark){const t=svgElement('text',{'text-anchor':'middle',y:3,'font-size':8,'font-weight':700,fill:'#101b22'});t.textContent=mark;g.append(t);}
   }
   if(rows.some(r=>r.key===key)){
@@ -95,8 +111,11 @@ function render(){
   list.append(item);
  }
 }
-async function load(){
+async function load(current=version){
  const [d,md,score]=await Promise.all(['coup61.json','coups.md','objectifs.json'].map(async path=>{const res=await fetch(path);if(!res.ok)throw Error(path);return path.endsWith('json')?res.json():res.text()}));
+ if(current!==version)return;
+ resetBoard();
+ byId('scoring').parentElement.hidden=false;
  const panel=byId('scoring');
  function line(text,tag='p'){const node=document.createElement(tag);node.textContent=text;panel.append(node)}
  line('Objectifs de manche','h3');
@@ -108,9 +127,8 @@ async function load(){
  parseMoves(md);drawMap(d);
  const p=d.players[d.gamestate.active_player];
  byId('position').textContent=score.faction+' · Manche '+d.board.roundNum+' · Coup '+d.notifications.move_nbr+(d.board.config?.lostFleet?' · La Flotte perdue':'');
- byId('resources').textContent=p.gold+' crédits · '+p.ore+' minerais · '+p.knowledge+' connaissances · '+p.qic+' QIC · Bols I/II/III '+p.power.slice(1,4).join('/')+' · Gaia '+p.power[0];
- for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';render()};
- byId('clear').onclick=()=>{selected='';render()};render();
+ showResources(p);
+ render();
 }
 const phaseLabels={statePlayerTurn:'Choisir une action principale',stateConvert:'Faire une conversion ou terminer le tour',
  stateSetupChooseBooster:'Choisir un booster initial',stateChargePwr:'Accepter ou décliner la charge',
@@ -121,12 +139,13 @@ let worker, version=0;
 function resetImport(){
  version++;
  worker?.terminate();
- byId('imported').replaceChildren();
+ resetBoard();
  byId('decision').textContent='';
 }
 byId('example').onclick=()=>{
  resetImport();byId('import').value='';byId('witness').hidden=false;
  byId('position').hidden=false;byId('example').hidden=true;
+ load().catch(showExampleError);
 };
 byId('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -136,34 +155,34 @@ byId('import').onchange=async e=>{
  try{
   const source=await file.text();if(version!==current)return;
   const d=JSON.parse(source),state=d.gamestate;
-  if(!state||!d.players||!d.board)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
+  if(!state||!d.players||!d.board||!d.map)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
   const header=[player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
   status.textContent=header+' — Calcul en cours…';
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
-  worker=new Worker('lecteur.js');
+  byId('scoring').parentElement.hidden=true;
+  showResources(player);drawMap(d);byId('witness').hidden=false;
+  worker=new Worker('lecteur.js?v=import-carte');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
-   const booster=document.createElement('p');booster.textContent='Tuile détenue · '+data.booster;
-   byId('imported').append(booster);
-   let count=0;
+   byId('resources').textContent+=' · '+data.booster;
    for(const [family,choices] of Object.entries(data.moves)){
-    const section=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent=family+' ('+choices.length+')';section.append(summary);
-    for(const [label,cost,prep] of choices){
-     const row=document.createElement('p');row.textContent=[label,cost,prep].join(' · ');section.append(row);
-    }
-    section.open=Object.keys(data.moves).length===1;
-    byId('imported').append(section);count+=choices.length;
+    byId('family').add(new Option(family,family));
+    for(const [label,cost,prep] of choices)appendMove(family,label,cost,prep);
    }
+   byId('map').replaceChildren();drawMap(d);render();
+   const count=rows.length;
    status.textContent=header+' — '+count+' choix calculés.'+(data.diagnostics?.length?' '+data.diagnostics.join(' '):'');
   };
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}
 };
-load().catch(()=>{byId('position').textContent='Impossible de charger les fichiers de la partie. Ouvre cette page depuis GitHub Pages.'});
+function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
+for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';render()};
+byId('clear').onclick=()=>{selected='';render()};
+load().catch(showExampleError);
 </script>
 </html>
