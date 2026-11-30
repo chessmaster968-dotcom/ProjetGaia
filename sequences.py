@@ -4,6 +4,7 @@ from itertools import islice
 from time import monotonic
 
 from analyse import analyze, distance
+from factions import poser_anneau
 from evaluation import Evaluation
 from conversions import Conversions, Reserve
 from objectifs import objectifs_fin, compteurs, EFFETS, gains_technologie
@@ -11,6 +12,7 @@ from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
 GROUPES = {
+    'Institut Moweyds', 'Alliance sans satellite', 'Alliance avec satellites',
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
     'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
     'Puissance', 'Action technologique', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
@@ -76,6 +78,32 @@ def appliquer(position, groupe, coup):
                  numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+(coup['pv_tech_passage'] if coup['passe'] else coup['pv']))
     board = dict(position['board'])
     carte = position['map']
+    if coup.get('anneau'):
+        if joueur['hasUsedPiAction']:
+            return None
+        carte=poser_anneau(position,pid,coup['anneau'])
+        apres['hasUsedPiAction']=1
+    if coup['alliance']:
+        tuile=coup['tuile']
+        stocks=list(board.get('availFedTokens',[]))
+        if tuile<len(stocks) and stocks[tuile]:
+            stocks[tuile]-=1
+            board['availFedTokens']=stocks
+        else:
+            flotte=board.get('lostFleet') or {}
+            source=next((s for s in flotte.get('ships',[]) if s.get('availFedTokenId')==tuile
+                         and pid in map(str,s['playerIds'])),None)
+            if source is None:
+                return None
+            board['lostFleet']={**flotte,'ships':[{**s,'availFedTokenId':0} if s is source else s for s in flotte['ships']]}
+        apres['fedTiles']=[*joueur['fedTiles'],{'fedTokenId':tuile,'isGreen':int(tuile!=1)}]
+        for coord in coup['lieux']:
+            q,r=map(str,coord)
+            case=carte[q][r]
+            pieces=[{**b,'isPartOfFed':1} if str(b['playerId'])==pid else b for b in case['buildings']]
+            if coord in coup['satellites']:
+                pieces.append({'playerId':int(pid),'buildingId':1,'isPartOfFed':1})
+            carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
     if coup['construction']:
         (q,r), batiment = coup['construction']
         q,r = str(q),str(r)
@@ -176,14 +204,14 @@ def chercher(position, notes):
     debut=monotonic()
     visites=0
 
-    def candidats(etat, joueur):
+    def candidats(etat, joueur, alliances=False):
         nonlocal visites
         if visites>=MAX_POSITIONS or monotonic()-debut>=BUDGET_SECONDES:
             return None
         visites+=1
         position_active={**etat,'gamestate':{**etat['gamestate'],'active_player':joueur}}
         effets={}
-        analyze(position_active,effets,ignorer_alliances=True)
+        analyze(position_active,effets,ignorer_alliances=not alliances)
         return position_active, effets
 
     def estimer(coup):
@@ -193,8 +221,8 @@ def chercher(position, notes):
         cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
         return coup['pv']+coup['pv_fin']+coup['recherche']-cout+0.4*sum(coup['gains'].values())
 
-    def choisir(etat, joueur, menace=None):
-        candidats_joueur=candidats(etat,joueur)
+    def choisir(etat, joueur, menace=None, alliances=False):
+        candidats_joueur=candidats(etat,joueur,alliances)
         if candidats_joueur is None:
             return None
         active, effets=candidats_joueur
@@ -239,7 +267,7 @@ def chercher(position, notes):
         effet=effets.get((groupe,label))
         if not effet or effet['passe']:
             continue
-        signature=(groupe,effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
+        signature=(groupe,effet.get('anneau'),effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
         if signature in signatures:
             continue
         applique=appliquer(position,groupe,effet)
@@ -249,7 +277,7 @@ def chercher(position, notes):
         apres,chemin=applique
         premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
                  'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
-        avant_reponses=choisir(apres,pid)
+        avant_reponses=choisir(apres,pid,alliances=bool(effet.get('anneau')))
         cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
         variantes=[]
         for contestation in (False,True) if cible else (False,):
@@ -262,7 +290,7 @@ def chercher(position, notes):
                 courant,etape,_=reponse
                 ligne.append(etape)
             else:
-                suite=choisir(courant,pid)
+                suite=choisir(courant,pid,alliances=bool(effet.get('anneau')))
                 if suite:
                     fin,etape,_=suite
                     ligne.append(etape)

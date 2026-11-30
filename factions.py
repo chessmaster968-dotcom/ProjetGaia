@@ -177,3 +177,12 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
                                      for group, paths in winners.items()):
                 continue
             yield sorted(buildings), sorted(satellites)
+
+
+def poser_anneau(position, pid, cible):
+    q,r=map(str,cible)
+    carte=position['map']
+    case=carte[q][r]
+    pieces=[{**b,'hasRing':1} if str(b['playerId'])==pid and b['buildingId']>=4 else b
+            for b in case['buildings']]
+    return {**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}

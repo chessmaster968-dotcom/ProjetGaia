@@ -401,3 +401,29 @@ assert perte(cycle)>perte(replace(cycle,multiplicateur=1))
 assert perte(cycle)>perte(replace(cycle,nouveaux=3))
 assert perte(cycle)>perte(replace(cycle,manche=5))>perte(replace(cycle,manche=6))==0
 assert cycle.cycle(avant)>cycle.cycle(Bols(6,1,0,1))>cycle.cycle(apres)
+
+# Un institut et un comptoir adjacents valent 5 avant la pose, puis 7.
+from sequences import chercher
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(raceId=17,techs=[],gold=0,ore=0,knowledge=0,qic=0,power=[0]*4,hasUsedPiAction=0)
+p['buildings']['9']=0
+for j in case['players']:
+    if j!=pid:
+        case['players'][j]['hasPassed']=1
+case['board']['availFedTokens']=[0,1]
+case['map']={str(q):{'0':hexagone(q,1,[(pid,bat)])} for q,bat in [(0,9),(1,5),(7,4)]}
+proj={}
+analyze(case,proj)
+groupe='Institut Moweyds'
+_,notes=noter(case,[])
+anneaux=notes[groupe]
+bon=next(l for l in anneaux if '(1, 0)' in l)
+loin=next(l for l in anneaux if '(7, 0)' in l)
+assert anneaux[bon]['score']>anneaux[loin]['score'] and 'tuile' in anneaux[bon]['suite']
+apres,_=appliquer(case,groupe,proj[groupe,bon])
+assert apres['players'][pid]['hasUsedPiAction'] and groupe not in analyze(apres)
+assert not case['map']['1']['0']['buildings'][0].get('hasRing')
+assert any(v['etapes'][-1]['groupe']=='Alliance sans satellite'
+           for t in chercher(case,{groupe:{bon:anneaux[bon]}})['sequences'] for v in t['variantes'])

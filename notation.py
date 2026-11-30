@@ -3,6 +3,7 @@ from dataclasses import replace
 from functools import lru_cache
 from itertools import islice
 
+from factions import poser_anneau
 from evaluation import Evaluation
 from analyse import analyze
 from conversions import Conversions
@@ -77,12 +78,21 @@ def noter(position, diagnostics):
         analyze({**position,'map':cartes,'players':joueurs},effets,alliances_seules=True)
         return [(label,coup) for (_,label),coup in effets.items() if not coup['incomplet']]
 
+    @lru_cache(None)
+    def alliances_anneau(cible):
+        pid=str(position['gamestate']['active_player'])
+        projections={}
+        analyze({**position,'map':poser_anneau(position,pid,cible)},projections,alliances_seules=True)
+        return [(label,coup) for (_,label),coup in projections.items() if not coup['incomplet']]
+
     def suite(reserve, premier=None, reference=False):
         meilleur = (0, '')
         candidats=suites
         if premier is not None and premier['amelioration'] and not reference:
             nouvelles=alliances_apres(reserve,premier['amelioration'],premier['tech'],premier['cover'],premier['piste'])
             candidats=[(label,coup) for label,coup in suites if not coup['alliance']]+nouvelles
+        if premier and premier.get('anneau') and not reference:
+            candidats=[option for option in suites if not option[1]['alliance']]+alliances_anneau(premier['anneau'])
         for label,coup in candidats:
             if premier is not None and (
                 (not reference and not (premier['amelioration'] and coup['alliance'])

@@ -156,7 +156,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -354,7 +354,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
                     'charge':charge,'jetons_i':nouveaux_jetons,'jetons_iii':nouveaux_jetons_iii,
                     'pierre_gaia':pierre_gaia,'gains':ressources,'lieux':frozenset(lieux+satellites),
-                    'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
+                    'anneau':anneau,'satellites':satellites,'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
@@ -604,7 +604,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     add('Institut Firaks',xy+' · comptoir · '+(TRACKS[track-1] if track else 'sans progression'),
                         track=track,construit=h,events={'comptoir':1,'recherche':int(bool(track))})
             if race==17 and sum(bool(u.get('hasRing')) for z in cells for u in z['buildings'] if str(u['playerId'])==pid)<6 and not any(u.get('hasRing') for u in h['buildings'] if str(u['playerId'])==pid):
-                add('Institut Moweyds','Poser un anneau '+xy)
+                add('Institut Moweyds','Poser un anneau '+xy+' · +2 puissance du bâtiment',anneau=(h['q'],h['r']))
     if race==8 and pi and special_ready and sum(b==3 for _,b in owned)<6:
         for h in cells:
             if h['planetType']==0 and not any(u['buildingId']==3 for u in h['buildings']):

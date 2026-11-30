@@ -320,7 +320,7 @@ function render(){
    }
    const cycle=evaluation.cycle_info;
    if(cycle?.manches)explique.append(el('p','Cycle estimé sur '+cycle.manches+' manche(s) à venir · revenu projeté hors booster : '+cycle.charge+' charge(s), '+cycle.nouveaux+' nouveau(x) jeton(s) par manche · valeur de dépense en bol III ×'+cycle.multiplicateur+'.'));
-   if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
+   if(evaluation.suite)explique.append(el('p',(r.group==='Institut Moweyds' && evaluation.suite.includes(' · tuile ') ? 'Alliance réalisable après la pose de cet anneau : ' : 'Suite payable estimée : ')+evaluation.suite));
    if(evaluation.delta_suite<0&&evaluation.suite_reference)
     explique.append(el('p','Suite dégradée : '+evaluation.suite_reference,'loss'));
    if(evaluation.incomplet)explique.append(el('p','Effet à évaluer après le choix suivant.'));
@@ -413,7 +413,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=tresorerie');
+  worker=new Worker('lecteur.js?v=anneaux');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;
