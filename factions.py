@@ -113,6 +113,22 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
     while maximum and not conversions.possible(conversions.depart, cout(maximum)):
         maximum -= 1
 
+    routes, limite = routes_alliances(tuple(sorted(pieces.items())), frozenset(space),
+                                     frozenset(existing) if extension_ivits else frozenset(),
+                                     threshold, maximum)
+    if limite is not None and diagnostics is not None:
+        diagnostics.append(f'Alliances : recherche complète jusqu’à {limite} satellite(s). '
+                           'Les trajets plus longs peuvent manquer.')
+    for buildings, satellites in routes:
+        yield list(buildings), list(satellites)
+
+
+@lru_cache(maxsize=32)
+def routes_alliances(puissances, space, existing, threshold, maximum):
+    """Deux projections avec le même réseau et le même budget ont les mêmes trajets."""
+    pieces = dict(puissances)
+    extension_ivits = bool(existing)
+    limite = None
     allowed = space | pieces.keys() | (existing if extension_ivits else set())
     offsets = ((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
     neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in offsets} & allowed
@@ -166,17 +182,17 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
                     if len(following) > limite_frontiere:
                         break
         if len(following) > limite_frontiere:
-            if diagnostics is not None:
-                diagnostics.append(f'Alliances : recherche complète jusqu’à {cost} satellite(s). '
-                                   'Les trajets plus longs peuvent manquer.')
+            limite = cost
             break
         frontier = following
+    resultats = []
     for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
         for satellites in sorted(routes, key=sorted):
             if (not satellites and not extension_ivits) or any(group < buildings and len(paths[0]) < len(satellites)
                                      for group, paths in winners.items()):
                 continue
-            yield sorted(buildings), sorted(satellites)
+            resultats.append((tuple(sorted(buildings)), tuple(sorted(satellites))))
+    return tuple(resultats), limite
 
 
 def poser_anneau(position, pid, cible):
