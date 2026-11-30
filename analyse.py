@@ -52,7 +52,7 @@ def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
-def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False):
+def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False):
     pid = str(d['gamestate']['active_player'])
     p = d['players'][pid]
     board = d['board']
@@ -155,7 +155,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None, tech_utilisee=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -340,7 +340,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
                     'pv':vp+pv_action+bonus-(7 if race==10 else 5)*int(group=='Explorer'),
-                    'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
+                    'bonus_manche':bonus_manche(board,events),
+                    'bonus_suivant':bonus_manche({**board,'roundNum':board['roundNum']+1},events),
+                    'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
                     'charge':charge,'jetons_i':nouveaux_jetons,'jetons_iii':nouveaux_jetons_iii,
                     'pierre_gaia':pierre_gaia,'gains':ressources,'lieux':frozenset(lieux+satellites),
                     'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
@@ -447,6 +449,27 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         add('Recherche offerte','Renoncer')
         return results
     if phase not in ('statePlayerTurn','stateExtraMineBuild','statePlaceLost'): raise ValueError('Phase hors analyse des tours d’action')
+    def actions_personnelles():
+        if not p['buildings']['8'] and not p['hasUsedAcademyAction']:
+            add('Académie','Gagner 4 crédits' if race==10 else 'Gagner 1 QIC',
+                gains={'credits':4} if race==10 else {'qic':1})
+        for track in pistes(d,pid):
+            add('Recherche',TRACKS[track-1],k=4,track=track,events={'recherche':1})
+        for tile in p['techs']:
+            tid=tile['techId']
+            if tid==9 and not tile.get('isCovered') and not tile['isActionUsed']:
+                add('Action technologique','Charger 4 puissances',charge=4,tech_utilisee=tid)
+            if tid in (10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
+                reward=gains_technologie(tid,'action',metrics)
+                if 'QIC' in reward and not qic_income(p):
+                    reward['minerais']=reward.pop('QIC')
+                unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
+                add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()),
+                    gains={unites[u]:v for u,v in reward.items()},tech_utilisee=tid)
+
+    if ouverture:
+        actions_personnelles()
+        return results
     modes=[('Mine ordinaire',0,0,0,0,0),('Mine avec 1 étape offerte',11,0,1,0,3),
            ('Mine avec 2 étapes offertes',12,0,2,0,5)]
     if twilight: modes.append(('Mine via le Crépuscule',37,3,0,1,0))
@@ -586,11 +609,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
     if race==15 and pi and special_ready and free(45) and tink in (2,3,5,6):
         add('Bricolage',{2:'Charger 4 puissance',3:'Gagner 1 QIC',5:'Gagner 3 connaissances',6:'Gagner 2 QIC'}[tink],charge=4 if tink==2 else 0)
-    if not p['buildings']['8'] and not p['hasUsedAcademyAction']:
-        add('Académie','Gagner 4 crédits' if race==10 else 'Gagner 1 QIC',
-            gains={'credits':4} if race==10 else {'qic':1})
+    actions_personnelles()
     for track in pistes(d,pid):
-        add('Recherche',TRACKS[track-1],k=4,track=track,events={'recherche':1})
         if 15 in types_visites and free(41):
             add('Recherche via Éclipse',TRACKS[track-1],k=2,power=3,track=track,events={'recherche':1})
     if (not fleet and free(6)) or (fleet and 15 in types_visites and free(32)):
@@ -631,17 +651,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
         if free(index):
             add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
-    for tile in p['techs']:
-        tid=tile['techId']
-        if tid==9 and not tile.get('isCovered') and not tile['isActionUsed']:
-            add('Action technologique','Charger 4 puissances',charge=4,tech_utilisee=tid)
-        if tid in (10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
-            reward=gains_technologie(tid,'action',metrics)
-            if 'QIC' in reward and not qic_income(p):
-                reward['minerais']=reward.pop('QIC')
-            unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
-            add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()),
-                gains={unites[u]:v for u,v in reward.items()},tech_utilisee=tid)
     if twilight:
         qic_gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
         effects = {
@@ -677,7 +686,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         add('Passer','Dernière manche',events={'passage':1})
         return results
     for boost in board['availBoosters']:
-        add('Passer','Prendre '+description_booster(int(boost),p,fleet),events={'passage':1})
+        add('Passer','Prendre '+description_booster(int(boost),p,fleet),events={'passage':1},booster_suivant=int(boost))
     return results
 
 if __name__=='__main__':

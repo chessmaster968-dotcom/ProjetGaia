@@ -1,0 +1,48 @@
+"""Report d'une action, revenus intermédiaires, concurrence et dernière manche."""
+import json
+from copy import deepcopy
+from pathlib import Path
+from notation import noter
+from analyse import analyze
+from report import comparer, variation_revenu, prochaine_manche, ZERO
+
+d=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid='1'
+p=d['players'][pid]
+p.update(raceId=1,knowledge=4,ore=0,gold=0,qic=0,power=[0]*4,boosterId=0)
+p['research']=[0]*7
+d['income']={pid:[0,0,0,0,[],[],[],0]}
+d['board'].update(availBoosters=[13],roundNum=2,roundBonus=[0,1,3,2,4,5,6])
+d['board']['lostFleet']['ships']=[]
+original=deepcopy(d)
+_,notes=noter(d,[])
+passage=next(iter(notes['Passer'].values()))
+assert passage['report_passage']['ecart']==2 and passage['priorite']>passage['score']
+assert original==d
+effets={}
+analyze(d,effets)
+science=next(c for (g,l),c in effets.items() if g=='Recherche' and c['piste']==6)
+assert variation_revenu(d,p,science)==(0,0,1,0,0,0,0)
+options={g:{l:{'score':0} for (famille,l),c in effets.items() if famille==g
+            and (g=='Passer' or c['piste']==6)} for g in ('Recherche','Passer')}
+comparer(d,effets,options,set())
+science_info=next(iter(options['Recherche'].values()))['report']
+assert science_info['revenu']=='+1 connaissance' and 0<science_info['ecart']<2
+p['knowledge']=15
+ouverture=prochaine_manche(d,pid,3,ZERO)
+assert ouverture['players'][pid]['knowledge']==15 and ouverture['players'][pid]['ore']==1
+d['board']['roundNum']=6
+_,notes=noter(d,[])
+assert not any('report' in n or 'report_passage' in n for g in notes.values() for n in g.values())
+
+# Une mine atteignable par un adversaire reste un gain conditionnel.
+d=deepcopy(original)
+d['board']['roundBonus'][2:4]=[2,3]
+d['players'][pid].update(gold=10,ore=6,qic=3)
+effets={}
+analyze(d,effets)
+cle,mine=next((key,c) for key,c in effets.items() if key[0]=='Mine ordinaire' and c['cible'])
+notes={cle[0]:{cle[1]:{'score':1}}}
+comparer(d,effets,notes,set(mine['conflits']))
+assert 'limite' in notes[cle[0]][cle[1]]['report']
+print('Report vérifié : +2 PV nets, revenu de Science, plafond, cible disputée et dernière manche.')

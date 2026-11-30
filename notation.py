@@ -136,7 +136,9 @@ def noter(position, diagnostics):
                 meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
                                   'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
-    evaluer_urgence(position, notes)
+    cibles_accessibles=evaluer_urgence(position, notes)
+    from report import comparer
+    comparer(position,details,notes,cibles_accessibles)
     return coups,notes
 
 def ordre_adverse(position):
@@ -159,6 +161,7 @@ def statut_adverse(p):
 
 def evaluer_urgence(position, notes):
     menaces = {}
+    cibles_accessibles = set()
     for adversaire,p in ordre_adverse(position):
         if statut_adverse(p) != 'peut jouer':
             continue
@@ -171,6 +174,7 @@ def evaluer_urgence(position, notes):
                 coup = details[groupe,label]
                 if coup['passe']:
                     continue
+                cibles_accessibles.update(coup['conflits'])
                 c,o,k,q,pw,tokens,_ = coup['cout']
                 cout = 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
                 valeur = (coup['pv']+coup['recherche']+coup['pv_fin']-cout
@@ -213,3 +217,4 @@ def evaluer_urgence(position, notes):
             note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
                         menace={'joueur':joueur,'nature':nature,'cible':str(cible),
                                 'coup':label,'direct':direct})
+    return cibles_accessibles
