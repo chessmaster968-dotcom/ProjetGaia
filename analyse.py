@@ -298,7 +298,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
                 label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
             elif afficher_pv or pv_action or events.get('action QIC'):
-                label+=f' · +{pv_action+vp} PV ({pv_action} pour l’action, {vp} de bonus)'
+                label+=f' · {pv_action+vp:+d} PV ({pv_action} pour l’action, {vp} de bonus)'
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
@@ -438,19 +438,23 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase=='stateChargePwr':
         offer=int(d['gamestate']['args'][0])
         for choix,etat,cout in reactions(p,offer):
-            add('Charge passive',choix,fins=[etat])
+            add('Charge passive',choix,fins=[etat],pv_action=-cout)
         return results
     if phase=='stateGaiaRace14' and race==14:
         add('Phase Gaia','Conserver les jetons')
         if pi and p['power'][0]>=4: tech_choices('Phase Gaia','Défausser 4 jetons Gaia',gaia_itars=True)
         return results
     if phase=='stateGaiaRace1' and race==1:
-        pool=p['power'][0]
+        bols=Bols.joueur(p)
+        pool=bols.gaia
+        retour=replace(bols,gaia=0,ii=bols.ii+pool)
         for q in range(pool//4+1 if pi else 1):
             for k in range((pool-4*q)//4+1 if pi else 1):
                 for o in range((pool-4*q-4*k)//3+1 if pi else 1):
                     for c in range(pool-4*q-4*k-3*o+1 if pi else 1):
-                        add('Phase Gaia',f'{pool} jetons en II · {c} crédits, {o} minerais, {k} connaissances, {q} QIC')
+                        add('Phase Gaia',f'{pool} jetons en II · {c} crédits, {o} minerais, {k} connaissances, {q} QIC',
+                            gains={u:n for u,n in [('credits',c),('minerai',o),('connaissance',k),('qic',q)] if n},
+                            fins=[retour])
         return results
     if phase=='stateResearchAdv':
         for track in pistes(d,pid):
@@ -546,7 +550,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
                 gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
-                pv_action=pv_gleens,charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
+                pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
                 events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
                         'nouveau type':int(newtype and not shared)})
     if bonus_mine:

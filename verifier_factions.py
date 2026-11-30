@@ -122,3 +122,29 @@ for race,institut_restant,secteur,attendu in [
     label,coup=next((l,c) for (_,l),c in effets.items() if (0,0) in c['lieux'])
     assert coup['gains']==({'credits':2,'connaissance':1} if attendu else {})
     assert ('institut des Darkaniens' in label)==attendu
+
+# Les effets numériques correspondent aux choix annoncés dans chaque phase.
+d,p=position(1)
+p.update(power=[4,1,2,0],score=10)
+p['buildings']['9']=0
+d['gamestate']['name']='stateGaiaRace1'
+effets={}
+analyze(d,effets)
+assert any(c['gains']=={'qic':1} for c in effets.values())
+assert any(c['gains']=={'credits':1,'minerai':1} for c in effets.values())
+assert all(c['bols'][0].ii==6 and c['bols'][0].gaia==0 for c in effets.values())
+d['gamestate'].update(name='stateChargePwr',args=[3])
+p['power']=[0,0,4,0]
+effets={}
+analyze(d,effets)
+assert {c['pv'] for c in effets.values()}=={0,-2}
+assert any(c['pv']==-2 and c['bols'][0].iii==3 for c in effets.values())
+
+d,p=position(13)
+p.update(techs=[],gold=20,ore=15,qic=8)
+for tuile,pv in [(4,6),(3,8)]:
+    d['board']['roundBonus'][d['board']['roundNum']]=tuile
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    mines=[c for (g,l),c in effets.items() if g=='Mine ordinaire' and 'protoplanète' in l]
+    assert mines and all(c['pv']==pv for c in mines)
