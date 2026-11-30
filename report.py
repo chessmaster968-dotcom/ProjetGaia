@@ -234,3 +234,40 @@ def comparer(position,details,notes,cibles_accessibles):
             priorite=round(note['score']+ecart,2)
             if priorite>n.get('priorite',n['score']):
                 n.update(priorite=priorite,report_passage=bilan)
+
+
+def tresorerie(position,p,coup,credits,groupe):
+    """Réserve au prochain revenu si le joueur passe ensuite, avant conversion."""
+    board=position['board']
+    if board['roundNum']>=6:
+        return None
+    pid=str(position['gamestate']['active_player'])
+    revenu=(position.get('income') or {}).get(pid)
+    if not revenu or coup['incomplet'] or groupe in ('Institut Ambas','Institut Firaks'):
+        return None
+    construction=coup['construction']
+    # Le revenu propre de certains instituts requiert le plateau de faction.
+    if construction and construction[1]==9:
+        return None
+    base=revenu[0]
+    futur=max(0,base+variation_revenu(position,p,coup)[0])
+    numeros=[coup['booster_suivant']] if coup['passe'] else board['availBoosters']
+    soldes={int(n):min(30,credits+futur+BOOST[int(n)][0]) for n in numeros if n and int(n) in BOOST}
+    if not soldes:
+        return None
+    comptoirs=4-p['buildings']['5']
+    labos=p['buildings']['6']
+    if construction:
+        (q,r),nouveau=construction
+        case=position['map'][str(q)][str(r)]
+        ancien=next((b['buildingId'] for b in case['buildings'] if str(b['playerId'])==pid),0)
+        comptoirs+=int(nouveau==5)-int(ancien==5)
+        labos+=int(ancien==6)-int(nouveau==6)
+    minimum=min(soldes.values())
+    alerte=''
+    if minimum==0:
+        alerte='Aucun crédit disponible'
+    elif minimum<5 and comptoirs>0 and labos>0:
+        alerte=f'Il manque {5-minimum} crédit(s) pour payer les 5 crédits d’un laboratoire standard'
+    return dict(manche=board['roundNum']+1,credits=credits,avant=base,revenu=futur,
+                soldes=soldes,alerte=alerte)

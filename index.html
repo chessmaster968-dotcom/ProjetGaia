@@ -308,6 +308,16 @@ function render(){
       el('p','Écart estimé en faveur du report : '+nombre.format(report.ecart)+' PV équiv. Comparaison à carte adverse fixe, avec une sélection de recherches, de constructions et d’actions personnelles.','move-cost'));
     }else explique.append(el('p',report.limite||'Comparaison limitée aux PV des tuiles de manche.'));
    }
+   const tresor=evaluation.tresorerie;
+   if(tresor){
+    const soldes=Object.entries(tresor.soldes);
+    const minimum=Math.min(...soldes.map(([,v])=>v));
+    const faibles=soldes.filter(([,v])=>v===minimum).map(([b])=>b).join(', ');
+    if(tresor.alerte)contenu.append(el('small','⚠ Manche '+tresor.manche+' · '+tresor.alerte+' avec booster '+faibles+'.','loss'));
+    explique.append(el('strong','Crédits au prochain revenu'),
+     el('p','Après paiement et gains : '+tresor.credits+' crédit(s) en réserve. Revenu hors booster : '+tresor.avant+' → '+tresor.revenu+' crédit(s).'),
+     el('p','Projection si tu passes avec l’un de ces boosters, avant toute conversion : '+soldes.map(([b,v])=>'booster '+b+' → '+v+' crédit(s)').join(' · ')+'.'));
+   }
    const cycle=evaluation.cycle_info;
    if(cycle?.manches)explique.append(el('p','Cycle estimé sur '+cycle.manches+' manche(s) à venir · revenu projeté hors booster : '+cycle.charge+' charge(s), '+cycle.nouveaux+' nouveau(x) jeton(s) par manche · valeur de dépense en bol III ×'+cycle.multiplicateur+'.'));
    if(evaluation.suite)explique.append(el('p','Suite payable estimée : '+evaluation.suite));
@@ -403,7 +413,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=report-manche');
+  worker=new Worker('lecteur.js?v=tresorerie');
   worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
   worker.onmessage=({data})=>{
    if(current!==version)return;

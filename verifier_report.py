@@ -46,3 +46,18 @@ notes={cle[0]:{cle[1]:{'score':1}}}
 comparer(d,effets,notes,set(mine['conflits']))
 assert 'limite' in notes[cle[0]][cle[1]]['report']
 print('Report vérifié : +2 PV nets, revenu de Science, plafond, cible disputée et dernière manche.')
+
+from report import tresorerie
+d=deepcopy(original)
+p=d['players'][pid]
+comptoir=next(h for row in d['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']==5 for b in h['buildings']))
+d['income'][pid][0]=3
+d['board']['availBoosters']=[6,13]
+laboratoire=dict(construction=((comptoir['q'],comptoir['r']),6),piste=0,tech=0,cover=0,
+                 passe=False,incomplet=False)
+projection=tresorerie(d,p,laboratoire,0,'Laboratoire')
+assert projection['revenu']==0 and projection['soldes']=={6:0,13:3} and projection['alerte']
+assert not tresorerie(d,p,laboratoire,12,'Laboratoire')['alerte']
+d['board']['roundNum']=6
+assert tresorerie(d,p,laboratoire,0,'Laboratoire') is None

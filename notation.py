@@ -104,6 +104,7 @@ def noter(position, diagnostics):
                     meilleur = (net,label)
         return meilleur
 
+    from report import comparer, tresorerie
     notes = {}
     for cle,coup in details.items():
         reference,reference_label = suite(depart,coup,reference=True)
@@ -120,6 +121,7 @@ def noter(position, diagnostics):
             score = immediate+delta+delta_suite+revenu
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
+                credits_retenus = apres.credits
                 meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
@@ -132,12 +134,14 @@ def noter(position, diagnostics):
                            'charge_adverse':sum(coup['offres'].values()),
                            'conflits':coup['conflits']}
         if meilleur is not None:
+            projection=tresorerie(position,joueur,coup,credits_retenus,cle[0])
+            if projection:
+                meilleur['tresorerie']=projection
             if coup['acces_mine'] is not None:
                 meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
                                   'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
     cibles_accessibles=evaluer_urgence(position, notes)
-    from report import comparer
     comparer(position,details,notes,cibles_accessibles)
     return coups,notes
 
