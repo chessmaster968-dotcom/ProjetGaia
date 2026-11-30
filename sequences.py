@@ -55,6 +55,8 @@ def valeur(position, pid):
 def appliquer(position, groupe, coup):
     if groupe not in GROUPES or (coup['incomplet'] and coup['tech']!=40):
         return None
+    if coup['action'] and position['board']['usedActions'][coup['action']]:
+        return None
     if (coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE) or coup['vers_gaia']:
         return None
     pid = str(position['gamestate']['active_player'])

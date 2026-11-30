@@ -36,6 +36,10 @@ ACTIONS_PARTAGEES = {
     'Technologie via Rébellion':34, 'Échange via Rébellion':33,
     'Technologie QIC':10, 'Alliance via QIC':7,
 }
+ACTIONS_PERSONNELLES = {
+    'Booster terraformation':13, 'Booster portée':14, 'Booster Projet Gaia':15,
+    'Exploration Gleens':16, 'Exploration des Géants':17, 'Bricolage':45,
+}
 TERRAFORM_COST = (3,3,2,1,1,1)
 NAVIGATION_RANGE = (1,1,2,2,3,4)
 GAIA_COST = (0,6,6,4,3,3)
@@ -156,7 +160,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None):
 
         payment=pay(c,o,k,q,power,tokens,formers)
         if payment is not None:
@@ -359,7 +363,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9) else None,
-                    'action':action,'cible':planete,
+                    'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
                     'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return
@@ -564,6 +568,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if fleet and race==4 and free(16): range_modes.append(('Gleens',2,0))
         if twilight and free(37): range_modes.append(('Crépuscule',3,1))
         for mode,extra,knowledge in range_modes:
+            personnelle={'Booster':14,'Gleens':16}.get(mode)
             if kind==9 and not h['buildings'] and p['numAvailGaiaformers']:
                 if mode=='Portée normale' and 16 in types_visites and free(38):
                     add('Projet Gaia via T. F. Mars',xy+' · transformation immédiate',
@@ -572,13 +577,13 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1,planete=(h['q'],h['r']))
                 n=GAIA_COST[p['research'][4]]
                 if n:
-                    add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1,planete=(h['q'],h['r']),action_partagee=37 if mode=='Crépuscule' else None)
+                    add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1,planete=(h['q'],h['r']),action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None)
             if kind in {s['type'] for s in ships} and not any(s['type']==kind for s in visited):
                 vp=7 if race==10 else 5
                 if p.get('numShuttles',0) and p['score']>=vp and (race!=5 or p['race5brainstonePos']>0):
                     suffix=' · pierre-esprit vers Gaia' if race==5 else ''
                     add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
-                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,action_partagee=37 if mode=='Crépuscule' else None,
+                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
     if not ignorer_alliances:
         ajouter_alliances()

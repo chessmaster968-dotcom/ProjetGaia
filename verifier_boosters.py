@@ -38,3 +38,21 @@ for numero, action, famille in [(1,13,'Booster terraformation'),(2,14,'Booster p
     assert analyze(d).get(famille), numero
     d['board']['usedActions'][action] = 1
     assert not analyze(d).get(famille), numero
+
+# Deux branches issues du même export doivent chacune disposer de leur action.
+from sequences import appliquer
+for race, numero, action, famille in [
+    (4,1,13,'Booster terraformation'), (4,2,14,'Booster portée'),
+    (4,2,16,'Exploration Gleens'), (18,2,17,'Exploration des Géants'),
+]:
+    p.update(raceId=race, boosterId=numero, ore=15, gold=30, qic=10)
+    d['board']['usedActions'][action] = 0
+    effets = {}
+    analyze(d, effets, ignorer_alliances=True)
+    mine = next(e for (g,_),e in effets.items() if g==famille)
+    assert mine['action']==action and ('action',action) not in mine['conflits']
+    suite, _ = appliquer(d, famille, mine)
+    assert suite and suite['board']['usedActions'][action]
+    assert appliquer(suite, famille, mine) is None
+    assert not analyze(suite, ignorer_alliances=True).get(famille)
+    assert d['board']['usedActions'][action]==0
