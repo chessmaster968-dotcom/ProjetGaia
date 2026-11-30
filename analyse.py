@@ -66,6 +66,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     cells = [h for row in d['map'].values() for h in row.values()]
     owned = [(h,b['buildingId']) for h in cells for b in h['buildings'] if str(b['playerId'])==pid]
     colonies=[(h,b) for h,b in owned if b>=4]
+    secteurs_colonises={h['tileNum'] for h,_ in colonies}
     origins=[h for h,b in owned if b>=3]
     pay=payment_solver(p,fleet,avec_bols=True)
     results = defaultdict(list)
@@ -163,6 +164,14 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
             events=dict(events or {})
             ressources=dict(gains or {})
+            if construit and events.get('mine'):
+                secteur=construit['tileNum']
+                nouveau_secteur=(0<secteur<100 or secteur>=200) and secteur not in secteurs_colonises
+                events['nouveau secteur']=int(nouveau_secteur)
+                if nouveau_secteur and race==16 and pi:
+                    label+=' · +2 crédits et 1 connaissance (institut des Darkaniens)'
+                    ressources['credits']=ressources.get('credits',0)+2
+                    ressources['connaissance']=ressources.get('connaissance',0)+1
             if race==9 and pi and events.get('mine') and events.get('nouveau type'):
                 label+=' · +3 connaissances (institut des Géodens)'
                 ressources['connaissance']=ressources.get('connaissance',0)+3
@@ -506,7 +515,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if (pt not in range(1,13) or pt==9 or pt==10 and not shared
                 or pieces and not (shared or gaiaformed) or not p['buildings']['4']): continue
         newtype=all(a['planetType']!=pt for a,_ in colonies)
-        newsector=not 100<=h['tileNum']<200 and all(a['tileNum']!=h['tileNum'] for a,_ in colonies)
         for mode,action,extra,steps,price,pw in modes:
             if action and not free(action): continue
             terra=0 if shared or gaiaformed else terraforming(p,pt)
@@ -524,7 +532,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
                 label+=' · +2 connaissances'
                 if fleet and len(d['players'])>=3: label+=' et charger 1 puissance'
-            if race==16 and pi and newsector: label+=' · +2 crédits et 1 connaissance'
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
@@ -537,12 +544,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if qic>qic_portee:
                 acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
-                gains={'credits':2,'connaissance':1} if race==16 and pi and newsector else
-                      {'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
+                gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
                 pv_action=pv_gleens,charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
                 events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
-                        'nouveau secteur':int(newsector),'nouveau type':int(newtype and not shared)})
+                        'nouveau type':int(newtype and not shared)})
     if bonus_mine:
         add('Mine bonus','Renoncer')
         return results

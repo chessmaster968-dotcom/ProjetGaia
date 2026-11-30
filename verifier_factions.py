@@ -102,3 +102,23 @@ xy=f"({cible['q']}, {cible['r']})"
 assert any(xy in label and '2 pour l’action' in label for label,_,_ in analyze(d)['Mine ordinaire'])
 p['buildings']['9']=1
 assert any('1 minerai, 1 connaissance et 2 crédits' in label for label,_,_ in analyze(d)['Institut'])
+
+# Même emplacement, seul le secteur, l'institut ou la faction change.
+for race,institut_restant,secteur,attendu in [
+        (16,0,4,True),(16,0,204,True),(16,0,104,False),
+        (16,0,None,False),(16,1,4,False),(3,0,4,False)]:
+    d,p=position(race)
+    p.update(qic=5)
+    p['buildings']['9']=institut_restant
+    p['research'][2]=5
+    d['gamestate']['name']='statePlaceLost'
+    cible=d['map']['0']['0']
+    if secteur is None:
+        secteur=next(h['tileNum'] for row in d['map'].values() for h in row.values()
+                     if any(str(b['playerId'])=='1' and b['buildingId']>=4 for b in h['buildings']))
+    cible['tileNum']=secteur
+    effets={}
+    analyze(d,effets)
+    label,coup=next((l,c) for (_,l),c in effets.items() if (0,0) in c['lieux'])
+    assert coup['gains']==({'credits':2,'connaissance':1} if attendu else {})
+    assert ('institut des Darkaniens' in label)==attendu
