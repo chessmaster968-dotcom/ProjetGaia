@@ -9,9 +9,11 @@ from analyse import analyze
 from conversions import Conversions
 
 
-def noter(position, diagnostics):
+def noter(position, diagnostics, coups_disponibles=None):
     details = {}
     coups = analyze(position, details, diagnostics)
+    if coups_disponibles is not None:
+        coups_disponibles(coups)
     if position['gamestate']['name'] != 'statePlayerTurn':
         return coups, {}
     joueur = position['players'][str(position['gamestate']['active_player'])]

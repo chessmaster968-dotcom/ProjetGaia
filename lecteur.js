@@ -1,10 +1,19 @@
 // Le calcul tourne hors du fil d’affichage. Le JSON reste dans le navigateur.
 let runtime;
 async function initialiser() {
-  importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
-  const py = await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
+  let py;
+  for(const base of ['https://cdn.jsdelivr.net/pyodide/v0.27.7/full/',
+                     'https://unpkg.com/pyodide@0.27.7/']){
+    try{
+      importScripts(base+'pyodide.js');
+      py=await loadPyodide({indexURL:base});
+      break;
+    }catch(error){
+      if(base.includes('unpkg.com'))throw Error('Téléchargement de Python impossible : '+error.message);
+    }
+  }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report'].map(async name => {
-    const response = await fetch(name + '.py?v=actions-manche');
+    const response = await fetch(name + '.py?v=import-progressif');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -23,7 +32,9 @@ onmessage = async ({data}) => {
       }
       return;
     }
+    postMessage({type:'progression', message:'Recherche des coups légaux…'});
     py.globals.set('export_bga', data);
+    py.globals.set('signaler_coups', texte=>postMessage({type:'coups', moves:JSON.parse(texte)}));
     const result = py.runPython(`
 import json
 from notation import noter, ordre_adverse, statut_adverse
@@ -32,7 +43,7 @@ from objectifs import synthese
 position = json.loads(export_bga)
 p = position['players'][str(position['gamestate']['active_player'])]
 diagnostics = []
-moves, notes = noter(position, diagnostics)
+moves, notes = noter(position, diagnostics, lambda coups: signaler_coups(json.dumps(coups)))
 json.dumps({'adversaires': [(a.get('name') or j,statut_adverse(a)) for j,a in ordre_adverse(position)], 'moves': moves, 'notes': notes, 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
            bool(position['board'].get('config', {}).get('lostFleet')))})
 `);

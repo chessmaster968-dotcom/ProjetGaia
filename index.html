@@ -151,6 +151,17 @@ function appendMove(group,label,cost,prep,number,balances){
  const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
  rows.push({group,label,cost,prep,number,balances,key:match?match[1]+','+match[2]:''});
 }
+function afficherCoups(d,moves){
+ rows.length=0;
+ const filtre=byId('family'), famille=filtre.value;
+ filtre.options.length=1;
+ for(const [group,choices] of Object.entries(moves)){
+  filtre.add(new Option(group,group));
+  for(const [label,cost,prep] of choices)appendMove(group,label,cost,prep);
+ }
+ filtre.value=famille;
+ byId('map').replaceChildren();drawMap(d);render();
+}
 function showResources(p){
  byId('resources').textContent=p.gold+' crédits · '+p.ore+' minerais · '+p.knowledge+' connaissances · '+p.qic+' QIC · Bols I/II/III '+p.power.slice(1,4).join('/')+' · Gaia '+p.power[0];
 }
@@ -445,14 +456,28 @@ byId('import').onchange=async e=>{
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
   const header=[player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
-  status.textContent=header+' — Calcul en cours…';
+  status.textContent=header+' — Chargement du moteur…';
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=actions-manche');
-  worker.onerror=()=>{status.textContent=header+' — Chargement du moteur impossible.'};
+  worker=new Worker('lecteur.js?v=import-progressif');
+  const moteur=worker;
+  const attente=setTimeout(()=>{
+   if(current!==version)return;
+   moteur.terminate();
+   status.textContent=header+' — Le moteur n’a pas démarré dans les deux minutes. Vérifie la connexion puis réimporte le fichier.';
+   byId('import').value='';
+  },120000);
+  worker.onerror=(e)=>{clearTimeout(attente);if(current===version)status.textContent=header+' — Erreur du moteur : '+(e.message||'chargement interrompu');};
   worker.onmessage=({data})=>{
    if(current!==version)return;
+   clearTimeout(attente);
+   try{
+   if(data.type==='progression'){status.textContent=header+' — '+data.message;return}
+   if(data.type==='coups'){
+    afficherCoups(d,data.moves);
+    status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';return
+   }
    if(data.type==='sequences'){afficherSequences(data);return}
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
    if(data.score){
@@ -481,13 +506,13 @@ byId('import').onchange=async e=>{
     const info=byId('urgence-info');info.hidden=false;
     info.textContent='Analyse adverse disponible au choix de l’action principale.';
    }
-   for(const [family,choices] of Object.entries(data.moves)){
-    byId('family').add(new Option(family,family));
-    for(const [label,cost,prep] of choices)appendMove(family,label,cost,prep);
-   }
-   byId('map').replaceChildren();drawMap(d);render();
+   if(rows.length)render();else afficherCoups(d,data.moves);
    const count=rows.length;
    status.textContent=header+' — '+count+' choix calculés.'+(data.diagnostics?.length?' '+data.diagnostics.join(' '):'');
+   }catch(err){
+    const zone=data.type==='sequences'?byId('sequences-status'):status;
+    zone.textContent='Erreur d’affichage : '+err.message;
+   }
   };
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}
