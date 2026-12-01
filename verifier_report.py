@@ -76,3 +76,13 @@ suite=prochaine_manche(d,pid,3,ZERO)
 assert [suite['map'][str(h['q'])][str(h['r'])]['planetType'] for h in cases]==[8,8,9]
 assert [h['planetType'] for h in cases]==[9,9,9]
 assert suite['players'][pid]['numAvailGaiaformers']==1 and suite['players'][pid]['numGaiaformersInGaiaArea']==0
+
+# Le lot de revenus exporté exclut le booster actuellement porté.
+from evaluation import Evaluation
+d=deepcopy(original)
+p=d['players'][pid]
+d['income'][pid][4:6]=[[2,4],[1,1]]
+for numero in (2,4,9,14):
+    p['boosterId']=numero
+    modele=Evaluation.position(d,pid)
+    assert (modele.charge,modele.nouveaux)==(6,2)

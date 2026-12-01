@@ -150,3 +150,13 @@ for g in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
         assert mines and mines[0]['cout']==(2,1,0,0,0,0,0)
         apres_mine,_=appliquer(suite,'Mine ordinaire',mines[0])
         assert apres_mine['players']['1']['numAvailGaiaformers']==1
+
+# Sur le même paiement, la pierre défaussée disparaît, celle du projet va en Gaia.
+depart=Bols(0,5,0,0,1)
+assert set(depart.payer_avec_pierre(0,6,1))=={Bols(0,0,0,0,-1)}
+assert set(depart.payer_avec_pierre(0,6,1,True))=={Bols(5,0,0,0,0)}
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=5,race5brainstonePos=1,power=[0,5,0,0],ore=0,qic=3,gold=0,knowledge=0,numAvailGaiaformers=1)
+p['research'][4]=1
+assert etats(projections(),'Projet Gaia') and Bols(5,0,0,0,0) in etats(projections(),'Projet Gaia')

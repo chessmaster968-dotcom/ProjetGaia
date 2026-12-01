@@ -50,3 +50,21 @@ assert set(choix)=={'Fin de tour'}
 assert any(nom=='Terminer le tour' for nom,_,_ in choix['Fin de tour'])
 assert any('III vers Gaia' in nom for nom,_,_ in choix['Fin de tour'])
 assert any('6 PV de protoplanète' in nom for lignes in r.values() for nom,_,_ in lignes)
+
+# Conversions de fin de partie, avec réserves pleines et pouvoirs de faction.
+from evaluation import Evaluation
+from conversions import Reserve
+from puissance import Bols
+def fin(c,o,k,q,bols,race=1,institut=False,gaiaformeurs=0):
+    modele=Evaluation(6,2 if race==13 and institut else 1,0,0,0,race,institut,True)
+    return modele.ressources(Reserve(c,o,k,q,bols,gaiaformeurs))
+assert fin(0,0,0,0,Bols(0,0,4,1))==1
+assert fin(0,0,0,0,Bols(0,0,1,0,2),5)==1
+assert fin(0,0,0,0,Bols(0,0,0,0,0),5)==0
+assert fin(0,0,0,1,Bols(0,0,0,0),10,gaiaformeurs=2)==1
+assert fin(30,15,0,12,Bols(0,0,0,0))==15
+assert fin(30,15,0,12,Bols(0,0,0,0),3)==16
+assert fin(30,15,0,12,Bols(0,0,0,0),7,True)==16
+assert fin(30,15,0,0,Bols(0,0,0,3),13,True)==16
+assert fin(0,0,0,0,Bols(0,0,0,3),13,True)==2
+assert fin(30,15,15,50,Bols(0,0,0,12))==20

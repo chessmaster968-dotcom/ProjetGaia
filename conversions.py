@@ -99,12 +99,8 @@ class Conversions:
         c,o,k,q,pw,tokens,g=cout
         if s.credits<c or s.minerai<o or s.connaissance<k or s.qic<q or s.gaiaformeurs<g:
             return
-        for pierre in range(1+int(tokens>0 and s.bols.pierre in (1,2,3))):
-            b=replace(s.bols,pierre=(0 if vers_gaia else -1)) if pierre else s.bols
-            for fin in b.payer(pw,tokens-pierre,self.mult):
-                if vers_gaia:
-                    fin=replace(fin,gaia=fin.gaia+tokens-pierre)
-                yield Reserve(s.credits-c,s.minerai-o,s.connaissance-k,s.qic-q,fin,s.gaiaformeurs-g)
+        for fin in s.bols.payer_avec_pierre(pw,tokens,self.mult,vers_gaia):
+            yield Reserve(s.credits-c,s.minerai-o,s.connaissance-k,s.qic-q,fin,s.gaiaformeurs-g)
 
     def possible(self,s,cout):
         # Majorants optimistes : une même ressource peut aider plusieurs tests.

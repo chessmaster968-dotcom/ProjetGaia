@@ -11,6 +11,9 @@ class Evaluation:
     charge: int
     nouveaux: int
     directs: int
+    race: int = 0
+    institut: bool = False
+    flotte: bool = False
 
     @classmethod
     def position(cls, position, pid):
@@ -19,17 +22,46 @@ class Evaluation:
         charge = sum(revenu[4]) if len(revenu)>4 else 0
         nouveaux = sum(revenu[5]) if len(revenu)>5 else 0
         directs = sum(revenu[6]) if len(revenu)>6 else 0
-        # Au passage le booster actuel est rendu. Ne pas promettre son revenu.
-        booster = joueur.get('boosterId')
-        charge = max(0, charge - {2:2, 9:4, 14:2}.get(booster,0))
-        nouveaux = max(0, nouveaux - (2 if booster==4 else 0))
-        double = joueur['raceId']==13 and not joueur['buildings']['9']
-        return cls(position['board']['roundNum'], 2 if double else 1, charge, nouveaux, directs)
+        # L'export donne le revenu du plateau hors booster.
+        institut=not joueur['buildings']['9']
+        double=joueur['raceId']==13 and institut
+        return cls(position['board']['roundNum'], 2 if double else 1, charge, nouveaux, directs,
+                   joueur['raceId'], institut, bool(position['board'].get('config',{}).get('lostFleet')))
 
     def ressources(self, r):
         if self.manche==6:
-            return (r.credits+r.minerai+r.connaissance+r.qic)//3
+            return self.points_ressources_fin(r)
         return .3*r.credits+.75*r.minerai+.8*r.connaissance+1.1*r.qic
+
+    def points_ressources_fin(self,r):
+        """Conversions avant le décompte, avec plafonds 30/15/15."""
+        b=r.bols
+        pierre_chargee=b.pierre==3 or (b.pierre==2 and b.ii>0)
+        sacrifice_pierre=int(b.pierre==2 and b.ii>0)
+        jetons=b.iii+(b.ii-sacrifice_pierre)//2
+        puissance=jetons*self.multiplicateur+3*int(pierre_chargee)
+        minerai_disponible=r.minerai+r.qic+(r.gaiaformeurs if self.race==10 else 0)
+        minerai=min(15,minerai_disponible)
+        excedent_minerai=minerai_disponible-minerai
+        # Un excédent de minerai peut devenir crédit. Les Hadsch Hallas
+        # (institut) et Xenos (extension) peuvent aussi le recycler en connaissance.
+        if (self.race==7 and self.institut) or (self.race==3 and self.flotte):
+            monnaie=r.credits+puissance+excedent_minerai
+            credits=min(30,monnaie)
+            reste=monnaie-credits
+            ajout=min(15-minerai,reste//3)
+            savoir=min(15,r.connaissance+(reste-3*ajout)//4)
+            return (credits+minerai+ajout+savoir)//3
+        credits=min(30,r.credits+excedent_minerai)
+        # Chez les Nevlas, un jeton III donne directement une connaissance.
+        cout_savoir=self.multiplicateur if self.race==13 else 4
+        meilleur=0
+        for savoir in range(min(15-r.connaissance,puissance//cout_savoir)+1):
+            reste=puissance-savoir*cout_savoir
+            argent=min(30-credits,reste)
+            ore=min(15-minerai,(reste-argent)//3)
+            meilleur=max(meilleur,(credits+argent+minerai+ore+r.connaissance+savoir)//3)
+        return meilleur
 
     def revenu_technologie(self, tile):
         minerai,credits,connaissance,charge=REVENUS_TECH.get(tile,(0,0,0,0))

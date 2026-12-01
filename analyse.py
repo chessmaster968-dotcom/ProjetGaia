@@ -154,9 +154,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 offres[autre]=max(valeur,offres.get(autre,0))
         return offres
 
-    def recompense_alliance(tuile):
+    def recompense_alliance(tuile,accepte_qic):
         points, gains=ALLIANCE_REWARDS.get(tuile,(0,''))
-        if tuile in (2,14) and not qic_income(p):
+        if tuile in (2,14) and not accepte_qic:
             gains=gains.replace('1 QIC','1 minerai (Gleens)')
         return points,gains
 
@@ -167,6 +167,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if payment is not None:
             path, depart=payment
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
+            accepte_qic=qic_income(p) or (race==4 and nature==8 and construit is not None)
             events=dict(events or {})
             ressources=dict(gains or {})
             if construit and events.get('mine'):
@@ -203,9 +204,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                         label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
                 qic_gagnes=(1,1,2,2,4)[niveau-1] if track==3 else int(track==2 and niveau in (1,3))
                 if qic_gagnes:
-                    unite='QIC' if qic_income(p) else 'minerai(s) (Gleens)'
+                    unite='QIC' if accepte_qic else 'minerai(s) (Gleens)'
                     label+=f' · +{qic_gagnes} {unite}'
-                    ressource='qic' if qic_income(p) else 'minerai'
+                    ressource='qic' if accepte_qic else 'minerai'
                     ressources[ressource]=ressources.get(ressource,0)+qic_gagnes
                 if track==4:
                     label+=f' · coût d’un projet Gaia : {GAIA_COST[niveau]} jetons'
@@ -234,7 +235,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     label+=(' · +9 connaissances · fin du revenu de cette piste' if niveau==5
                             else f' · revenu de la piste : {niveau} connaissance(s)')
             if tuile_alliance is not None:
-                points,gains=recompense_alliance(tuile_alliance)
+                points,gains=recompense_alliance(tuile_alliance,accepte_qic)
                 effets=' et '.join(filter(None,[f'{points} PV' if points else '',gains]))
                 if effets:
                     label+=f' ({effets})'
@@ -242,14 +243,14 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 for res,n in {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
                     7:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
                     15:{'credits':8},16:{'connaissance':4}}.get(tuile_alliance,{}).items():
-                    if res=='qic' and not qic_income(p):
+                    if res=='qic' and not accepte_qic:
                         res='minerai'
                     ressources[res]=ressources.get(res,0)+n
                 nouveaux_jetons+=2 if tuile_alliance in (3,17) else 0
                 nouveaux_jetons_iii+=int(tuile_alliance==17)
             vp=bonus_manche(board,events)
             def gain_tech(unite, quantite):
-                if unite=='qic' and not qic_income(p):
+                if unite=='qic' and not accepte_qic:
                     unite='minerai'
                 ressources[unite]=ressources.get(unite,0)+quantite
                 return f"+{quantite} "+{'qic':'QIC','minerai':'minerai','connaissance':'connaissance'}[unite]
@@ -308,14 +309,14 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
-            if gaia_itars or charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group=='Explorer':
+            if gaia_itars or charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group in ('Explorer','Projet Gaia'):
                 if gaia_itars:
                     depart=replace(depart,gaia=depart.gaia-4)
                 if pierre_gaia:
                     depart=replace(depart,pierre=0)
                 multiplicateur=2 if race==13 and pi else 1
                 fins=sorted({replace(etat,i=etat.i+nouveaux_jetons,iii=etat.iii+nouveaux_jetons_iii).charger(charge,priorite)[0]
-                             for etat in depart.payer(power,tokens,multiplicateur)
+                             for etat in depart.payer_avec_pierre(power,tokens,multiplicateur,group=='Projet Gaia')
                              for priorite in (False,True)})
                 if not fins:
                     return
@@ -447,7 +448,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             add('Charge passive',choix,fins=[etat],pv_action=-cout)
         return results
     if phase=='stateGaiaRace14' and race==14:
-        add('Phase Gaia','Conserver les jetons')
+        bols=Bols.joueur(p)
+        add('Phase Gaia','Terminer la phase Gaia : ramener les jetons restants en bol I',
+            fins=[replace(bols,gaia=0,i=bols.i+bols.gaia)])
         if pi and p['power'][0]>=4: tech_choices('Phase Gaia','Défausser 4 jetons Gaia',gaia_itars=True)
         return results
     if phase=='stateGaiaRace1' and race==1:

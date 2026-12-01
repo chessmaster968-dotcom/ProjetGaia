@@ -156,3 +156,18 @@ suite,chemin=appliquer(d,'Alliance sans satellite',alliance)
 assert suite['players'][pid]['fedTiles']==[{'fedTokenId':11,'isGreen':0}]
 assert any(t['techId']==13 and t['coveredTechId']==9 for t in suite['players'][pid]['techs'])
 assert suite['board']['advTechs'][0]==0 and twilight['availFedTokenId']==11
+
+# L'académie QIC des Gleens est déjà construite au moment de recevoir la technologie.
+d=deepcopy(position)
+p=d['players'][pid]
+p.update(raceId=4,ore=6,gold=6,techs=[],research=[0]*7)
+p['buildings'].update({'7':1,'8':1})
+d['board']['techs']=[9,2,1,3,4,5,6,7,8]
+mine=next(h for row in d['map'].values() for h in row.values()
+          if any(str(b['playerId'])==pid and b['buildingId']==4 for b in h['buildings']))
+mine['buildings'][0]['buildingId']=6
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+academies={c['construction'][1]:c for (g,_),c in effets.items() if g=='Académie' and c['tech']==1}
+assert academies[8]['gains']=={'minerai':1,'qic':2}
+assert academies[7]['gains']=={'minerai':3}

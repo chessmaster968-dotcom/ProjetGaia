@@ -58,6 +58,16 @@ class Bols:
                         yield replace(etat, i=etat.i-i, ii=etat.ii-ii, iii=etat.iii-iii)
 
 
+    def payer_avec_pierre(self,puissance,jetons,multiplicateur,vers_gaia=False):
+        """Chaque destination légale des jetons, y compris la pierre des Taklons."""
+        choix=(False,True) if jetons and self.pierre in (1,2,3) else (False,)
+        for utiliser_pierre in choix:
+            ordinaires=jetons-int(utiliser_pierre)
+            avant=replace(self,pierre=0 if vers_gaia else -1) if utiliser_pierre else self
+            for fin in avant.payer(puissance,ordinaires,multiplicateur):
+                yield replace(fin,gaia=fin.gaia+ordinaires) if vers_gaia else fin
+
+
 def reactions(joueur, offre):
     depart = Bols.joueur(joueur)
     yield 'Décliner', depart, 0
