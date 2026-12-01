@@ -263,3 +263,120 @@ def tresorerie(position,p,coup,credits,groupe):
         alerte=f'Il manque {5-minimum} crédit(s) pour payer les 5 crédits d’un laboratoire standard'
     return dict(manche=board['roundNum']+1,credits=credits,avant=base,revenu=futur,
                 soldes=soldes,alerte=alerte)
+
+
+# Le passage clôt les utilisations de cette manche, pas toutes les
+# constructions possibles. Recherche bornée de deux actions expirantes.
+FAMILLES_INSTITUT = {'Bricolage','Bescods','Institut Ambas','Institut Firaks',
+                     'Institut Ivits','Institut Moweyds'}
+MAX_RENONCEMENT_BRANCHES = 4
+MAX_RENONCEMENT_SUITES = 6
+
+def cle_expiration(groupe,coup,manche):
+    if coup['passe']:
+        return None
+    if groupe in FAMILLES_INSTITUT:
+        return ('faction',0)
+    if groupe=='Académie' and not coup['construction']:
+        return ('academie',0)
+    if coup['tech_utilisee']:
+        return ('technologie',coup['tech_utilisee'])
+    if coup['action']:
+        return ('partagee' if ('action',coup['action']) in coup['conflits'] else 'personnelle',coup['action'])
+    if manche==6:
+        return ('fin',groupe)
+    return None
+
+def penalite_renoncement(valeur, deja_compte=0):
+    return round(max(0,valeur-max(0,deja_compte)),2)
+
+def potentiel_anneau(position,pid,coup):
+    """Petit proxy de potentiel structurel non réalisé, pas des PV acquis."""
+    if not coup.get('anneau'):
+        return 0
+    q,r=map(str,coup['anneau'])
+    case=position['map'][q][r]
+    if not any(str(b['playerId'])==pid and not b.get('isPartOfFed')
+               for b in case['buildings'] if b['buildingId']>=4):
+        return 0
+    anneaux=sum(bool(b.get('hasRing')) for row in position['map'].values()
+                for h in row.values() for b in h['buildings'] if str(b['playerId'])==pid)
+    manque=max(0,6-anneaux-(6-position['board']['roundNum']))
+    return .6 if manque else .3
+
+def renoncement(position,details,notes,cibles_accessibles):
+    from time import monotonic
+    passages=notes.get('Passer',{})
+    if not passages:
+        return
+    manche=position['board']['roundNum']
+    pid=str(position['gamestate']['active_player'])
+    debut=monotonic()
+    def expire():
+        return monotonic()-debut>2
+    def libelle(g,l):
+        return g+' · '+l.split(' · +')[0]
+    premiers=[]
+    for (g,l),c in details.items():
+        cle=cle_expiration(g,c,manche)
+        n=notes.get(g,{}).get(l)
+        if not cle or not n or c['incomplet']:
+            continue
+        net=n['score']-n.get('delta_suite',0)
+        if c.get('anneau'):
+            net+=max(potentiel_anneau(position,pid,c),n.get('delta_suite',0))
+        if net>0:
+            premiers.append((net,g,l,c,cle))
+    premiers.sort(key=lambda x:-x[0])
+    meilleur=0
+    retenus=[]
+    cles=set()
+    branches=[]
+    for net,g,l,c,cle in premiers:
+        if cle in cles:
+            continue
+        cles.add(cle)
+        branches.append((net,g,l,c,cle))
+        if net>meilleur:
+            meilleur,retenus=net,[libelle(g,l)]
+        if len(branches)>=MAX_RENONCEMENT_BRANCHES:
+            break
+    for net,g,l,c,cle in branches:
+        if expire():
+            break
+        resultat=appliquer(position,g,c)
+        if not resultat:
+            continue
+        apres=resultat[0]
+        if apres['gamestate']['name']!='statePlayerTurn':
+            continue
+        options={}
+        analyze(apres,options,ignorer_alliances=True)
+        avant=sum(valeur(apres,pid))
+        candidats=[]
+        for (g2,l2),c2 in options.items():
+            cle2=cle_expiration(g2,c2,manche)
+            if not cle2 or cle2==cle or c2['incomplet']:
+                continue
+            cr,o,k,q,pw,tokens,_=c2['cout']
+            rapide=c2['pv']+c2['pv_fin']+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
+            candidats.append((rapide,g2,l2,c2))
+        for _,g2,l2,c2 in sorted(candidats,key=lambda x:-x[0])[:MAX_RENONCEMENT_SUITES]:
+            if expire():
+                break
+            essai=appliquer(apres,g2,c2)
+            if not essai:
+                continue
+            gain=sum(valeur(essai[0],pid))-avant+potentiel_anneau(apres,pid,c2)
+            if any(k in cibles_accessibles for k in c2['conflits']):
+                gain*=.5
+            if gain>0 and net+gain>meilleur:
+                meilleur,retenus=net+gain,[libelle(g,l),libelle(g2,l2)]
+    for n in passages.values():
+        deja=max(0,-n.get('delta_suite',0))
+        perte=penalite_renoncement(meilleur,deja)
+        n['renoncement']={'valeur':round(meilleur,2),'deja_compte':round(deja,2),
+                          'penalite':perte,'actions':retenus,'limite':expire(),
+                          'avant':n.get('priorite',n['score'])}
+        n['priorite']=round(n.get('priorite',n['score'])-perte,2)
+        n['score']=round(n['score']-perte,2)

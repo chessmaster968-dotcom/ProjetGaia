@@ -310,6 +310,7 @@ function render(){
   if(evaluation){
    score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
+   if(evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
    if(evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else score.append(el('span','—','score-unit'));
@@ -328,6 +329,13 @@ function render(){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
    }
    explique.append(chiffres);
+   const ren=evaluation.renoncement;
+   if(ren){
+    explique.append(el('strong','Opportunités abandonnées en passant'),el('p','Priorité avant renoncement : '+nombre.format(ren.avant)+' · coût supplémentaire : −'+nombre.format(ren.penalite)+' PV équiv. (déjà compté dans la suite : '+nombre.format(ren.deja_compte)+').'));
+    if(ren.actions.length)explique.append(el('p','Meilleure combinaison identifiée : '+ren.actions.map(decrireTuiles).join(' → '),ren.penalite>0?'loss':''));
+    else explique.append(el('p','Aucune action expirante rentable identifiée.'));
+    if(ren.limite)explique.append(el('p','Recherche bornée : autres combinaisons non examinées.','move-cost'));
+   }
    explique.append(el('p','Jetons en jeu : '+evaluation.stock_avant+' → '+evaluation.stock_apres,
                    evaluation.stock_apres<evaluation.stock_avant?'loss':''));
    explique.append(el('p','Paiement retenu : '+evaluation.paiement),el('p',evaluation.bols));
@@ -460,7 +468,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=economie-1');
+  worker=new Worker('lecteur.js?v=tempo-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
