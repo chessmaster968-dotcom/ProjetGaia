@@ -1,7 +1,7 @@
 """Comparaison bornée au premier tour de la manche suivante, à carte adverse fixe."""
 from dataclasses import replace
 from analyse import analyze
-from boosters import BOOSTERS
+from boosters import BOOSTERS, points_passage
 from conversions import Reserve
 from factions import qic_income
 from objectifs import compteurs, EFFETS, gains_technologie, REVENUS_TECH
@@ -70,20 +70,6 @@ def variation_revenu(position,p,coup):
     return tuple(variation)
 
 
-def points_passage(position,pid):
-    p=position['players'][pid]
-    _,m=compteurs(position,pid)
-    tuile=BOOSTERS.get(p.get('boosterId'))
-    m.update({'planètes Gaia colonisées':m['Gaia'],'types de planètes colonisés':m['types'],
-              'secteurs de l’espace lointain colonisés':m['secteurs lointains'],
-              'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
-              +sum(b['buildingId']==2 and str(b['playerId'])==pid for row in position['map'].values()
-                   for h in row.values() for b in h['buildings'])})
-    return (tuile.taux*m[tuile.compteur] if tuile and tuile.compteur else 0)+sum(
-        gains_technologie(t['techId'],'passage',m)['PV'] for t in p['techs']
-        if not t.get('isCovered') and EFFETS.get(t['techId'],('',))[0]=='passage')
-
-
 def prochaine_manche(position,pid,booster,variation):
     p=position['players'][pid]
     cr,ore,k,q,charges,jetons,directs,*pv=position['income'][pid]
@@ -114,8 +100,14 @@ def prochaine_manche(position,pid,booster,variation):
                   score=p['score']+points_passage(position,pid)+(pv[0] if pv else 0)+dpv,
                   boosterId=booster,hasPassed=0,hasUsedAcademyAction=0,hasUsedPiAction=0,
                   techs=[{**t,'isActionUsed':0} for t in p['techs']])
+    en_gaia=p.get('numGaiaformersInGaiaArea',0)
+    if en_gaia:
+        joueur.update(numAvailGaiaformers=p['numAvailGaiaformers']+en_gaia,numGaiaformersInGaiaArea=0)
+    carte={q:{r:({**h,'planetType':8} if h['planetType']==9 and any(
+        b['buildingId']==2 for b in h['buildings']) else h) for r,h in row.items()}
+        for q,row in position['map'].items()}
     board=position['board']
-    return {**position,'board':{**board,'roundNum':board['roundNum']+1,'usedActions':[0]*len(board['usedActions'])},
+    return {**position,'map':carte,'board':{**board,'roundNum':board['roundNum']+1,'usedActions':[0]*len(board['usedActions'])},
             'players':{**position['players'],pid:joueur}}
 
 
@@ -189,7 +181,7 @@ def comparer(position,details,notes,cibles_accessibles):
         if not (position.get('income') or {}).get(pid):
             info['limite']='Revenus absents de cet export.'
             continue
-        if (p['power'][0] and p['raceId'] in (1,14)) or p.get('numGaiaformersInGaiaArea') or p['raceId']==15:
+        if (p['power'][0] and p['raceId'] in (1,14)) or p['raceId']==15:
             info['limite']='Un choix de faction ou un retour de gaiaformeur intervient entre les manches.'
             continue
         candidats.append((note['score'],groupe,label,coup,note))

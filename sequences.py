@@ -6,13 +6,14 @@ from time import monotonic
 from analyse import analyze, distance
 from factions import poser_anneau
 from evaluation import Evaluation
+from boosters import points_passage
 from conversions import Conversions, Reserve
 from objectifs import objectifs_fin, compteurs, EFFETS, gains_technologie
 from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
 GROUPES = {
-    'Institut Moweyds', 'Alliance sans satellite', 'Alliance avec satellites',
+    'Explorer', 'Bricolage', 'Agrandir l’alliance Ivits', 'Institut Moweyds', 'Alliance sans satellite', 'Alliance avec satellites',
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
     'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
     'Puissance', 'Action technologique', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
@@ -42,7 +43,9 @@ def valeur(position, pid):
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
     passage=0
-    if not joueur.get('hasPassed'):
+    if not joueur.get('hasPassed') and manche==MANCHE_FINALE:
+        passage=points_passage(position,pid)
+    elif not joueur.get('hasPassed'):
         tuiles=[t['techId'] for t in joueur['techs'] if not t.get('isCovered')
                 and EFFETS.get(t['techId'],('',))[0]=='passage']
         if tuiles:
@@ -67,7 +70,7 @@ def appliquer(position, groupe, coup):
     if coup['construction'] and coup['construction'][1] == 9 and joueur['raceId'] in (4,18):
         return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
-    paiements = list(islice(moteur.paiements(coup['cout']), 4))
+    paiements = list(islice(moteur.paiements(coup['cout'], garder_pierre=coup['pierre_gaia']), 4))
     if not paiements:
         return None
     estimation = Evaluation.position(position,pid)
@@ -75,11 +78,28 @@ def appliquer(position, groupe, coup):
         choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic, -len(choix[0])))
     solde = solde.changer(**coup['gains'])
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
+    if coup['pierre_gaia']:
+        b=replace(b,pierre=0)
     apres = b.charger(coup['charge'], True)[0].appliquer(joueur)
     apres.update(gold=solde.credits,ore=solde.minerai,knowledge=solde.connaissance,qic=solde.qic,
-                 numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+(coup['pv_tech_passage'] if coup['passe'] else coup['pv']))
+                 numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+coup['pv'])
     board = dict(position['board'])
     carte = position['map']
+    if joueur['raceId']==10:
+        convertis=joueur['numAvailGaiaformers']-solde.gaiaformeurs-coup['cout'][6]
+        apres['numGaiaformersInGaiaArea']=joueur.get('numGaiaformersInGaiaArea',0)+convertis
+    if groupe=='Bricolage':
+        if joueur['hasUsedPiAction']:
+            return None
+        apres['hasUsedPiAction']=1
+    if groupe=='Explorer':
+        flotte=board['lostFleet']
+        cible=next((s for s in flotte['ships'] if s['type']==coup['vaisseau']),None)
+        if not cible or pid in map(str,cible['playerIds']) or not joueur['numShuttles'] or joueur['score']<(7 if joueur['raceId']==10 else 5):
+            return None
+        apres['numShuttles']=joueur['numShuttles']-1
+        board['lostFleet']={**flotte,'ships':[
+            {**s,'playerIds':[*s['playerIds'],int(pid)]} if s is cible else s for s in flotte['ships']]}
     if coup.get('anneau'):
         if joueur['hasUsedPiAction']:
             return None
@@ -269,7 +289,7 @@ def chercher(position, notes):
         effet=effets.get((groupe,label))
         if not effet or effet['passe']:
             continue
-        signature=(groupe,effet.get('anneau'),effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
+        signature=(groupe,effet.get('anneau'),effet.get('vaisseau'),effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
         if signature in signatures:
             continue
         applique=appliquer(position,groupe,effet)

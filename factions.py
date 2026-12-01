@@ -32,9 +32,9 @@ def payment_solver(p, fleet, avec_bols=False):
     conversions=Conversions(p,fleet)
 
     @lru_cache(None)
-    def solve(c,o,k,q,power,tokens,formers=0):
+    def solve(c,o,k,q,power,tokens,formers=0,garder_pierre=False):
         cout=(c,o,k,q,power,tokens,formers)
-        for chemin,avant,_ in conversions.parcours(cout):
+        for chemin,avant,_ in conversions.parcours(cout,garder_pierre=garder_pierre):
             return (chemin,avant.bols) if avec_bols else chemin
         return None
     return solve

@@ -20,7 +20,7 @@ from objectifs import bonus_manche, technologies, pistes, compteurs, types_colon
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
     1: (12, ''), 2: (8, '1 QIC'), 3: (8, '2 jetons en bol I'),
-    4: (7, '2 minerais'), 5: (7, '2 crédits'), 6: (6, '2 connaissances'),
+    4: (7, '2 minerais'), 5: (7, '6 crédits'), 6: (6, '2 connaissances'),
     7: (0, '1 minerai, 1 connaissance et 2 crédits'), 10: (12, ''),
     11: (0, 'gagner une technologie'), 12: (0, 'mine bonus gratuite à portée illimitée, terraformation et accès Gaia à payer'),
     13: (0, 'mine bonus gratuite avec jusqu’à 3 étapes offertes, portée extensible en QIC'),
@@ -161,9 +161,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None):
 
-        payment=pay(c,o,k,q,power,tokens,formers)
+        payment=pay(c,o,k,q,power,tokens,formers,pierre_gaia)
         if payment is not None:
             path, depart=payment
             cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
@@ -239,7 +239,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if effets:
                     label+=f' ({effets})'
                 pv_action+=points
-                for res,n in {2:{'qic':1},4:{'minerai':2},5:{'credits':2},6:{'connaissance':2},
+                for res,n in {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
                     7:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
                     15:{'credits':8},16:{'connaissance':4}}.get(tuile_alliance,{}).items():
                     if res=='qic' and not qic_income(p):
@@ -360,7 +360,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
                     'charge':charge,'jetons_i':nouveaux_jetons,'jetons_iii':nouveaux_jetons_iii,
                     'pierre_gaia':pierre_gaia,'gains':ressources,'lieux':frozenset(lieux+satellites),
-                    'anneau':anneau,'satellites':satellites,'artefact':artefact_id,'alliance':bool(satellites) or group=='Alliance sans satellite',
+                    'vaisseau':vaisseau,'anneau':anneau,'satellites':satellites,'artefact':artefact_id,'alliance':group in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'),
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
@@ -585,7 +585,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if p.get('numShuttles',0) and p['score']>=vp and (race!=5 or p['race5brainstonePos']>0):
                     suffix=' · pierre-esprit vers Gaia' if race==5 else ''
                     add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
-                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None,
+                        q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,vaisseau=kind,action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
     if not ignorer_alliances:
         ajouter_alliances()
@@ -735,7 +735,7 @@ if __name__=='__main__':
     coups=[(g,row) for g,rows in results.items() for row in rows]
     def options(group,row):
         projet=projections[group,row[0]]
-        return moteur.paiements(projet['cout'],projet['vers_gaia'])
+        return moteur.paiements(projet['cout'],projet['vers_gaia'],projet['pierre_gaia'])
     if args.paiements is not None:
         if phase=='stateConvert' or not libre or not 1<=args.paiements<=len(coups):
             parser.error('Numéro de coup ou phase incompatible')
@@ -755,7 +755,7 @@ if __name__=='__main__':
             detail=''
             if libre and phase!='stateConvert':
                 projet=projections[group,row[0]]
-                cle=(projet['cout'],projet['vers_gaia'])
+                cle=(projet['cout'],projet['vers_gaia'],projet['pierre_gaia'])
                 if cle not in apercus:
                     apercus[cle]=' / / '.join((' → '.join(p) or 'Direct')+' ⇒ '+e.description()
                         for p,e in islice(options(group,row),3))

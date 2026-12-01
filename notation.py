@@ -41,10 +41,10 @@ def noter(position, diagnostics, coups_disponibles=None):
         return coup['pv'] + poids_fin*(coup['pv_fin'] + coup['recherche'])
 
     @lru_cache(maxsize=384)
-    def paiements(reserve, cout, gaia, nombre):
+    def paiements(reserve, cout, gaia, nombre, garder_pierre=False):
         conversions = Conversions(joueur, flotte)
         conversions.depart = reserve
-        return tuple(islice(conversions.paiements(cout, gaia), nombre))
+        return tuple(islice(conversions.paiements(cout, gaia, garder_pierre), nombre))
 
     suites = [(label,coup) for (_,label),coup in details.items()
               if (coup['alliance'] or coup['artefact']) and not coup['incomplet']]
@@ -121,7 +121,7 @@ def noter(position, diagnostics, coups_disponibles=None):
     for cle,coup in details.items():
         reference,reference_label = suite(depart,coup,reference=True)
         meilleur = None
-        for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],6):
+        for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],6,coup['pierre_gaia']):
             apres = effets(paye,coup)
             apres = max((replace(apres,bols=apres.bols.charger(coup['charge'],ordre)[0])
                          for ordre in (True,False)), key=valeur)

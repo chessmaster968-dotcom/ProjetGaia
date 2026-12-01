@@ -135,13 +135,13 @@ class Conversions:
             return False
         return c<=s.credits+s.minerai+qic+s.connaissance+potentiel
 
-    def parcours(self,cout,vers_gaia=False):
+    def parcours(self,cout,vers_gaia=False,garder_pierre=False):
         """Un chemin le plus court par réserve atteinte, sans seuil de profondeur."""
         file=deque([(self.depart,())])
         vus={self.depart}
         while file:
             s,chemin=file.popleft()
-            if not self.possible(s,cout):
+            if (garder_pierre and s.bols.pierre<=0) or not self.possible(s,cout):
                 continue
             for fin in self.issues(s,cout,vers_gaia):
                 yield chemin,s,fin
@@ -150,9 +150,9 @@ class Conversions:
                     vus.add(suivant)
                     file.append((suivant,chemin+(nom,)))
 
-    def paiements(self,cout,vers_gaia=False):
+    def paiements(self,cout,vers_gaia=False,garder_pierre=False):
         vus=set()
-        for chemin,_,fin in self.parcours(cout,vers_gaia):
+        for chemin,_,fin in self.parcours(cout,vers_gaia,garder_pierre):
             if fin not in vus:
                 vus.add(fin)
                 yield chemin,fin

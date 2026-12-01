@@ -99,3 +99,25 @@ d['gamestate']['name']='stateSetupPlaceMine'
 assert all(not v['offres'] for v in projections().values())
 
 print('Charges, plafonds, conservation, ordre des revenus et déclencheurs vérifiés.')
+
+# Explorer ouvre les actions du vaisseau et ne crée ni planète ni origine de portée.
+from sequences import appliquer
+from objectifs import compteurs
+for race,prix in [(1,5),(5,5),(10,7),(13,5),(14,5)]:
+    d=deepcopy(sample)
+    p=d['players']['1']
+    p.update(raceId=race,score=prix,numShuttles=1,qic=8,power=[0,3,0,0],
+             race5brainstonePos=1 if race==5 else -1)
+    mars=next(s for s in d['board']['lostFleet']['ships'] if s['type']==16)
+    mars['playerIds']=[2]
+    anciennes=projections()
+    coup=next(e for (g,l),e in anciennes.items() if g=='Explorer' and e['vaisseau']==16 and 'Portée normale' in l)
+    suivant,chemin=appliquer(d,'Explorer',coup)
+    apres=suivant['players']['1']
+    assert apres['score']==0 and apres['numShuttles']==0
+    assert sum(apres['power'])==3+chemin.count('1 minerai → 1 jeton I')-int(race in (13,14))
+    assert apres['race5brainstonePos']==(0 if race==5 else -1)
+    assert compteurs(d,'1')==compteurs(suivant,'1') and suivant['map']==d['map']
+    options=analyze(suivant,ignorer_alliances=True)
+    assert 'Action QIC via T. F. Mars' in options and 'Explorer' not in options
+    assert mars['playerIds']==[2] and p['numShuttles']==1

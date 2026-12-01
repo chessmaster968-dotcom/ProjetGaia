@@ -1,5 +1,6 @@
 """Boosters dans l'ordre des identifiants BGA (gpj-bonusTiles.js)."""
 from dataclasses import dataclass
+from objectifs import compteurs, EFFETS, gains_technologie
 from factions import qic_income
 
 
@@ -45,3 +46,16 @@ def description(numero, joueur, flotte):
     if tuile.compteur:
         texte += f' · au passage : {tuile.taux} PV × {tuile.compteur}'
     return texte
+
+def points_passage(position,pid):
+    p=position['players'][pid]
+    _,m=compteurs(position,pid)
+    tuile=BOOSTERS.get(p.get('boosterId'))
+    m.update({'planètes Gaia colonisées':m['Gaia'],'types de planètes colonisés':m['types'],
+              'secteurs de l’espace lointain colonisés':m['secteurs lointains'],
+              'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
+              +sum(b['buildingId']==2 and str(b['playerId'])==pid for row in position['map'].values()
+                   for h in row.values() for b in h['buildings'])})
+    return (tuile.taux*m[tuile.compteur] if tuile and tuile.compteur else 0)+sum(
+        gains_technologie(t['techId'],'passage',m)['PV'] for t in p['techs']
+        if not t.get('isCovered') and EFFETS.get(t['techId'],('',))[0]=='passage')

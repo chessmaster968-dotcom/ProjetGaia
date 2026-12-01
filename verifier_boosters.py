@@ -56,3 +56,15 @@ for race, numero, action, famille in [
     assert appliquer(suite, famille, mine) is None
     assert not analyze(suite, ignorer_alliances=True).get(famille)
     assert d['board']['usedActions'][action]==0
+
+# Au dernier passage, le booster et les technologies paient leur bonus une fois.
+from sequences import valeur
+d['board']['roundNum']=6
+p.update(boosterId=7,hasPassed=0)
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+fin=next(e for (g,_),e in effets.items() if g=='Passer')
+suite,_=appliquer(d,'Passer',fin)
+assert fin['pv']>fin['pv_tech_passage']>0
+assert suite['players'][pid]['score']==p['score']+fin['pv']
+assert valeur(suite,pid)[0]==valeur(d,pid)[0]

@@ -427,3 +427,30 @@ assert apres['players'][pid]['hasUsedPiAction'] and groupe not in analyze(apres)
 assert not case['map']['1']['0']['buildings'][0].get('hasRing')
 assert any(v['etapes'][-1]['groupe']=='Alliance sans satellite'
            for t in chercher(case,{groupe:{bon:anneaux[bon]}})['sequences'] for v in t['variantes'])
+
+# Tuile du jeu de base, illustrée p. 3 : six crédits à chaque perception.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(knowledge=4,qic=3,fedTiles=[{'fedTokenId':5,'isGreen':1}])
+case['board']['bonusFedToken']=5
+p['research'][1]=4
+effets={}
+analyze(case,effets)
+for g in ('Recherche','Alliance via Crépuscule'):
+    tuile=next(e for (famille,_),e in effets.items() if famille==g and e['tuile']==5)
+    assert tuile['gains']['credits']==6
+
+# L'agrandissement Ivits peut être gratuit : il décerne bien une nouvelle tuile.
+case['map']={str(q):{'0':hexagone(q,1,[(pid,b)])} for q,b in enumerate((9,7,8,6,6,4))}
+p.update(raceId=8,fedTiles=[{'fedTokenId':1,'isGreen':0}])
+case['board']['availFedTokens']=[0]*5+[1]
+for q in range(5):
+    case['map'][str(q)]['0']['buildings'][0]['isPartOfFed']=True
+effets={}
+analyze(case,effets)
+g='Agrandir l’alliance Ivits'
+extension=next(e for (famille,_),e in effets.items() if famille==g and e['tuile']==5)
+assert extension['alliance'] and not extension['satellites']
+suite,_=appliquer(case,g,extension)
+assert len(suite['players'][pid]['fedTiles'])==2 and suite['board']['availFedTokens'][5]==0

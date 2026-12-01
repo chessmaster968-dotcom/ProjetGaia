@@ -61,3 +61,18 @@ assert projection['revenu']==0 and projection['soldes']=={6:0,13:3} and projecti
 assert not tresorerie(d,p,laboratoire,12,'Laboratoire')['alerte']
 d['board']['roundNum']=6
 assert tresorerie(d,p,laboratoire,0,'Laboratoire') is None
+
+# Les projets se terminent en phase Gaia. Seuls les gaiaformeurs en zone Gaia
+# reviennent à la faction, ceux déployés restent sur la planète transformée.
+d=deepcopy(original)
+p=d['players'][pid]
+p.update(raceId=10,numAvailGaiaformers=0,numGaiaformersInGaiaArea=1)
+cases=[h for row in d['map'].values() for h in row.values() if not h['buildings']][:3]
+for case in cases:
+    case['planetType']=9
+for case,proprio in zip(cases,[pid,'2']):
+    case['buildings']=[{'playerId':int(proprio),'buildingId':2,'isPartOfFed':0}]
+suite=prochaine_manche(d,pid,3,ZERO)
+assert [suite['map'][str(h['q'])][str(h['r'])]['planetType'] for h in cases]==[8,8,9]
+assert [h['planetType'] for h in cases]==[9,9,9]
+assert suite['players'][pid]['numAvailGaiaformers']==1 and suite['players'][pid]['numGaiaformersInGaiaArea']==0

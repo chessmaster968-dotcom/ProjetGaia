@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report'].map(async name => {
-    const response = await fetch(name + '.py?v=regles-decembre-1');
+    const response = await fetch(name + '.py?v=regles-decembre-2');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
