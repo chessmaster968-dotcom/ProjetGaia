@@ -92,3 +92,8 @@ Le parcours regroupe les chemins qui atteignent le même état et conserve une p
 Depuis chaque version, exécuter `python comparer_positions.py export1.json export2.json` avec les mêmes exports. Le résultat donne les trois premiers choix immédiats, les trois meilleures suites étudiées, le nombre de positions et l’atteinte du budget. `references_notation.jsonl` conserve les résultats du moteur 42d191f pour les coups 137, 181, 190 et 95. Les trois premiers ont servi au diagnostic. Le coup 95 sert de comparaison indépendante pour cette modification. Garder de nouveaux imports en réserve pour les prochains ajustements. Le temps limite peut réduire la profondeur effectivement atteinte selon la machine.
 
 La notation du cycle est une estimation en équivalents PV. Elle combine le coût de remplacement des jetons, leur position dans les bols et une capacité de dépense estimée aux manches restantes à revenus constants, hors booster actuel. Les tests de positions jumelles dans `verifier.py` contrôlent le sens de ces variations. La dernière manche conserve la valorisation des ressources de fin de partie. Les réponses adverses et les suites sont sélectives.
+
+
+## Référentiel de couverture
+
+[Tableau de bord](coverage.html) · [Données](rules_coverage.json). Inventaire initial provisoire : les statuts distinguent code repéré, test repéré, écart et validation démontrée. Aucun statut validé sans référence précise, test et preuve d'exécution. À chaque changement de règle, mettre à jour les entrées concernées, sans écraser leurs identifiants. Exécuter `python verifier_couverture.py` pour contrôler la structure. Ce contrôle ne remplace pas l'exécution des tests métier.

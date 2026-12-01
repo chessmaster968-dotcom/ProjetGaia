@@ -1,0 +1,1860 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "base_commit": "0a68f77f4a479af4c23f18d363bfe628ecc3ad73",
+  "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
+  "inventory_complete": false,
+  "method": "Inventaire initial issu du dépôt et de ses tests. Les références aux livrets sont à rapprocher des pages et paragraphes. Aucun test exécuté dans cette livraison. Une ligne peut regrouper plusieurs sous-règles : le dénominateur est provisoire.",
+  "sources": {
+    "base": "https://www.feuerland-spiele.de/fileadmin/game/Gaia_Project/GAIA_PROJECT_EN_rules_Web.pdf",
+    "extension": "https://www.boardgamehelpers.com/GaiaProject/Images/GP_Exp_Rule_EN_V1_Web.pdf",
+    "BGA": "https://x.boardgamearena.net/data/themereleases/current/games/gaiaproject/260921-2211/modules/gpj-actions.js"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "domain": "Installation et phases",
+      "title": "Placement initial des mines",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-002",
+      "domain": "Installation et phases",
+      "title": "Placement initial de l’institut pour factions concernées",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-003",
+      "domain": "Installation et phases",
+      "title": "Choix initial du booster",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-004",
+      "domain": "Installation et phases",
+      "title": "Passage et échange de booster",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-005",
+      "domain": "Installation et phases",
+      "title": "Dernier passage sans nouveau booster",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-006",
+      "domain": "Installation et phases",
+      "title": "Ordre initial des joueurs",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-007",
+      "domain": "Installation et phases",
+      "title": "Ordre de passage et premier joueur suivant",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-008",
+      "domain": "Installation et phases",
+      "title": "Restriction aux actions du joueur actif",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-009",
+      "domain": "Installation et phases",
+      "title": "Fin de partie après six manches",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-010",
+      "domain": "Construction",
+      "title": "Mine sur planète libre",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-011",
+      "domain": "Construction",
+      "title": "Coût de mine",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-012",
+      "domain": "Construction",
+      "title": "Stock de mines",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-013",
+      "domain": "Construction",
+      "title": "Coût de comptoir",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-014",
+      "domain": "Construction",
+      "title": "Réduction de coût du comptoir par voisinage",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-015",
+      "domain": "Construction",
+      "title": "Stock de comptoirs",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-016",
+      "domain": "Construction",
+      "title": "Amélioration mine vers comptoir",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-017",
+      "domain": "Construction",
+      "title": "Amélioration comptoir vers laboratoire",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-018",
+      "domain": "Construction",
+      "title": "Amélioration comptoir vers institut",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-019",
+      "domain": "Construction",
+      "title": "Amélioration laboratoire vers académie",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-020",
+      "domain": "Construction",
+      "title": "Stock de laboratoires",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-021",
+      "domain": "Construction",
+      "title": "Stock d’académies",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-022",
+      "domain": "Construction",
+      "title": "Retour du bâtiment remplacé",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-023",
+      "domain": "Construction",
+      "title": "Interdiction de construire sur planète occupée",
+      "source": "base",
+      "code": "analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-024",
+      "domain": "Construction",
+      "title": "Planète perdue hors stock de mines",
+      "source": "base",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-025",
+      "domain": "Construction",
+      "title": "Interdiction de réutiliser une amélioration devenue invalide",
+      "source": "base",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-026",
+      "domain": "Navigation et Gaia",
+      "title": "Distance hexagonale",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-027",
+      "domain": "Navigation et Gaia",
+      "title": "Portée de navigation",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-028",
+      "domain": "Navigation et Gaia",
+      "title": "Extension de portée par QIC",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-029",
+      "domain": "Navigation et Gaia",
+      "title": "Coût en étapes de terraformation",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-030",
+      "domain": "Navigation et Gaia",
+      "title": "Réduction du coût par recherche",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-031",
+      "domain": "Navigation et Gaia",
+      "title": "Planète Gaia disponible",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-032",
+      "domain": "Navigation et Gaia",
+      "title": "Projet Gaia sur transdimensionnelle",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-033",
+      "domain": "Navigation et Gaia",
+      "title": "Disponibilité du gaiaformeur",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-034",
+      "domain": "Navigation et Gaia",
+      "title": "Coût en jetons du projet Gaia",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-035",
+      "domain": "Navigation et Gaia",
+      "title": "Réservation de planète par gaiaformeur",
+      "source": "base",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-036",
+      "domain": "Navigation et Gaia",
+      "title": "Projet Gaia normal et immédiat",
+      "source": "base",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-037",
+      "domain": "Navigation et Gaia",
+      "title": "Mine sur planète réservée",
+      "source": "base",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-038",
+      "domain": "Navigation et Gaia",
+      "title": "Coût de portée inclus dans le paiement",
+      "source": "base",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-039",
+      "domain": "Navigation et Gaia",
+      "title": "Astéroïde",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-040",
+      "domain": "Navigation et Gaia",
+      "title": "Proto-planète",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-041",
+      "domain": "Navigation et Gaia",
+      "title": "Secteur lointain",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-042",
+      "domain": "Navigation et Gaia",
+      "title": "Portée vers les secteurs lointains",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-043",
+      "domain": "Navigation et Gaia",
+      "title": "Transformation spécifique aux factions d’extension",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-044",
+      "domain": "Puissance",
+      "title": "Charge bol I vers II",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-045",
+      "domain": "Puissance",
+      "title": "Charge bol II vers III",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-046",
+      "domain": "Puissance",
+      "title": "Plafond de charge",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-047",
+      "domain": "Puissance",
+      "title": "Sacrifice de jetons",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-048",
+      "domain": "Puissance",
+      "title": "Ajout de jetons",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-049",
+      "domain": "Puissance",
+      "title": "Offre passive à distance deux",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-050",
+      "domain": "Puissance",
+      "title": "Valeur maximale du bâtiment voisin",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-051",
+      "domain": "Puissance",
+      "title": "Refus de charge",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-052",
+      "domain": "Puissance",
+      "title": "Charge payante en PV",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-053",
+      "domain": "Puissance",
+      "title": "Charge après paiement",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-054",
+      "domain": "Puissance",
+      "title": "Ordre des lots de revenus",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-055",
+      "domain": "Puissance",
+      "title": "Absence de charge au placement initial",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-056",
+      "domain": "Puissance",
+      "title": "Charge passive après passage",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-057",
+      "domain": "Puissance",
+      "title": "Pierre-esprit défaussée ou envoyée en Gaia",
+      "source": "base",
+      "code": "puissance.py;analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-058",
+      "domain": "Conversions",
+      "title": "Conversions en chaîne",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-059",
+      "domain": "Conversions",
+      "title": "Paiements alternatifs",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-060",
+      "domain": "Conversions",
+      "title": "Conversion de fin de tour sans action principale",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-061",
+      "domain": "Conversions",
+      "title": "Conversion de fin de partie",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-062",
+      "domain": "Conversions",
+      "title": "Paiement insuffisant",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-063",
+      "domain": "Conversions",
+      "title": "Conversion groupée Nevlas",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-064",
+      "domain": "Conversions",
+      "title": "Conversion Hadsch Hallas",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-065",
+      "domain": "Conversions",
+      "title": "Plafond crédits",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-066",
+      "domain": "Conversions",
+      "title": "Plafond minerai",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-067",
+      "domain": "Conversions",
+      "title": "Plafond connaissances",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-068",
+      "domain": "Conversions",
+      "title": "Conversion QIC en minerai",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-069",
+      "domain": "Conversions",
+      "title": "Conversion puissance en crédits",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-070",
+      "domain": "Conversions",
+      "title": "Conversion puissance en minerai",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-071",
+      "domain": "Conversions",
+      "title": "Conversion puissance en connaissance",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-072",
+      "domain": "Conversions",
+      "title": "Conversion puissance en QIC",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-073",
+      "domain": "Conversions",
+      "title": "Conversion minerai en crédit",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-074",
+      "domain": "Conversions",
+      "title": "Conversion connaissance en crédit",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-075",
+      "domain": "Conversions",
+      "title": "Conversion minerai en jeton",
+      "source": "base",
+      "code": "conversions.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-076",
+      "domain": "Recherche",
+      "title": "Paliers des six pistes (30 avancements)",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-077",
+      "domain": "Recherche",
+      "title": "Variantes Économie de l’extension",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-078",
+      "domain": "Recherche",
+      "title": "Paiement de recherche",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-079",
+      "domain": "Recherche",
+      "title": "Interdiction de dépasser niveau cinq",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-080",
+      "domain": "Recherche",
+      "title": "Exclusivité du sommet",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-081",
+      "domain": "Recherche",
+      "title": "Retournement de tuile Alliance au sommet",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-082",
+      "domain": "Recherche",
+      "title": "Bonus immédiat des pistes",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-083",
+      "domain": "Recherche",
+      "title": "Revenus des pistes",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-084",
+      "domain": "Recherche",
+      "title": "Déblocage des gaiaformeurs",
+      "source": "base",
+      "code": "objectifs.py;analyse.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-085",
+      "domain": "Technologies",
+      "title": "Acquisition standard",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-086",
+      "domain": "Technologies",
+      "title": "Acquisition avancée",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-087",
+      "domain": "Technologies",
+      "title": "Recouvrement standard",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-088",
+      "domain": "Technologies",
+      "title": "Interdiction de reprendre une technologie possédée",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-089",
+      "domain": "Technologies",
+      "title": "Disponibilité individuelle des actions",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-090",
+      "domain": "Technologies",
+      "title": "Technologie standard de vaisseau accessible à plusieurs joueurs",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-091",
+      "domain": "Technologies",
+      "title": "Deux tuiles Alliance pour avancée et sommet simultanés",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-092",
+      "domain": "Technologies",
+      "title": "Mine bonus de technologie",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-093",
+      "domain": "Technologies",
+      "title": "Technologie offerte par une alliance de vaisseau",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-094",
+      "domain": "Technologies",
+      "title": "Contrôle individuel de chaque effet standard",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-095",
+      "domain": "Technologies",
+      "title": "Contrôle individuel de chaque effet avancé",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-096",
+      "domain": "Technologies",
+      "title": "Effets de passage et cumul",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-097",
+      "domain": "Technologies",
+      "title": "Interactions de recouvrement et revenus futurs",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-098",
+      "domain": "Alliances",
+      "title": "Alliance sans satellite",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-099",
+      "domain": "Alliances",
+      "title": "Alliance avec satellite",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-100",
+      "domain": "Alliances",
+      "title": "Coût des satellites",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-101",
+      "domain": "Alliances",
+      "title": "Interdiction de satellite sur vaisseau",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-102",
+      "domain": "Alliances",
+      "title": "Alliance à cinq satellites",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-103",
+      "domain": "Alliances",
+      "title": "Paiement Ivits en QIC",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-104",
+      "domain": "Alliances",
+      "title": "Agrandissement Ivits sans satellite",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-105",
+      "domain": "Alliances",
+      "title": "Agrandissement Ivits avec satellite",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-106",
+      "domain": "Alliances",
+      "title": "Agrandissement Ivits gratuit",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-107",
+      "domain": "Alliances",
+      "title": "Mine adjacente rejoignant une alliance",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-108",
+      "domain": "Alliances",
+      "title": "Tuiles Alliance et cumul de PV",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-109",
+      "domain": "Alliances",
+      "title": "Exhaustivité des trajets de satellites malgré plafond de recherche",
+      "source": "base et extension",
+      "code": "factions.py",
+      "test": "",
+      "status": "ecart"
+    },
+    {
+      "id": "R-110",
+      "domain": "Alliances",
+      "title": "Minimalité des satellites",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-111",
+      "domain": "Alliances",
+      "title": "Vaisseau reliant deux groupes",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-112",
+      "domain": "Alliances",
+      "title": "Passage par champ d’astéroïdes",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-113",
+      "domain": "Alliances",
+      "title": "Exclusion des bâtiments adverses",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-114",
+      "domain": "Alliances",
+      "title": "Interactions entre alliances adjacentes",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-115",
+      "domain": "Alliances",
+      "title": "Choix multiples de tuiles et stock épuisé",
+      "source": "base et extension",
+      "code": "factions.py;analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-116",
+      "domain": "Flotte perdue",
+      "title": "Douze cases d’action des vaisseaux et occupation",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-117",
+      "domain": "Flotte perdue",
+      "title": "Treize artefacts et conditions d’accès",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-118",
+      "domain": "Flotte perdue",
+      "title": "Consommation d’artefact et jetons sans mutation de l’export",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-119",
+      "domain": "Flotte perdue",
+      "title": "Exploration ouvre les actions sans créer de planète ni origine de portée",
+      "source": "extension",
+      "code": "analyse.py",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-120",
+      "domain": "Flotte perdue",
+      "title": "Coût d’exploration en PV",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-121",
+      "domain": "Flotte perdue",
+      "title": "Stock de navettes",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-122",
+      "domain": "Flotte perdue",
+      "title": "Accès individuel au vaisseau",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-123",
+      "domain": "Flotte perdue",
+      "title": "Action partagée consommée",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-124",
+      "domain": "Flotte perdue",
+      "title": "Réactivation d’alliance au Crépuscule",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-125",
+      "domain": "Flotte perdue",
+      "title": "Laboratoire du Crépuscule",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-126",
+      "domain": "Flotte perdue",
+      "title": "Portée du Crépuscule",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-127",
+      "domain": "Flotte perdue",
+      "title": "Projet Gaia du T. F. Mars",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-128",
+      "domain": "Flotte perdue",
+      "title": "Mine du T. F. Mars",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-129",
+      "domain": "Flotte perdue",
+      "title": "Score technologie du T. F. Mars",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-130",
+      "domain": "Flotte perdue",
+      "title": "Score types de planète de l’Éclipse",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-131",
+      "domain": "Flotte perdue",
+      "title": "Astéroïde de l’Éclipse",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-132",
+      "domain": "Flotte perdue",
+      "title": "Recherche de l’Éclipse",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-133",
+      "domain": "Flotte perdue",
+      "title": "Échange de la Rébellion",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-134",
+      "domain": "Flotte perdue",
+      "title": "Technologie de la Rébellion",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-135",
+      "domain": "Flotte perdue",
+      "title": "Comptoir de la Rébellion",
+      "source": "extension",
+      "code": "analyse.py;sequences.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-136",
+      "domain": "Flotte perdue",
+      "title": "Effet individuel de chacun des treize artefacts",
+      "source": "extension",
+      "code": "analyse.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-137",
+      "domain": "Flotte perdue",
+      "title": "Exploration et objectif de territoire",
+      "source": "extension",
+      "code": "analyse.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-138",
+      "domain": "Flotte perdue",
+      "title": "Interactions entre artefacts et pouvoirs de faction",
+      "source": "extension",
+      "code": "analyse.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-139",
+      "domain": "Boosters",
+      "title": "Quatorze boosters et bonus de passage",
+      "source": "base et extension",
+      "code": "boosters.py;analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-140",
+      "domain": "Boosters",
+      "title": "Cumul avec technologies",
+      "source": "base et extension",
+      "code": "boosters.py;analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-141",
+      "domain": "Boosters",
+      "title": "Action de booster indépendante entre branches",
+      "source": "base et extension",
+      "code": "boosters.py;analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-142",
+      "domain": "Boosters",
+      "title": "Paiement unique au dernier passage",
+      "source": "base et extension",
+      "code": "boosters.py;analyse.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-143",
+      "domain": "Boosters",
+      "title": "Revenu individuel de chaque booster",
+      "source": "base et extension",
+      "code": "boosters.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-144",
+      "domain": "Boosters",
+      "title": "Disponibilité après échange",
+      "source": "base et extension",
+      "code": "boosters.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-145",
+      "domain": "Boosters",
+      "title": "Réinitialisation des actions à la manche suivante",
+      "source": "base et extension",
+      "code": "boosters.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-146",
+      "domain": "Objectifs et score",
+      "title": "Projection de classement indépendante et cumulable",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-147",
+      "domain": "Objectifs et score",
+      "title": "Égalités de classement",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-148",
+      "domain": "Objectifs et score",
+      "title": "Objectif distance et absence de bâtiments requis",
+      "source": "base et extension",
+      "code": "objectifs.py;analyse.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-149",
+      "domain": "Objectifs et score",
+      "title": "Treize objectifs de manche",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-150",
+      "domain": "Objectifs et score",
+      "title": "Neuf objectifs finaux",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-151",
+      "domain": "Objectifs et score",
+      "title": "Compteurs de bâtiments",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-152",
+      "domain": "Objectifs et score",
+      "title": "Compteurs de satellites",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-153",
+      "domain": "Objectifs et score",
+      "title": "Compteurs de types de planète",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-154",
+      "domain": "Objectifs et score",
+      "title": "Compteurs de secteurs",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-155",
+      "domain": "Objectifs et score",
+      "title": "Compteurs de planètes Gaia",
+      "source": "base et extension",
+      "code": "objectifs.py",
+      "test": "",
+      "status": "code_identifie"
+    },
+    {
+      "id": "R-156",
+      "domain": "Objectifs et score",
+      "title": "Décompte final complet",
+      "source": "base et extension",
+      "code": "evaluation.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-157",
+      "domain": "Objectifs et score",
+      "title": "Joueur neutre selon nombre de joueurs",
+      "source": "base et extension",
+      "code": "evaluation.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-158",
+      "domain": "Objectifs et score",
+      "title": "Effets simultanés et absence de double comptage",
+      "source": "base et extension",
+      "code": "evaluation.py;objectifs.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-159",
+      "domain": "Factions",
+      "title": "Terraniens : conversion en phase Gaia",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-160",
+      "domain": "Factions",
+      "title": "Lantides : cohabitation",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-161",
+      "domain": "Factions",
+      "title": "Xenos : conversion minerai en puissance",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-162",
+      "domain": "Factions",
+      "title": "Gleens : exploration",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-163",
+      "domain": "Factions",
+      "title": "Gleens : restriction QIC",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-164",
+      "domain": "Factions",
+      "title": "Taklons : pierre-esprit",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-165",
+      "domain": "Factions",
+      "title": "Ambas : échange institut et mine",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-166",
+      "domain": "Factions",
+      "title": "Hadsch Hallas : conversions en crédits",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-167",
+      "domain": "Factions",
+      "title": "Ivits : station spatiale",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-168",
+      "domain": "Factions",
+      "title": "Geodens : connaissance nouveau type",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-169",
+      "domain": "Factions",
+      "title": "Geodens : planète perdue",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-170",
+      "domain": "Factions",
+      "title": "Bal T’aks : conversion gaiaformeur",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-171",
+      "domain": "Factions",
+      "title": "Firaks : rétrogradation laboratoire",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-172",
+      "domain": "Factions",
+      "title": "Bescods : action de recherche",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-173",
+      "domain": "Factions",
+      "title": "Bescods : puissance sur planète natale",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-174",
+      "domain": "Factions",
+      "title": "Nevlas : puissance doublée",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-175",
+      "domain": "Factions",
+      "title": "Itars : technologie en phase Gaia",
+      "source": "base",
+      "code": "analyse.py;factions.py;conversions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-176",
+      "domain": "Factions",
+      "title": "Tinkéroïdes : choix de période",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-177",
+      "domain": "Factions",
+      "title": "Tinkéroïdes : action de bricolage",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-178",
+      "domain": "Factions",
+      "title": "Darkaniens : terraformation",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-179",
+      "domain": "Factions",
+      "title": "Moweyds : anneau et valeur de bâtiment",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-180",
+      "domain": "Factions",
+      "title": "Géants de l’espace : action de construction",
+      "source": "extension",
+      "code": "analyse.py;factions.py",
+      "test": "verifier_factions.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-181",
+      "domain": "Factions",
+      "title": "Chaque plateau de faction : revenus et stocks",
+      "source": "base et extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-182",
+      "domain": "Factions",
+      "title": "Chaque institut : effets de construction et permanents",
+      "source": "base et extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-183",
+      "domain": "Factions",
+      "title": "Chaque action de faction : consommation et réinitialisation",
+      "source": "base et extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-184",
+      "domain": "Factions",
+      "title": "Interactions de pouvoirs avec toutes les technologies et artefacts",
+      "source": "base et extension",
+      "code": "analyse.py;factions.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-185",
+      "domain": "Transitions et simulation",
+      "title": "État source non modifié lors de consommation d’artefact",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-186",
+      "domain": "Transitions et simulation",
+      "title": "Interdiction de jouer une amélioration périmée",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "verifier.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-187",
+      "domain": "Transitions et simulation",
+      "title": "Report à la manche suivante et revenu Science",
+      "source": "base et extension",
+      "code": "report.py",
+      "test": "verifier_report.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-188",
+      "domain": "Transitions et simulation",
+      "title": "Retour des gaiaformeurs de zone Gaia",
+      "source": "base et extension",
+      "code": "report.py",
+      "test": "verifier_report.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-189",
+      "domain": "Transitions et simulation",
+      "title": "Revenu exporté hors booster actuel",
+      "source": "base et extension",
+      "code": "report.py",
+      "test": "verifier_report.py",
+      "status": "test_identifie"
+    },
+    {
+      "id": "R-190",
+      "domain": "Transitions et simulation",
+      "title": "Anticipation exclut les coups marqués incomplets",
+      "source": "base et extension",
+      "code": "sequences.py",
+      "test": "",
+      "status": "ecart"
+    },
+    {
+      "id": "R-191",
+      "domain": "Transitions et simulation",
+      "title": "Anticipation ne régénère pas les alliances au deuxième coup",
+      "source": "base et extension",
+      "code": "sequences.py",
+      "test": "",
+      "status": "ecart"
+    },
+    {
+      "id": "R-192",
+      "domain": "Transitions et simulation",
+      "title": "Simulation bornée à dix premiers coups et douze suites",
+      "source": "base et extension",
+      "code": "sequences.py",
+      "test": "",
+      "status": "ecart"
+    },
+    {
+      "id": "R-193",
+      "domain": "Transitions et simulation",
+      "title": "Transition complète de manche",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-194",
+      "domain": "Transitions et simulation",
+      "title": "Consommation des actions personnelles de booster",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-195",
+      "domain": "Transitions et simulation",
+      "title": "Mise à jour des revenus après construction",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-196",
+      "domain": "Transitions et simulation",
+      "title": "Décisions multiples après technologie",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-197",
+      "domain": "Transitions et simulation",
+      "title": "Réactions adverses après chaque construction",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-198",
+      "domain": "Transitions et simulation",
+      "title": "État des alliances après chaque amélioration",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-199",
+      "domain": "Transitions et simulation",
+      "title": "Comparaison état simulé et prochain export BGA",
+      "source": "base et extension",
+      "code": "sequences.py;report.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-200",
+      "domain": "Validation BGA",
+      "title": "Comparaison exhaustive des actions légales avec serveur",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-201",
+      "domain": "Validation BGA",
+      "title": "Correspondance des identifiants selon version BGA",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-202",
+      "domain": "Validation BGA",
+      "title": "Couverture des phases inconnues",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-203",
+      "domain": "Validation BGA",
+      "title": "Positions réelles de chacune des 18 factions",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-204",
+      "domain": "Validation BGA",
+      "title": "Cas de ressources insuffisantes",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-205",
+      "domain": "Validation BGA",
+      "title": "Cas de fin de manche et fin de partie",
+      "source": "BGA",
+      "code": "analyse.py",
+      "test": "",
+      "status": "a_verifier"
+    }
+  ]
+}
