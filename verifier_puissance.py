@@ -173,3 +173,35 @@ for race,prix in [(1,5),(5,5),(10,7),(13,5),(14,5)]:
     assert all(('pierre-esprit' in cout)==(race==5) for _,cout,_ in options)
     p['score']-=1
     assert not analyze(d,ignorer_alliances=True).get('Explorer')
+
+# Une offre de valeur 3 ne représente pas nécessairement trois charges réalisables.
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,gold=10,ore=6,qic=12)
+cible=next(h for row in d['map'].values() for h in row.values() if not h['buildings'] and h['planetType']==1)
+voisin=next(h for row in d['map'].values() for h in row.values() if h!=cible and
+            max(abs(h['q']-cible['q']),abs(h['r']-cible['r']),abs(h['q']+h['r']-cible['q']-cible['r']))<=2)
+voisin.update(planetType=5,buildings=[{'playerId':2,'buildingId':9,'isPartOfFed':0}])
+adverse=d['players']['2']
+for j in ('2','3'):
+    d['players'][j].update(raceId=1,power=[0,0,0,3],score=5,race5brainstonePos=-1)
+def mine_cible():
+    choix={}
+    analyze(d,choix,ignorer_alliances=True)
+    return next(e for (g,_),e in choix.items() if g=='Mine ordinaire' and e['cible']==(cible['q'],cible['r']))
+mine=mine_cible()
+assert mine['offres']['2']>=3 and mine['charge_adverse']==0
+adverse.update(raceId=5,power=[0,0,1,1],race5brainstonePos=2,score=1,gold=0,ore=0,knowledge=0,qic=0)
+adverse['buildings']['9']=1
+d['board']['roundNum']=6
+mine=mine_cible()
+assert mine['charge_adverse']==2
+# En première manche, la réponse simulée des Taklons avec institut peut
+# payer un PV et gagner un jeton, même après avoir passé.
+adverse['buildings']['9']=0
+d['board']['roundNum']=1
+adverse.update(power=[0,0,2,0],score=1,race5brainstonePos=2,hasPassed=1)
+suite,_=appliquer(d,'Mine ordinaire',mine_cible())
+reaction=suite['players']['2']
+assert reaction['score']==0 and reaction['hasPassed'] and sum(reaction['power'])==3
+assert adverse['score']==1 and adverse['power']==[0,0,2,0]

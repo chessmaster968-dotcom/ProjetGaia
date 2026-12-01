@@ -143,7 +143,7 @@ def noter(position, diagnostics, coups_disponibles=None):
                            'delta_suite':round(delta_suite,2),
                            'suite_reference':reference_label,'paiement':' → '.join(chemin) or 'Direct',
                            'incomplet':coup['incomplet'],
-                           'charge_adverse':sum(coup['offres'].values()),
+                           'charge_adverse':coup['charge_adverse'],
                            'conflits':coup['conflits']}
         if meilleur is not None:
             projection=tresorerie(position,joueur,coup,credits_retenus,cle[0])

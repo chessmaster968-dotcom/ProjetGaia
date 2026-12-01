@@ -247,10 +247,15 @@ def appliquer(position, groupe, coup):
     for autre,offre in coup['offres'].items():
         if offre:
             voisin=joueurs[autre]
-            gratuit=next((bols for nom,bols,prix in reactions(voisin,offre)
-                          if nom!='Décliner' and prix==0),None)
-            if gratuit is not None:
-                joueurs[autre]=gratuit.appliquer(voisin)
+            estimation=Evaluation.position(position,autre)
+            reserve=Reserve.joueur(voisin)
+            # Une réponse adverse reste un choix simulé. En cas d'égalité,
+            # conserver les PV, puis préférer une charge gratuite au refus.
+            nom,bols,prix=max(reactions(voisin,offre),key=lambda option: (
+                estimation.total(replace(reserve,bols=option[1]))-option[2],
+                -option[2], option[0]!='Décliner'))
+            if nom!='Décliner':
+                joueurs[autre]={**bols.appliquer(voisin),'score':voisin['score']-prix}
     suivant={**position,'players':joueurs,'board':board,'map':carte}
     if coup['tuile']==11:
         phase={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateGainTech'}}

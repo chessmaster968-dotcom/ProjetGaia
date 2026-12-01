@@ -332,12 +332,14 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if not fins:
                     return
             offres=voisinage(construit) if construit else {}
+            charge_adverse=0
             if offres:
                 descriptions=[]
                 for j,n in offres.items():
                     possibles=list(reactions(d['players'][j],n))
                     couts=[prix for nom,etat,prix in possibles if nom!='Décliner']
                     maximum=max(couts)+1 if couts else 0
+                    charge_adverse+=maximum
                     descriptions.append(f'J{j} {maximum}/{n} ({max(couts,default=0)} PV max.)')
                 label+=' · charge passive possible/offerte '+', '.join(descriptions)
             if fins:
@@ -364,7 +366,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     conflits.append(('niveau 5',TRACKS[track-1]))
                 if tech and tech in board['advTechs']:
                     conflits.append(('technologie avancée',tech))
-                projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,
+                projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,'charge_adverse':charge_adverse,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
                     'pv':vp+pv_action+bonus,
                     'bonus_manche':bonus_manche(board,events),

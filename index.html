@@ -460,7 +460,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=regles-decembre-7');
+  worker=new Worker('lecteur.js?v=regles-decembre-8');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
