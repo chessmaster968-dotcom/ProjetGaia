@@ -36,23 +36,22 @@
 @media(max-width:760px){.layout{grid-template-columns:1fr}.rank-table th:first-child{width:33px}.rank-table th:last-child{width:78px}.rank-table td{padding:10px 5px}}
 .urgency{display:block;color:#ffdb9e;font-size:.74rem;margin-top:4px}
 
-#sequences-panel{margin-bottom:18px}.sequence-card{border-top:1px solid var(--line);padding:12px 0}
-.sequence-card>summary{cursor:pointer;font-weight:700;color:#dcecf7}.sequence-card>summary strong{color:var(--gold)}
-.sequence-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
-.sequence-scenario{background:#10232f;border:1px solid var(--line);border-radius:9px;padding:12px}
-.sequence-scenario h3{margin:0;font-size:1rem}.sequence-scenario ol{padding-left:22px;margin-bottom:8px}
-.sequence-scenario li{margin:5px 0;font-size:.88rem}.sequence-scenario dl{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:8px 0}
-.sequence-scenario dd{margin:0;font-variant-numeric:tabular-nums}.sequence-scenario dt{color:#c8dce8}
 #map.has-target .ring{opacity:.2}
 #map-marker{pointer-events:none;color:#63fff1}
 #map-target-info{border-left:4px solid #63fff1;padding:5px 10px;color:#e3fffc;margin:4px 0 8px}
+.anticipation-status{font-size:.82rem;color:#c3d9e8;border-left:3px solid #6dcab8;padding:8px 10px;background:#10232f;border-radius:4px;margin:12px 0}
+.anticipation-value{display:block;color:#a7e9da;font-size:.74rem;margin-top:5px;font-weight:650}
+.rank-table thead th{position:sticky;top:0;z-index:1}
+.rank-table tbody tr:hover{background:#203746}
+.rank-table th:last-child{width:120px}
+@media(max-width:760px){.rank-table th:last-child{width:91px}.anticipation-value{font-size:.68rem}}
 </style>
 <main>
 <header><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
 <section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json"><p id="decision" role="status"></p>
 <button id="example" hidden>Revoir le coup témoin</button></section>
-<div id="witness"><section id="sequences-panel" hidden><h2>Suites à deux coups</h2><p id="sequences-status" role="status"></p><div id="sequences-results"></div></section>
+<div id="witness">
 <div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
 <div class="map-tools" aria-label="Zoom de la carte">
@@ -68,7 +67,7 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="urgence-info" class="key" hidden></p><button id="chercher-sequences" type="button" hidden>Voir la comparaison à deux coups</button><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Priorité</th></tr></thead><tbody id="moves"></tbody></table>
+<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
@@ -98,9 +97,8 @@ function resetBoard(){
  rows.length=0;rings.clear();notes={};
  showMapTarget('');
  byId('urgence-info').hidden=true;
- byId('chercher-sequences').hidden=true;
- byId('sequences-panel').hidden=true;
- byId('sequences-results').replaceChildren();selected='';highlighted='';
+ byId('sequences-status').hidden=true;
+ byId('sequences-status').textContent='';selected='';highlighted='';
  setZoom(1);
  byId('map').replaceChildren();
  byId('family').options.length=1;
@@ -312,7 +310,8 @@ function render(){
   if(evaluation){
    score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
-   score.append(el('span','Urgence '+nombre.format(evaluation.urgence||0),evaluation.urgence>0?'urgency':'score-unit'));
+   if(evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
+   if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else score.append(el('span','—','score-unit'));
   const details=el('details',undefined,'move-details');
   details.append(el('summary','Pourquoi ce coup ?'));
@@ -323,7 +322,8 @@ function render(){
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
     ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
     ['Revenus futurs des technologies',evaluation.revenu_tech],['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
-    ['Urgence avant ton prochain tour',evaluation.urgence||0]
+    ['Urgence avant ton prochain tour',evaluation.urgence||0],
+    ...(evaluation.anticipation!==undefined? [['Priorité avant anticipation',evaluation.priorite_initiale],['Potentiel du prochain coup',evaluation.anticipation],['Priorité finale',evaluation.priorite]]:[])
    ]){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
    }
@@ -460,7 +460,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=regles-decembre-9');
+  worker=new Worker('lecteur.js?v=anticipation-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -486,10 +486,9 @@ byId('import').onchange=async e=>{
    }
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
-   byId('chercher-sequences').hidden=state.name!=='statePlayerTurn'||!Object.keys(notes).length;
-   if(!byId('chercher-sequences').hidden){
-    byId('sequences-panel').hidden=false;
-    byId('sequences-status').textContent='Comparaison des réponses adverses en cours…';
+   if(state.name==='statePlayerTurn'&&Object.keys(notes).length){
+    byId('sequences-status').hidden=false;
+    byId('sequences-status').textContent='Classement initial disponible · Anticipation des 10 meilleurs coups en cours…';
     worker.postMessage({type:'sequences'});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
@@ -518,47 +517,23 @@ byId('import').onchange=async e=>{
  }catch(err){if(current===version)status.textContent=err.message}
 };
 function afficherSequences({result,error}){
- const status=byId('sequences-status'), liste=byId('sequences-results');
- byId('chercher-sequences').disabled=false;
- if(error){status.textContent='Calcul des suites indisponible : '+error;return}
- if(!result?.sequences.length){
-  status.textContent='Aucune suite complète trouvée parmi les premiers coups simulables.';
-  return;
+ const status=byId('sequences-status');
+ status.hidden=false;
+ if(error){status.textContent='Anticipation indisponible : '+error+' · Classement initial conservé.';return}
+ const coups=result?.coups||[];
+ for(const c of coups){
+  const n=notes[c.groupe]?.[c.coup];
+  if(!n)continue;
+  n.anticipation=c.bonus;
+  n.priorite_initiale=n.priorite??n.score;
+  n.priorite=Math.round((n.priorite_initiale+c.bonus)*100)/100;
  }
- status.textContent=result.sequences.length+' premiers coups comparés · '+result.positions+' positions examinées.'
-  +(result.limite?' Budget atteint.':'')
-  +' Chaque scénario montre ton coup, la réponse de chaque adversaire encore en jeu, puis ton prochain coup. Les suites identiques sont regroupées. Le classement utilise la plus basse note obtenue dans les scénarios étudiés. Chaque note additionne les six contributions affichées en équivalent PV. Les PV des technologies de passage sont projetés selon la position. Le booster de passage est exclu. Les joueurs acceptent les charges passives gratuites, même après avoir passé. Les charges payantes sont déclinées.';
- const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
- for(const [index,seq] of result.sequences.entries()){
-  const bloc=document.createElement('details'), titre=document.createElement('summary');
-  bloc.className='sequence-card';bloc.open=index===0;
-  const valeur=document.createElement('strong');valeur.textContent=nombre.format(seq.minimum)+' PV équiv.';
-  titre.append(seq.variantes.length+' scénario'+(seq.variantes.length>1?'s':'')+' · '+(index+1)+'. '+seq.groupe+' · '+presenterCoup(seq.coup).titre+' — ',valeur);
-  bloc.append(titre);
-  const comparaison=document.createElement('div');comparaison.className='sequence-comparison';
-  for(const variante of seq.variantes){
-   const colonne=document.createElement('div'), sousTitre=document.createElement('h3'), etapes=document.createElement('ol');
-   colonne.className='sequence-scenario';sousTitre.textContent=variante.scenario+' · '+nombre.format(variante.valeur);
-   for(const etape of variante.etapes){
-    const li=document.createElement('li'), joueur=document.createElement('strong'), texte=document.createElement('span');
-    joueur.textContent=etape.joueur+' · '+etape.groupe+' ';
-    texte.textContent=decrireTuiles(etape.coup)+' · Paiement : '+etape.paiement;
-    li.append(joueur,texte);etapes.append(li);
-   }
-   const detail=document.createElement('dl');
-   ['PV marqués et passage technologique projeté','Recherche pondérée','Objectifs finaux pondérés','Variation des ressources','Cycle de puissance estimé','Revenus futurs des technologies'].forEach((label,i)=>{
-    const terme=document.createElement('dt'), delta=document.createElement('dd');
-    terme.textContent=label;delta.textContent=nombre.format(variante.detail[i]);detail.append(terme,delta);
-   });
-   const jetons=document.createElement('p');jetons.textContent='Tes jetons : '+variante.jetons.join(' → ');
-   colonne.append(sousTitre,etapes,detail,jetons);comparaison.append(colonne);
-  }
-  bloc.append(comparaison);liste.append(bloc);
- }
+ const bonifies=coups.filter(c=>c.bonus>0).length;
+ status.textContent=coups.length+' / '+(result?.selection||0)+' coups approfondis · '+bonifies+' bonifiés'
+  +(result?.limite?' · Budget de calcul atteint.':'')
+  +'. Le bonus mesure les nouvelles opportunités estimées au prochain tour, après risque adverse. Les autres notes restent inchangées.';
+ render();
 }
-byId('chercher-sequences').onclick=()=>{
- byId('sequences-panel').scrollIntoView({block:'start'});
-};
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
 for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
 byId('clear').onclick=()=>{selected='';highlighted='';render()};

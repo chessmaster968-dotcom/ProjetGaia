@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report'].map(async name => {
-    const response = await fetch(name + '.py?v=regles-decembre-9');
+    const response = await fetch(name + '.py?v=anticipation-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -25,7 +25,7 @@ onmessage = async ({data}) => {
     const py = await (runtime ||= initialiser());
     if(data?.type==='sequences'){
       try {
-        const result=py.runPython('from sequences import chercher; json.dumps(chercher(position, notes))');
+        const result=py.runPython('from sequences import anticiper; json.dumps(anticiper(position, notes))');
         postMessage({ type:'sequences', result:JSON.parse(result) });
       }catch(error){
         postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });

@@ -450,3 +450,116 @@ def chercher(position, notes):
     return {'profondeur':2 if traces else 0,'positions':visites,
             'sequences':sorted(traces,key=lambda t:-t['minimum']),
             'limite':visites>=MAX_POSITIONS or monotonic()-debut>=BUDGET_SECONDES}
+
+
+# Anticipation marginale : ne pas additionner deux notes brutes.
+ANTICIPATION_MAX = 10
+ANTICIPATION_BUDGET = 12
+ANTICIPATION_SUITE_MAX = 12
+
+
+def signature_action(groupe, e):
+    return (groupe, e['anneau'], e['vaisseau'], e['construction'], e['cible'],
+            e['artefact'], e['action'], e['tech_utilisee'], e['piste'],
+            e['tech'], e['cover'], e['tuile'], e['lieux'])
+
+
+def bonus_anticipation(gain, reference, risque, deja_compte):
+    return round(max(0, (gain-max(0, reference))*risque-max(0, deja_compte)), 2)
+
+
+def anticiper(position, notes):
+    if position['gamestate']['name'] != 'statePlayerTurn':
+        return {'coups': [], 'limite': False, 'selection': 0}
+    pid = str(position['gamestate']['active_player'])
+    debut = monotonic()
+    def expire():
+        return monotonic()-debut >= ANTICIPATION_BUDGET
+
+    def estimation(e):
+        c,o,k,q,pw,tokens,_ = e['cout']
+        return e['pv']+e['pv_fin']+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+
+    def options(etat, alliances=False):
+        effets = {}
+        analyze(etat, effets, ignorer_alliances=not alliances)
+        return effets
+
+    def eligible(e):
+        return not e['passe'] and not e['incomplet']
+
+    # Risque de concurrence estimé à partir de la position connue.
+    menaces = {}
+    for autre, joueur in ordre_adverse(position):
+        if expire():
+            return {'coups': [], 'limite': True, 'selection': 0}
+        if statut_adverse(joueur) != 'peut jouer':
+            continue
+        etat = {**position, 'gamestate': {**position['gamestate'], 'active_player': autre}}
+        candidats = [(estimation(e), e) for e in options(etat).values() if eligible(e)]
+        meilleur = max((v for v,e in candidats), default=0)
+        for v,e in candidats:
+            risque = .30 if meilleur-v<=1 else .60 if meilleur-v<=3 else .85
+            for conflit in e['conflits']:
+                menaces[conflit] = min(risque, menaces.get(conflit, 1))
+
+    def suites(etat, effets):
+        avant = sum(valeur(etat,pid))
+        resultat = []
+        signatures = set()
+        for (g,l),e in sorted(effets.items(), key=lambda item: -estimation(item[1])):
+            if expire():
+                return None
+            if not eligible(e):
+                continue
+            sig = signature_action(g,e)
+            if sig in signatures:
+                continue
+            signatures.add(sig)
+            essai = appliquer(etat,g,e)
+            if essai:
+                gain = sum(valeur(essai[0],pid))-avant
+                risque = min((menaces.get(c,1) for c in e['conflits']),default=1)
+                resultat.append((gain,risque))
+            if len(signatures)>=ANTICIPATION_SUITE_MAX:
+                break
+        return resultat
+
+    # Les alliances restent valorisées par notation.py, sans relancer leur
+    # recherche combinatoire pour chaque deuxième coup.
+    initial = options(position, alliances=True)
+    reference = suites(position, {cle:e for cle,e in initial.items() if not e['alliance']})
+    if reference is None:
+        return {'coups': [], 'limite': True, 'selection': 0}
+    base = max((gain for gain,_ in reference),default=0)
+    classement = sorted(((n.get('priorite',n['score']),g,l,n)
+                        for g,variantes in notes.items() for l,n in variantes.items()),
+                        key=lambda item:-item[0])
+    selection = []
+    signatures = set()
+    for _,g,l,n in classement:
+        if len(selection)>=ANTICIPATION_MAX:
+            break
+        e = initial.get((g,l))
+        if not e or not eligible(e):
+            continue
+        sig = signature_action(g,e)
+        if sig in signatures:
+            continue
+        signatures.add(sig)
+        selection.append((g,l,n,e))
+    coups = []
+    for g,l,n,e in selection:
+        if expire():
+            break
+        essai = appliquer(position,g,e)
+        if not essai:
+            continue
+        apres = essai[0]
+        candidats = suites(apres, options(apres))
+        if candidats is None:
+            break
+        bonus = max((bonus_anticipation(gain,base,risque,n.get('delta_suite',0))
+                     for gain,risque in candidats),default=0)
+        coups.append({'groupe':g,'coup':l,'bonus':bonus})
+    return {'coups':coups,'limite':expire(),'selection':len(selection)}
