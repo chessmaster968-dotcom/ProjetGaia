@@ -19,12 +19,12 @@ GROUPES = {
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
     'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
     'Puissance', 'Action technologique', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
-    'Technologie via Rébellion', 'Technologie QIC', 'Échange via Rébellion',
+    'Technologie', 'Technologie via Rébellion', 'Technologie QIC', 'Échange via Rébellion',
     'Alliance via Crépuscule', 'Alliance via QIC',
     'Mine ordinaire', 'Mine avec 1 étape offerte', 'Mine avec 2 étapes offertes',
     'Mine via le Crépuscule', 'Mine via T. F. Mars', 'Astéroïde via Éclipse',
     'Booster portée', 'Booster terraformation', 'Exploration Gleens',
-    'Exploration des Géants', 'Mine bonus', 'Passer',
+    'Exploration des Géants', 'Mine bonus', 'Planète perdue', 'Passer',
 }
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
@@ -63,7 +63,7 @@ def touche_alliance(carte,case,pid):
 
 
 def appliquer(position, groupe, coup):
-    if groupe not in GROUPES or (coup['incomplet'] and coup['tech']!=40):
+    if groupe not in GROUPES:
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
         return None
@@ -75,7 +75,7 @@ def appliquer(position, groupe, coup):
     sommet=bool(piste and joueur['research'][piste]==4)
     if piste and joueur['research'][piste]>=5:
         return None
-    if sommet and (piste==2 or any(p['research'][piste]==5 for p in position['players'].values())):
+    if sommet and any(p['research'][piste]==5 for p in position['players'].values()):
         return None
     a_retourner=int(sommet)+int(bool(coup['cover']))
     if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
@@ -160,6 +160,12 @@ def appliquer(position, groupe, coup):
         (q,r), batiment = coup['construction']
         q,r = str(q),str(r)
         case = carte[q][r]
+        perdue=batiment==10
+        if perdue:
+            if case['planetType'] or case['buildings']:
+                return None
+            case={**case,'planetType':10}
+            batiment=4
         pieces = [dict(b) for b in case['buildings']]
         piece = next((b for b in pieces if str(b['playerId'])==pid),None)
         ancien = piece['buildingId'] if piece else 0
@@ -177,7 +183,8 @@ def appliquer(position, groupe, coup):
         reserves = dict(joueur['buildings'])
         if ancien>=4:
             reserves[str(ancien)]+=1
-        reserves[str(batiment)]-=1
+        if not perdue:
+            reserves[str(batiment)]-=1
         apres['buildings']=reserves
         carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
     if coup['tech_utilisee']:
@@ -230,29 +237,65 @@ def appliquer(position, groupe, coup):
             if gratuit is not None:
                 joueurs[autre]=gratuit.appliquer(voisin)
     suivant={**position,'players':joueurs,'board':board,'map':carte}
-    if coup['tech']==40:
-        # Résoudre la mine dans le même tour, avant toute réponse adverse.
-        flotte={**board['lostFleet'],'extraMineFree':1,'extraMineDist':0,'extraMineSteps':2}
-        phase={**suivant,'board':{**board,'lostFleet':flotte},
-               'gamestate':{**position['gamestate'],'name':'stateExtraMineBuild'}}
+    if coup['tuile']==11:
+        phase={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateGainTech'}}
         choix={}
         analyze(phase,choix)
-        meilleur=sum(valeur(suivant,pid))
-        retenu=('Renoncer à la mine bonus',)
-        for (famille,label),mine in choix.items():
-            if not mine['construction']:
-                continue
-            resultat=appliquer(phase,famille,mine)
+        meilleur=float('-inf')
+        for (famille,label),tech in choix.items():
+            resultat=appliquer(phase,famille,tech)
             if resultat:
                 fin,conversions=resultat
-                estimation_mine=sum(valeur(fin,pid))
-                if estimation_mine>meilleur:
-                    meilleur=estimation_mine
-                    suivant={**fin,'gamestate':position['gamestate'],
-                             'board':{**fin['board'],'lostFleet':board['lostFleet']}}
-                    retenu=('Mine bonus : '+label,)+tuple(conversions)
-        chemin=tuple(chemin)+retenu
+                estimation=sum(valeur(fin,pid))
+                if estimation>meilleur:
+                    meilleur=estimation
+                    suivant={**fin,'gamestate':position['gamestate']}
+                    trace=('Technologie de la tuile Alliance : '+label,)+tuple(conversions)
+        if choix and meilleur==float('-inf'):
+            return None
+        if meilleur!=float('-inf'):
+            chemin=tuple(chemin)+trace
+    bonus=[]
+    if sommet and piste==2:
+        bonus.append(('statePlaceLost',{}))
+    if coup['tech']==40:
+        bonus.append(('stateExtraMineBuild',{'extraMineSteps':2}))
+    if coup['tuile'] in (12,13):
+        bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
+                                            'extraMineUnlimited':coup['tuile']==12}))
+    for phase,options in bonus:
+        resultat=resoudre_placement(suivant,pid,phase,options)
+        if resultat is None:
+            return None
+        suivant,placement=resultat
+        chemin=tuple(chemin)+placement
     return suivant, chemin
+
+
+def resoudre_placement(position,pid,phase,options):
+    board=position['board']
+    temporaire=board
+    perdue=phase=='statePlaceLost'
+    if not perdue:
+        flotte={**(board.get('lostFleet') or {}),'extraMineFree':1,'extraMineDist':0,
+                'extraMineUnlimited':False,**options}
+        temporaire={**board,'lostFleet':flotte}
+    etat={**position,'board':temporaire,'gamestate':{**position['gamestate'],'name':phase}}
+    choix={}
+    analyze(etat,choix)
+    meilleur=float('-inf') if perdue else sum(valeur(position,pid))
+    resultat=None if perdue else (position,('Renoncer à la mine bonus',))
+    for (famille,label),mine in choix.items():
+        if mine['construction']:
+            branche=appliquer(etat,famille,mine)
+            if branche:
+                fin,conversions=branche
+                estimation=sum(valeur(fin,pid))
+                if estimation>meilleur:
+                    meilleur=estimation
+                    resultat=({**fin,'gamestate':position['gamestate'],'board':board},
+                              (famille+' : '+label,)+tuple(conversions))
+    return resultat
 
 
 def chercher(position, notes):

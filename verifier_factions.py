@@ -214,3 +214,19 @@ for race,g in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
         assert apres['research'][coup['piste']]==p['research'][coup['piste']]+1
         if race==11:
             assert apres['buildings']['5']==p['buildings']['5']-1 and apres['buildings']['6']==p['buildings']['6']+1
+
+# Gratuité de la mine et coût spécifique d'un astéroïde sont distincts.
+d,p=position(9)
+d['gamestate']['name']='stateExtraMineBuild'
+d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=2)
+cible=next(h for row in d['map'].values() for h in row.values() if not h['buildings'] and h['planetType']==0)
+cible['planetType']=11
+p['qic']=8
+for stock in (0,1):
+    p['numAvailGaiaformers']=stock
+    choix={}
+    analyze(d,choix)
+    options=[e for e in choix.values() if e['construction']==((cible['q'],cible['r']),4)]
+    assert bool(options)==bool(stock)
+    if stock:
+        assert options[0]['cout'][:2]==(0,0) and options[0]['cout'][6]==1

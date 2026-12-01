@@ -364,7 +364,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'tuile':tuile_alliance,'passe':bool(events.get('passage')),
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
-                    'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9) else None,
+                    'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
                     'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
                     'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
@@ -532,7 +532,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if action==36 and (pt!=11 or shared): continue
             asteroid=pt==11 and not shared
             ore=int(not asteroid and not gratuite)+TERRAFORM_COST[p['research'][1]]*max(0,terra-steps)
-            qic_portee=0 if gaiaformed else range_cost(h,extra)
+            qic_portee=0 if gaiaformed or (bonus_mine and extra_mine.get('extraMineUnlimited')) else range_cost(h,extra)
             qic=qic_portee
             if pt==8 and not shared and not gaiaformed:
                 if race==4: ore+=1
@@ -553,7 +553,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                                  f"Ta portée est de {reach+extra}. Extension de portée comprise dans le coût : {qic_portee} QIC (+{2*qic_portee} de portée).")
             if qic>qic_portee:
                 acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
-            add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
+            add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36),construit=h,
                 gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
                 pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),

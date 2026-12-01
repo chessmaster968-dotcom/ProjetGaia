@@ -96,3 +96,63 @@ assert suite['players'][pid]['research'][1]==5
 assert [t['isGreen'] for t in suite['players'][pid]['fedTiles']]==[0,0,1]
 assert suite['players'][pid]['fedTiles'][-1]['fedTokenId']==4
 assert [t['isGreen'] for t in p['fedTiles']]==[1,1]
+
+# Le sommet Navigation place une mine hors réserve et préserve le plateau source.
+p.update(research=[0,0,4,0,0,0,0],raceId=9)
+p['buildings']['9']=0
+p['buildings']['4']=0
+for j in d['players'].values():
+    if j is not p: j['research'][2]=0
+d['board']['roundBonus'][d['board']['roundNum']]=3
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+nav=next(e for (g,_),e in effets.items() if g=='Recherche' and e['piste']==2)
+suite,chemin=appliquer(d,'Recherche',nav)
+perdues=[h for row in suite['map'].values() for h in row.values() if h['planetType']==10]
+assert len(perdues)==1 and perdues[0]['buildings'][0]['buildingId']==4
+assert suite['players'][pid]['buildings']['4']==0 and suite['players'][pid]['research'][2]==5
+assert suite['players'][pid]['score']==p['score']+nav['pv']+2
+assert any('Planète perdue' in etape for etape in chemin)
+assert not any(h['planetType']==10 for row in d['map'].values() for h in row.values())
+
+# Réactiver les deux tuiles de mine depuis le Crépuscule.
+d=deepcopy(position)
+p=d['players'][pid]
+p.update(raceId=9,techs=[],fedTiles=[{'fedTokenId':n,'isGreen':0} for n in (12,13)],
+         qic=3,gold=0,ore=0,knowledge=0,power=[0]*4)
+p['research'][2]=0
+d['board']['lostFleet']['ships'][-1]['playerIds']=[int(pid)]
+twilight=next(s for s in d['board']['lostFleet']['ships'] if s['type']==18)
+twilight['playerIds']=[int(pid)]
+d['board']['usedActions'][30]=0
+def case(q,typ,bat=None):
+    return {'q':q,'r':0,'tileNum':1,'planetType':typ,'buildings':
+            [] if bat is None else [{'buildingId':bat,'playerId':int(pid),'isPartOfFed':0}]}
+d['map']={str(q):{'0':case(q,typ,bat)} for q,typ,bat in [(0,3,9),(1,12,None),(9,3,None)]}
+d['board']['roundBonus'][d['board']['roundNum']]=3
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+for tuile,q in [(12,9),(13,1)]:
+    coup=next(e for (g,_),e in effets.items() if g=='Alliance via Crépuscule' and e['tuile']==tuile)
+    suite,chemin=appliquer(d,'Alliance via Crépuscule',coup)
+    assert suite['map'][str(q)]['0']['buildings'][0]['buildingId']==4
+    assert suite['players'][pid]['fedTiles']==p['fedTiles'] and suite['board']['usedActions'][30]
+    assert suite['players'][pid]['qic']==0 and any('Mine bonus' in s for s in chemin)
+
+# L'alliance du vaisseau est acquise avant de choisir sa technologie.
+p.update(fedTiles=[],qic=0,techs=[{'techId':9,'isCovered':0,'isActionUsed':0}])
+p['research']=[0,5,5,5,5,5,5]
+d['map']={str(q):{'0':case(q,3,bat)} for q,bat in enumerate([9,5,5])}
+d['board']['availFedTokens']=[0]*18
+for ship in d['board']['lostFleet']['ships']:
+    ship.update(availTech=0,availFedTokenId=0)
+twilight['availFedTokenId']=11
+d['board']['techs']=[9]*9
+d['board']['advTechs']=[13,0,0,0,0,0,0]
+effets={}
+analyze(d,effets)
+alliance=next(e for (g,_),e in effets.items() if g=='Alliance sans satellite' and e['tuile']==11)
+suite,chemin=appliquer(d,'Alliance sans satellite',alliance)
+assert suite['players'][pid]['fedTiles']==[{'fedTokenId':11,'isGreen':0}]
+assert any(t['techId']==13 and t['coveredTechId']==9 for t in suite['players'][pid]['techs'])
+assert suite['board']['advTechs'][0]==0 and twilight['availFedTokenId']==11
