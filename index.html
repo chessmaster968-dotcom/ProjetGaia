@@ -320,7 +320,7 @@ function render(){
    const chiffres=el('dl');
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
-    ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Variation des ressources',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
+    ['Objectifs finaux · PV projetés',evaluation.pv_fin],['Ressources · référence fixe',evaluation.ressources_reference??evaluation.ressources],['Ajustement de rareté (inclus)',evaluation.correction_ressources??0],['Variation des ressources · total',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
     ['Revenus futurs des technologies',evaluation.revenu_tech],['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
     ['Urgence avant ton prochain tour',evaluation.urgence||0],
     ...(evaluation.anticipation!==undefined? [['Priorité avant anticipation',evaluation.priorite_initiale],['Potentiel du prochain coup',evaluation.anticipation],['Priorité finale',evaluation.priorite]]:[])
@@ -460,7 +460,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=anticipation-1');
+  worker=new Worker('lecteur.js?v=economie-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;

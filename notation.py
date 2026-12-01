@@ -136,6 +136,8 @@ def noter(position, diagnostics, coups_disponibles=None):
                 credits_retenus = apres.credits
                 meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
+                           'ressources_reference':round(estimation.ressources_reference(apres)-estimation.ressources_reference(depart),2),
+                           'correction_ressources':round(estimation.correction_ressources(depart,apres),2),
                            'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
                            'cycle_info':{'manches':6-manche,'charge':estimation.charge,'nouveaux':estimation.nouveaux+estimation.directs,'multiplicateur':estimation.multiplicateur},
                            'stock_avant':stock(depart),'stock_apres':stock(apres),

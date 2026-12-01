@@ -97,3 +97,8 @@ La notation du cycle est une estimation en équivalents PV. Elle combine le coû
 ## Référentiel de couverture
 
 [Tableau de bord](coverage.html) · [Données](rules_coverage.json). Inventaire initial provisoire : les statuts distinguent code repéré, test repéré, écart et validation démontrée. Aucun statut validé sans référence précise, test et preuve d'exécution. À chaque changement de règle, mettre à jour les entrées concernées, sans écraser leurs identifiants. Exécuter `python verifier_couverture.py` pour contrôler la structure. Ce contrôle ne remplace pas l'exécution des tests métier.
+
+
+## Valorisation marginale des ressources
+
+Hors dernière manche, Evaluation.ressources intègre une valeur décroissante par unité de stock, bornée entre 60 % et 165 % des coefficients fixes. Les seuils de référence sont 10 crédits, 5 minerais, 4 connaissances et 2 QIC. La moitié du revenu de plateau annoncé atténue la rareté, avec horizon réduit en manche 5. Les boosters futurs inconnus ne sont pas supposés. En l’absence de revenus exportés, un revenu de référence égal au seuil est utilisé. Le score utilise la variation dynamique une seule fois ; l’ajustement affiché est une décomposition, pas un bonus supplémentaire. Les suites utilisent la même fonction de valeur. Le décompte de manche 6 et les revenus de technologies restent inchangés. Les coefficients sont heuristiques, à calibrer sur positions indépendantes. `Evaluation(..., dynamique=False)` conserve la valeur fixe de référence. L’urgence et le préclassement des suites restent des approximations fixes. Exécuter `python verifier_economie.py` puis les tests de régression.
