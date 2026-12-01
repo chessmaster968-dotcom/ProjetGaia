@@ -472,3 +472,19 @@ for type_planete,pieces in [(1,[]),(8,[(pid,2)])]:
     assert nouvelle['buildingId']==4 and nouvelle['isPartOfFed']
     assert suite['players'][pid]['fedTiles']==p['fedTiles']
     assert compteurs(suite,pid)[0][1]==2 and compteurs(case,pid)[0][1]==1
+
+# Objectif distance : sans les deux bâtiments, même la dernière place vaut zéro.
+from objectifs import objectifs_fin
+assert classement({'1':0,'2':0,'3':0},8)=={'1':0,'2':0,'3':0}
+assert classement({'1':8,'2':0,'neutre':8},8)=={'1':15,'2':0,'neutre':15}
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+case['board']['endGameBonus']=[8]
+pid=str(case['gamestate']['active_player'])
+p=case['players'][pid]
+p.update(ore=6,gold=6)
+case['map']={str(q):{'0':hexagone(q,1,[(pid,b)])} for q,b in ((0,9),(3,6))}
+assert objectifs_fin(case)[0]['pv'][pid]==0
+effets={}
+analyze(case,effets,ignorer_alliances=True)
+academies=[e for (g,_),e in effets.items() if g=='Académie' and e['construction']]
+assert academies and all(e['pv_fin']==18 for e in academies)

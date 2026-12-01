@@ -160,3 +160,16 @@ p=d['players']['1']
 p.update(raceId=5,race5brainstonePos=1,power=[0,5,0,0],ore=0,qic=3,gold=0,knowledge=0,numAvailGaiaformers=1)
 p['research'][4]=1
 assert etats(projections(),'Projet Gaia') and Bols(5,0,0,0,0) in etats(projections(),'Projet Gaia')
+
+# La colonne Coût affiche tous les frais, indépendamment des conversions de portée.
+for race,prix in [(1,5),(5,5),(10,7),(13,5),(14,5)]:
+    d=deepcopy(sample)
+    p=d['players']['1']
+    p.update(raceId=race,score=prix,numShuttles=1,qic=8,power=[0,3,0,0],
+             race5brainstonePos=1 if race==5 else -1)
+    effets={}
+    options=analyze(d,effets,ignorer_alliances=True)['Explorer']
+    assert options and all(f'{prix} PV' in cout and effets['Explorer',label]['pv']==-prix for label,cout,_ in options)
+    assert all(('pierre-esprit' in cout)==(race==5) for _,cout,_ in options)
+    p['score']-=1
+    assert not analyze(d,ignorer_alliances=True).get('Explorer')

@@ -152,9 +152,9 @@ def prendre_avancee(d,pid,tile,cover,track,alliances,*,pierre_en_premier=None):
         else: after['score']+=n
     return out
 
-def classement(values):
+def classement(values,objectif=None):
     prizes=[18,12,6,0]
-    return {p:sum(prizes[rank:rank+ties])//ties for p,v in values.items()
+    return {p:0 if objectif==8 and v==0 else sum(prizes[rank:rank+ties])//ties for p,v in values.items()
             for rank in [sum(other>v for other in values.values())]
             for ties in [list(values.values()).count(v)]}
 
@@ -168,7 +168,7 @@ def objectifs_fin(d):
         values={pid:v[i] for pid,v in stats.items()}
         if len(stats)==2:
             values['neutre']=6 if i==3 and board.get('config',{}).get('lostFleet') else NEUTRAL[i]
-        finals.append({'id':i,'objectif':FIN[i],'compteurs':values,'pv':classement(values)})
+        finals.append({'id':i,'objectif':FIN[i],'compteurs':values,'pv':classement(values,i)})
     return finals
 
 def synthese(d):

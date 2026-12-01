@@ -134,7 +134,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             scores=objectif['compteurs']
             valeur=apres[objectif['id']]
             if valeur!=scores[pid]:
-                points=classement({**scores,pid:valeur})[pid]-objectif['pv'][pid]
+                points=classement({**scores,pid:valeur}, objectif['id'])[pid]-objectif['pv'][pid]
                 total+=points
                 effets.append(f"{objectif['objectif']} {scores[pid]} → {valeur} ({points:+d} PV)")
         texte=' · Objectifs finaux : '+', '.join(effets) if effets else ''
@@ -161,12 +161,21 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0):
 
+        if prix_pv and p['score']<prix_pv:
+            return
         payment=pay(c,o,k,q,power,tokens,formers,pierre_gaia)
         if payment is not None:
             path, depart=payment
-            cost=', '.join(f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers),('cr','min','conn','QIC','puissance','jetons','gaiaformeur')) if n) or 'gratuit'
+            frais=[f'{n} {u}' for n,u in zip((c,o,k,q,power,tokens,formers,prix_pv),
+                  ('cr','min','conn','QIC','puissance','jetons','gaiaformeur','PV')) if n]
+            if pierre_gaia:
+                frais.append('pierre-esprit vers Gaia')
+            if gaia_itars:
+                frais.append('4 jetons de la zone Gaia')
+            cost=', '.join(frais) or 'gratuit'
+            pv_action-=prix_pv
             accepte_qic=qic_income(p) or (race==4 and nature==8 and construit is not None)
             events=dict(events or {})
             ressources=dict(gains or {})
@@ -355,7 +364,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     conflits.append(('technologie avancée',tech))
                 projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
-                    'pv':vp+pv_action+bonus-(7 if race==10 else 5)*int(group=='Explorer'),
+                    'pv':vp+pv_action+bonus,
                     'bonus_manche':bonus_manche(board,events),
                     'bonus_suivant':bonus_manche({**board,'roundNum':board['roundNum']+1},events),
                     'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
@@ -445,7 +454,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase=='stateChargePwr':
         offer=int(d['gamestate']['args'][0])
         for choix,etat,cout in reactions(p,offer):
-            add('Charge passive',choix,fins=[etat],pv_action=-cout)
+            add('Charge passive',choix,fins=[etat],prix_pv=cout)
         return results
     if phase=='stateGaiaRace14' and race==14:
         bols=Bols.joueur(p)
@@ -585,9 +594,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     add('Projet Gaia',xy+' · '+mode,k=knowledge,q=range_cost(h,extra),tokens=n,formers=1,planete=(h['q'],h['r']),action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None)
             if kind in {s['type'] for s in ships} and not any(s['type']==kind for s in visited):
                 vp=7 if race==10 else 5
-                if p.get('numShuttles',0) and p['score']>=vp and (race!=5 or p['race5brainstonePos']>0):
+                if p.get('numShuttles',0) and (race!=5 or p['race5brainstonePos']>0):
                     suffix=' · pierre-esprit vers Gaia' if race==5 else ''
-                    add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,
+                    add('Explorer',xy+f' · {mode} · {vp} PV'+suffix,k=knowledge,prix_pv=vp,
                         q=range_cost(h,extra),tokens=int(race in (13,14)),pierre_gaia=race==5,vaisseau=kind,action_personnelle=personnelle,action_partagee=37 if mode=='Crépuscule' else None,
                         charge=(0,2,2,3)[next(len(v['playerIds']) for v in ships if v['type']==kind)])
     if not ignorer_alliances:
