@@ -88,12 +88,13 @@ mine['planetType']=10
 assert all(xy not in label for label,_,_ in analyze(d).get('Institut Ambas',[]))
 
 d,p=position(2)
-for j in range(4,5):
-    d['players'][str(j)]=deepcopy(d['players']['2'])
-assert len(d['players'])==4
 p['power']=[0,2,0,0]
-assert any('+2 connaissances et charger 1 puissance' in label and 'charge 1' in label
-           for label,_,_ in analyze(d)['Mine ordinaire'])
+assert len(d['players'])==3
+for joueurs in (3,4):
+    if joueurs==4:
+        d['players']['4']=deepcopy(d['players']['2'])
+    cohabitations=[label for label,_,_ in analyze(d)['Mine ordinaire'] if '+2 connaissances' in label]
+    assert cohabitations and all(('charger 1 puissance' in label)==(joueurs==3) for label in cohabitations)
 
 d,p=position(4)
 p.update(gold=15,ore=8,qic=8)
@@ -148,3 +149,37 @@ for tuile,pv in [(4,6),(3,8)]:
     analyze(d,effets,ignorer_alliances=True)
     mines=[c for (g,l),c in effets.items() if g=='Mine ordinaire' and 'protoplanète' in l]
     assert mines and all(c['pv']==pv for c in mines)
+
+# L'artefact compte comme une colonisation pour les prochaines mines.
+for artefact in (1,2):
+    d,p=position(9)
+    p.update(gold=20,ore=15,qic=8,numAvailGaiaformers=2)
+    cible=next(h for row in d['map'].values() for h in row.values() if not h['buildings'] and h['planetType']==0)
+    cible['planetType']=artefact+10
+    for h in (h for row in d['map'].values() for h in row.values()):
+        if h is not cible and h['planetType']==artefact+10:
+            h['planetType']=3
+    d['board']['roundBonus'][d['board']['roundNum']]=12
+    for possede in (False,True):
+        p['artifacts']=[artefact] if possede else []
+        effets={}
+        analyze(d,effets,ignorer_alliances=True)
+        mine=next(e for (g,_),e in effets.items() if g=='Mine ordinaire' and e['cible']==(cible['q'],cible['r']))
+        assert mine['gains'].get('connaissance',0)==(0 if possede else 3)
+        assert mine['bonus_manche']==(0 if possede else 3)
+
+d,p=position(15)
+for tuile, gain in [(2,{}),(3,{'qic':1}),(5,{'connaissance':3}),(6,{'qic':2})]:
+    p['activeTinkerTokenId']=tuile
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    action=next(e for (g,_),e in effets.items() if g=='Bricolage')
+    assert action['gains']==gain and action['charge']==4*int(tuile==2)
+
+d,p=position(14)
+p['power'][0]=6
+d['gamestate']['name']='stateGaiaRace14'
+effets={}
+analyze(d,effets)
+options=[e for e in effets.values() if e['tech']]
+assert options and all(e['bols'] and all(b.gaia==2 for b in e['bols']) for e in options)

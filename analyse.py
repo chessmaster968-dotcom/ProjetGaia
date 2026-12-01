@@ -15,7 +15,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement
+from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
@@ -70,6 +70,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     cells = [h for row in d['map'].values() for h in row.values()]
     owned = [(h,b['buildingId']) for h in cells for b in h['buildings'] if str(b['playerId'])==pid]
     colonies=[(h,b) for h,b in owned if b>=4]
+    types_possedes=types_colonises(p, (h for h,_ in colonies))
     secteurs_colonises={h['tileNum'] for h,_ in colonies}
     origins=[h for h,b in owned if b>=3]
     pay=payment_solver(p,fleet,avec_bols=True)
@@ -214,7 +215,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                         nouveaux_jetons+=3
                         label+=' · +3 jetons en bol I'
                     elif niveau==5:
-                        pv_action+=4+sum(h['planetType']==8 for h,_ in colonies)
+                        pv_action+=4+metrics['Gaia']
                         label+=' · 4 PV + 1 par planète Gaia avec une structure'
                 if track==5:
                     if niveau==5:
@@ -271,9 +272,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             active={t['techId'] for t in p['techs'] if not t.get('isCovered')} - {cover}
             if tech in EFFETS:
                 post=dict(metrics)
-                if events.get('laboratoire'):
-                    post['comptoirs']-=1
-                    post['laboratoires']+=1
+                if construit:
+                    ancien=next((b['buildingId'] for b in construit['buildings'] if str(b['playerId'])==pid), None)
+                    post['comptoirs']-=int(ancien==5)
+                    post['laboratoires']+=events.get('laboratoire',0)-int(ancien==6)
                 post['instituts et académies']+=events.get('académie ou institut',0)
                 immediate=gains_technologie(tech,'acquisition',post)
                 vp+=immediate.get('PV',0)
@@ -306,7 +308,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             else:
                 label+=f' · +{vp} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
-            if charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group=='Explorer':
+            if gaia_itars or charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group=='Explorer':
                 if gaia_itars:
                     depart=replace(depart,gaia=depart.gaia-4)
                 if pierre_gaia:
@@ -522,7 +524,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         gaiaformed=any(str(b['playerId'])==pid and b['buildingId']==2 for b in pieces) and pt==8
         if (pt not in range(1,13) or pt==9 or pt==10 and not shared
                 or pieces and not (shared or gaiaformed) or not p['buildings']['4']): continue
-        newtype=all(a['planetType']!=pt for a,_ in colonies)
+        newtype=pt not in types_possedes
         for mode,action,extra,steps,price,pw in modes:
             if action and not free(action): continue
             terra=0 if shared or gaiaformed else terraforming(p,pt)
@@ -539,7 +541,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             label=f'{name} {xy}'
             if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
                 label+=' · +2 connaissances'
-                if fleet and len(d['players'])>=3: label+=' et charger 1 puissance'
+                if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
@@ -554,7 +556,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36 and not gratuite),construit=h,
                 gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
-                pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])>=3),
+                pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
                 events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
                         'nouveau type':int(newtype and not shared)})
     if bonus_mine:
@@ -623,7 +625,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if p['research'][track]==min(p['research'][1:]):
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
     if race==15 and pi and special_ready and free(45) and tink in (2,3,5,6):
-        add('Bricolage',{2:'Charger 4 puissance',3:'Gagner 1 QIC',5:'Gagner 3 connaissances',6:'Gagner 2 QIC'}[tink],charge=4 if tink==2 else 0)
+        label, charge, gains = {
+            2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
+            5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
+        }[tink]
+        add('Bricolage',label,charge=charge,gains=gains)
     actions_personnelles()
     for track in pistes(d,pid):
         if 15 in types_visites and free(41):
@@ -691,8 +697,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 reactiver_alliance('Artefact',prefixe,tokens=6,artefact_id=art)
             elif art in effects:
                 label, points = effects[art]
-                events = {'mine':1,'nouveau type':int(
-                    not any(h['planetType']==art+10 for h,_ in colonies))}
+                events = {'mine':1,'nouveau type':int(art+10 not in types_possedes)}
                 add('Artefact',f'{prefixe} · {label}',tokens=6,pv_action=points,
                     events=events if art in (1,2) else None, afficher_pv=True,artefact=art if art in (1,2) else None,artefact_id=art,
                     gains={8:{'connaissance':3,('qic' if qic_income(p) else 'minerai'):1},

@@ -34,6 +34,11 @@ def bonus_manche(board, events):
     event, rate=MANCHES[board['roundBonus'][n]]
     return rate * events.get(event,0)
 
+def types_colonises(joueur, planetes):
+    types = {h['planetType'] for h in planetes if joueur['raceId'] != 2 or
+             sum(b['buildingId'] >= 4 for b in h['buildings']) == 1}
+    return types | {art + 10 for art in map(int, joueur['artifacts']) if art in (1, 2)}
+
 def compteurs(d,pid):
     p=d['players'][str(pid)]
     pieces=[(h,b) for row in d['map'].values() for h in row.values()
@@ -41,9 +46,9 @@ def compteurs(d,pid):
     structures=[(h,b) for h,b in pieces if b['buildingId']>=4]
     planets=[h for h,b in structures if p['raceId']!=2 or not any(
         str(x['playerId'])!=str(pid) and x['buildingId']>=4 for x in h['buildings'])]
-    artifacts=set(p['artifacts'])
+    artifacts=set(map(int,p['artifacts']))
     virtual={t for a,t in [(1,11),(2,12)] if a in artifacts}
-    types={h['planetType'] for h in planets}|virtual
+    types=types_colonises(p, (h for h,_ in structures))
     sectors={h['tileNum'] for h,b in structures}
     dist=max((max(abs(q:=a['q']-b['q']),abs(r:=a['r']-b['r']),abs(q+r))
               for a,x in structures if x['buildingId']==9
