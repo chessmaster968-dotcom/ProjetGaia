@@ -121,3 +121,32 @@ for race,prix in [(1,5),(5,5),(10,7),(13,5),(14,5)]:
     options=analyze(suivant,ignorer_alliances=True)
     assert 'Action QIC via T. F. Mars' in options and 'Explorer' not in options
     assert mars['playerIds']==[2] and p['numShuttles']==1
+
+# Projet normal et deux projets immédiats, puis mine sur la planète réservée.
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,boosterId=14,numAvailGaiaformers=1,power=[0,6,0,2],qic=8,ore=1,gold=2)
+p['research'][4]=1
+mars=next(s for s in d['board']['lostFleet']['ships'] if s['type']==16)
+mars['playerIds']=[1]
+for action in (15,38):
+    d['board']['usedActions'][action]=0
+effets=projections()
+for g in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
+    coup=next(e for (famille,_),e in effets.items() if famille==g)
+    suite,_=appliquer(d,g,coup)
+    q,r=map(str,coup['cible'])
+    case=suite['map'][q][r]
+    assert case['planetType']==(9 if g=='Projet Gaia' else 8)
+    assert case['buildings'][0]['buildingId']==2 and d['map'][q][r]['buildings']==[]
+    assert suite['players']['1']['numAvailGaiaformers']==0
+    assert suite['players']['1']['power'][0]==(6 if g=='Projet Gaia' else 0)
+    options={}
+    analyze(suite,options,ignorer_alliances=True)
+    mines=[e for (famille,_),e in options.items() if famille=='Mine ordinaire' and e['construction']==(coup['cible'],4)]
+    if g=='Projet Gaia':
+        assert not mines
+    else:
+        assert mines and mines[0]['cout']==(2,1,0,0,0,0,0)
+        apres_mine,_=appliquer(suite,'Mine ordinaire',mines[0])
+        assert apres_mine['players']['1']['numAvailGaiaformers']==1

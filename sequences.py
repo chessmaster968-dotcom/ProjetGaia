@@ -13,6 +13,8 @@ from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
 GROUPES = {
+    'Projet Gaia', 'Projet Gaia via T. F. Mars', 'Booster Projet Gaia',
+    'Bescods', 'Institut Ambas', 'Institut Firaks', 'Institut Ivits',
     'Explorer', 'Bricolage', 'Agrandir l’alliance Ivits', 'Institut Moweyds', 'Alliance sans satellite', 'Alliance avec satellites',
     'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
     'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
@@ -55,22 +57,31 @@ def valeur(position, pid):
             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
 
 
+def touche_alliance(carte,case,pid):
+    return any(distance(case,h)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
+               for b in h['buildings']) for row in carte.values() for h in row.values())
+
+
 def appliquer(position, groupe, coup):
     if groupe not in GROUPES or (coup['incomplet'] and coup['tech']!=40):
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
         return None
-    if (coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE) or coup['vers_gaia']:
+    if coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE:
         return None
     pid = str(position['gamestate']['active_player'])
     joueur = position['players'][pid]
     piste = coup['piste']
-    if piste and joueur['research'][piste] == 4:
+    sommet=bool(piste and joueur['research'][piste]==4)
+    if piste and joueur['research'][piste]>=5:
         return None
-    if coup['construction'] and coup['construction'][1] == 9 and joueur['raceId'] in (4,18):
+    if sommet and (piste==2 or any(p['research'][piste]==5 for p in position['players'].values())):
+        return None
+    a_retourner=int(sommet)+int(bool(coup['cover']))
+    if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
         return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
-    paiements = list(islice(moteur.paiements(coup['cout'], garder_pierre=coup['pierre_gaia']), 4))
+    paiements = list(islice(moteur.paiements(coup['cout'], coup['vers_gaia'], garder_pierre=coup['pierre_gaia']), 4))
     if not paiements:
         return None
     estimation = Evaluation.position(position,pid)
@@ -88,7 +99,14 @@ def appliquer(position, groupe, coup):
     if joueur['raceId']==10:
         convertis=joueur['numAvailGaiaformers']-solde.gaiaformeurs-coup['cout'][6]
         apres['numGaiaformersInGaiaArea']=joueur.get('numGaiaformersInGaiaArea',0)+convertis
-    if groupe=='Bricolage':
+    if groupe in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
+        q,r=map(str,coup['cible'])
+        case=carte[q][r]
+        if case['planetType']!=9 or case['buildings']:
+            return None
+        piece={'playerId':int(pid),'buildingId':2,'isPartOfFed':0}
+        carte={**carte,q:{**carte[q],r:{**case,'buildings':[piece],'planetType':9 if coup['vers_gaia'] else 8}}}
+    if groupe in ('Bricolage','Bescods','Institut Ambas','Institut Firaks','Institut Ivits','Institut Moweyds'):
         if joueur['hasUsedPiAction']:
             return None
         apres['hasUsedPiAction']=1
@@ -101,10 +119,22 @@ def appliquer(position, groupe, coup):
         board['lostFleet']={**flotte,'ships':[
             {**s,'playerIds':[*s['playerIds'],int(pid)]} if s is cible else s for s in flotte['ships']]}
     if coup.get('anneau'):
-        if joueur['hasUsedPiAction']:
-            return None
         carte=poser_anneau(position,pid,coup['anneau'])
-        apres['hasUsedPiAction']=1
+    if groupe=='Institut Ambas':
+        for coord in coup['lieux']:
+            q,r=map(str,coord)
+            case=carte[q][r]
+            pieces=[{**piece,'buildingId':9 if piece['buildingId']==4 else 4}
+                    if str(piece['playerId'])==pid and piece['buildingId'] in (4,9) else piece
+                    for piece in case['buildings']]
+            carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
+    if groupe=='Institut Ivits':
+        q,r=map(str,next(iter(coup['lieux'])))
+        case=carte[q][r]
+        if case['planetType'] or any(b['buildingId']==3 for b in case['buildings']):
+            return None
+        station={'playerId':int(pid),'buildingId':3,'isPartOfFed':int(touche_alliance(carte,case,pid))}
+        carte={**carte,q:{**carte[q],r:{**case,'buildings':[*case['buildings'],station]}}}
     if coup['alliance']:
         tuile=coup['tuile']
         stocks=list(board.get('availFedTokens',[]))
@@ -138,14 +168,12 @@ def appliquer(position, groupe, coup):
         if piece is None:
             if pieces and joueur['raceId'] != 2:
                 return None
-            # L'association automatique à une alliance est écartée de cette
-            # première recherche si l'emplacement touche déjà une alliance.
-            if any(distance(case,h)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
-                       for b in h['buildings']) for row in carte.values() for h in row.values()):
-                return None
-            pieces.append({'playerId':int(pid),'buildingId':batiment,'isPartOfFed':0})
+            piece={'playerId':int(pid),'buildingId':batiment,'isPartOfFed':0}
+            pieces.append(piece)
         else:
             piece['buildingId']=batiment
+        if batiment==4 and ancien in (0,2):
+            piece['isPartOfFed']=int(touche_alliance(carte,case,pid))
         reserves = dict(joueur['buildings'])
         if ancien>=4:
             reserves[str(ancien)]+=1
@@ -162,9 +190,18 @@ def appliquer(position, groupe, coup):
         apres['techs']=[{**t,'isCovered':1} if t['techId']==coup['cover'] else t for t in joueur['techs']]
         apres['techs'].append({'techId':tid,'isCovered':0,'isActionUsed':0,'coveredTechId':coup['cover'] or 0})
         if coup['cover']:
-            apres['fedTiles']=[dict(t) for t in joueur['fedTiles']]
-            next(t for t in apres['fedTiles'] if t['isGreen'])['isGreen']=0
             board['advTechs']=[0 if t==tid else t for t in board['advTechs']]
+    if a_retourner:
+        tuiles=[dict(t) for t in joueur['fedTiles']]
+        for tuile in (t for t in tuiles if t['isGreen']):
+            tuile['isGreen']=0
+            a_retourner-=1
+            if not a_retourner:
+                break
+        apres['fedTiles']=tuiles
+    if coup['tuile'] and (sommet and piste==1 or groupe=='Institut' and joueur['raceId']==4):
+        tuile=coup['tuile']
+        apres['fedTiles']=[*apres['fedTiles'],{'fedTokenId':tuile,'isGreen':int(tuile!=1)}]
     if piste:
         apres['research']=list(joueur['research'])
         apres['research'][piste]+=1

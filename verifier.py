@@ -454,3 +454,21 @@ extension=next(e for (famille,_),e in effets.items() if famille==g and e['tuile'
 assert extension['alliance'] and not extension['satellites']
 suite,_=appliquer(case,g,extension)
 assert len(suite['players'][pid]['fedTiles'])==2 and suite['board']['availFedTokens'][5]==0
+
+# Une mine adjacente rejoint l'alliance existante, y compris après un projet Gaia.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(raceId=1,ore=1,gold=2,qic=0,power=[0]*4)
+case['map']={'0':{'0':hexagone(0,1,[(pid,9)])},'1':{'0':hexagone(1,1)}}
+case['map']['0']['0']['buildings'][0]['isPartOfFed']=True
+for type_planete,pieces in [(1,[]),(8,[(pid,2)])]:
+    case['map']['1']['0']=hexagone(1,type_planete,pieces)
+    choix={}
+    analyze(case,choix,ignorer_alliances=True)
+    mine=next(e for (g,_),e in choix.items() if g=='Mine ordinaire')
+    suite,_=appliquer(case,'Mine ordinaire',mine)
+    nouvelle=suite['map']['1']['0']['buildings'][0]
+    assert nouvelle['buildingId']==4 and nouvelle['isPartOfFed']
+    assert suite['players'][pid]['fedTiles']==p['fedTiles']
+    assert compteurs(suite,pid)[0][1]==2 and compteurs(case,pid)[0][1]==1

@@ -76,3 +76,23 @@ assert all(t!=42 for t,_,_ in technologies(suivant,pid)[0])
 autre=next(j for j in phase['players'] if j!=pid)
 suivant['players']={**suivant['players'],autre:{**suivant['players'][autre],'techs':[]}}
 assert any(t==42 for t,_,_ in technologies(suivant,autre)[0])
+
+# Pour la technologie avancée et le sommet, retourner deux tuiles déjà possédées.
+d=deepcopy(position)
+d['gamestate']['name']='statePlayerTurn'
+p=d['players'][pid]
+p.update(raceId=1,knowledge=8,gold=10,ore=8,qic=8,research=[0,4,0,0,0,0,0],
+         techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+         fedTiles=[{'fedTokenId':3,'isGreen':1},{'fedTokenId':6,'isGreen':1}])
+d['board']['advTechs'][0]=13
+d['board']['bonusFedToken']=4
+for j in d['players'].values():
+    if j is not p: j['research'][1]=0
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+g,coup=next((g,e) for (g,_),e in effets.items() if e['tech']==13 and e['piste']==1)
+suite,_=appliquer(d,g,coup)
+assert suite['players'][pid]['research'][1]==5
+assert [t['isGreen'] for t in suite['players'][pid]['fedTiles']]==[0,0,1]
+assert suite['players'][pid]['fedTiles'][-1]['fedTokenId']==4
+assert [t['isGreen'] for t in p['fedTiles']]==[1,1]

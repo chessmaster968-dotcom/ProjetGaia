@@ -183,3 +183,34 @@ effets={}
 analyze(d,effets)
 options=[e for e in effets.values() if e['tech']]
 assert options and all(e['bols'] and all(b.gaia==2 for b in e['bols']) for e in options)
+
+# Les actions personnelles sont consommées sur la branche simulée uniquement.
+from sequences import appliquer
+for race,g in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),(12,'Bescods')]:
+    d,p=position(race)
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        case['buildings'][0]['buildingId']=6
+    avant=deepcopy(d)
+    choix={}
+    analyze(d,choix,ignorer_alliances=True)
+    coup=next(e for (famille,_),e in choix.items() if famille==g and not e['incomplet'])
+    suite,_=appliquer(d,g,coup)
+    apres=suite['players']['1']
+    assert apres['hasUsedPiAction'] and appliquer(suite,g,coup) is None and d==avant
+    if race==6:
+        for q,r in coup['lieux']:
+            def bat(etat):
+                return next(b for b in etat['map'][str(q)][str(r)]['buildings'] if b['playerId']==1)
+            assert {bat(d)['buildingId'],bat(suite)['buildingId']}=={4,9}
+            assert bat(d)['isPartOfFed']==bat(suite)['isPartOfFed']
+        assert apres['buildings']==p['buildings'] and not coup['offres']
+    elif race==8:
+        q,r=next(iter(coup['lieux']))
+        assert any(b['buildingId']==3 for b in suite['map'][str(q)][str(r)]['buildings'])
+        assert not coup['offres']
+    else:
+        assert apres['research'][coup['piste']]==p['research'][coup['piste']]+1
+        if race==11:
+            assert apres['buildings']['5']==p['buildings']['5']-1 and apres['buildings']['6']==p['buildings']['6']+1
