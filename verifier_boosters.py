@@ -68,3 +68,23 @@ suite,_=appliquer(d,'Passer',fin)
 assert fin['pv']>fin['pv_tech_passage']>0
 assert suite['players'][pid]['score']==p['score']+fin['pv']
 assert valeur(suite,pid)[0]==valeur(d,pid)[0]
+
+# Le passage échange les boosters dans cet ordre. Il clôt les tours actifs,
+# et la charge passive reste accessible dans sa phase propre.
+from copy import deepcopy
+for manche in (3,6):
+    d['board'].update(roundNum=manche,availBoosters=[3,9,13])
+    p.update(boosterId=7,hasPassed=0,power=[0,2,0,0])
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    passer=next(e for (g,_),e in effets.items() if g=='Passer')
+    suite,_=appliquer(d,'Passer',passer)
+    autre=passer['booster_suivant']
+    assert suite['players'][pid]['boosterId']==(autre or 0)
+    assert suite['board']['availBoosters']==[n for n in [3,9,13] if n!=autre]+[7]
+    assert suite['passOrder'][-1]==int(pid) and d==avant
+    assert suite['players'][pid]['score']==p['score']+passer['pv']
+    assert appliquer(suite,'Passer',passer) is None and not analyze(suite)
+    suite['gamestate']={**suite['gamestate'],'name':'stateChargePwr','args':[1]}
+    assert any(label.startswith('Charger 1') for label,_,_ in analyze(suite)['Charge passive'])

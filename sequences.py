@@ -67,10 +67,12 @@ def appliquer(position, groupe, coup):
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
         return None
-    if coup['passe'] and position['board']['roundNum'] != MANCHE_FINALE:
-        return None
     pid = str(position['gamestate']['active_player'])
     joueur = position['players'][pid]
+    if statut_adverse(joueur)=='a passé':
+        return None
+    if groupe=='Académie' and not coup['construction'] and joueur['hasUsedAcademyAction']:
+        return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
     if piste and joueur['research'][piste]>=5:
@@ -227,7 +229,20 @@ def appliquer(position, groupe, coup):
             {**s,'availArtifacts':[a for a in s['availArtifacts'] if int(a or 0)!=identifiant]}
             if s['type']==18 else s for s in flotte['ships']]}
     if coup['passe']:
-        apres['hasPassed']=1
+        suivant=coup['booster_suivant']
+        dernier=board['roundNum']==MANCHE_FINALE
+        disponibles=list(board['availBoosters'])
+        if dernier:
+            if suivant:
+                return None
+        elif suivant not in disponibles or suivant==joueur['boosterId']:
+            return None
+        else:
+            disponibles.remove(suivant)
+        if joueur['boosterId']:
+            disponibles.append(joueur['boosterId'])
+        board['availBoosters']=disponibles
+        apres.update(hasPassed=1,boosterId=suivant or 0)
     joueurs={**position['players'],pid:apres}
     for autre,offre in coup['offres'].items():
         if offre:
@@ -255,6 +270,8 @@ def appliquer(position, groupe, coup):
             return None
         if meilleur!=float('-inf'):
             chemin=tuple(chemin)+trace
+    if coup['passe']:
+        suivant['passOrder']=[*position.get('passOrder',[]),int(pid)]
     bonus=[]
     if sommet and piste==2:
         bonus.append(('statePlaceLost',{}))

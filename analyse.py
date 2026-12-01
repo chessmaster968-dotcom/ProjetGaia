@@ -75,6 +75,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     origins=[h for h,b in owned if b>=3]
     pay=payment_solver(p,fleet,avec_bols=True)
     results = defaultdict(list)
+    if d['gamestate']['name']=='statePlayerTurn' and str(p.get('hasPassed')).lower() in ('true','1'):
+        return results
     metrics=compteurs(d,pid)[1]
     booster=int(p.get('boosterId') or 0)
     compteurs_booster={**metrics, 'planètes Gaia colonisées':metrics['Gaia'],
