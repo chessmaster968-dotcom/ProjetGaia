@@ -488,3 +488,21 @@ effets={}
 analyze(case,effets,ignorer_alliances=True)
 academies=[e for (g,_),e in effets.items() if g=='Académie' and e['construction']]
 assert academies and all(e['pv_fin']==18 for e in academies)
+
+# Un ancien coup d'amélioration ne peut pas améliorer deux fois la même mine.
+case=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=case['gamestate']['active_player']
+p=case['players'][pid]
+p.update(ore=10,gold=20,knowledge=4)
+effets={}
+analyze(case,effets,ignorer_alliances=True)
+option=next(e for (g,_),e in effets.items() if g=='Amélioration')
+suite,_=appliquer(case,'Amélioration',option)
+assert appliquer(suite,'Amélioration',option) is None
+for j in case['players']:
+    if j!=pid:
+        case['players'][j]['hasPassed']=1
+options={l:{'score':10} for (g,l),e in effets.items() if g=='Recherche' and e['piste'] in (3,6)}
+assert len(options)==2
+arbre=chercher(case,{'Recherche':options})
+assert {seq['coup'] for seq in arbre['sequences']}==set(options)

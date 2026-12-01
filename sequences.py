@@ -79,6 +79,14 @@ def appliquer(position, groupe, coup):
         return None
     if sommet and any(p['research'][piste]==5 for p in position['players'].values()):
         return None
+    technologie=coup['tech']
+    if technologie:
+        possedees={tid for tuile in joueur['techs'] for tid in (tuile['techId'],tuile.get('coveredTechId'))}
+        if technologie in possedees:
+            return None
+        if coup['cover'] and (technologie not in position['board']['advTechs'] or not any(
+            t['techId']==coup['cover'] and not t.get('isCovered') for t in joueur['techs'])):
+            return None
     a_retourner=int(sommet)+int(bool(coup['cover']))
     if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
         return None
@@ -171,6 +179,16 @@ def appliquer(position, groupe, coup):
         pieces = [dict(b) for b in case['buildings']]
         piece = next((b for b in pieces if str(b['playerId'])==pid),None)
         ancien = piece['buildingId'] if piece else 0
+        if not perdue and not joueur['buildings'][str(batiment)]:
+            return None
+        if batiment==4 and (ancien not in (0,2) or ancien==2 and case['planetType']!=8):
+            return None
+        if batiment!=4:
+            sources={5:(6,) if groupe=='Institut Firaks' else (4,),
+                     6:(5,),7:(5 if joueur['raceId']==12 else 6,),
+                     8:(5 if joueur['raceId']==12 else 6,),9:(6 if joueur['raceId']==12 else 5,)}
+            if ancien not in sources[batiment] or case['planetType']==10:
+                return None
         if ancien==2:
             apres['numAvailGaiaformers']+=1
         if piece is None:
@@ -391,7 +409,9 @@ def chercher(position, notes):
         effet=effets.get((groupe,label))
         if not effet or effet['passe']:
             continue
-        signature=(groupe,effet.get('anneau'),effet.get('vaisseau'),effet['construction'],effet['artefact'],effet['action'],effet['tech_utilisee'])
+        signature=(groupe,effet['anneau'],effet['vaisseau'],effet['construction'],effet['cible'],
+                   effet['artefact'],effet['action'],effet['tech_utilisee'],effet['piste'],
+                   effet['tech'],effet['cover'],effet['tuile'],effet['lieux'])
         if signature in signatures:
             continue
         applique=appliquer(position,groupe,effet)

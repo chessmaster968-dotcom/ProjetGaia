@@ -171,3 +171,24 @@ analyze(d,effets,ignorer_alliances=True)
 academies={c['construction'][1]:c for (g,_),c in effets.items() if g=='Académie' and c['tech']==1}
 assert academies[8]['gains']=={'minerai':1,'qic':2}
 assert academies[7]['gains']=={'minerai':3}
+
+# Une projection ancienne ne permet pas de reprendre une technologie déjà acquise,
+# même si elle est depuis recouverte, ou une tuile avancée prise par un adversaire.
+d=deepcopy(phase)
+d['players'][pid]['techs']=[]
+effets={}
+analyze(d,effets)
+option=next(e for e in effets.values() if e['tech']==42)
+suite,_=appliquer(d,'Technologie',option)
+assert appliquer(suite,'Technologie',option) is None
+suite['players'][pid]['techs']=[{'techId':13,'coveredTechId':42,'isCovered':0,'isActionUsed':0}]
+assert appliquer(suite,'Technologie',option) is None
+d['board']['advTechs'][0]=13
+p=d['players'][pid]
+p['techs']=[{'techId':9,'isCovered':0,'isActionUsed':0}]
+p['fedTiles']=[{'fedTokenId':4,'isGreen':1}]
+effets={}
+analyze(d,effets)
+avancee=next(e for e in effets.values() if e['tech']==13)
+d['board']['advTechs'][0]=0
+assert appliquer(d,'Technologie',avancee) is None
