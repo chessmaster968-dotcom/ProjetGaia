@@ -1,7 +1,7 @@
 {
-  "version": 16,
+  "version": 17,
   "date": "2026-12-02",
-  "base_commit": "0eae99f230ea0e93f86e8061fb4d8d2ee51b56a9",
+  "base_commit": "3c07a9832358a143999d454feccab0a3228d146d",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1732,12 +1732,12 @@
     {
       "id": "R-191",
       "domain": "Transitions et simulation",
-      "title": "Alliances au deuxième coup après un anneau Moweyds, une amélioration ou une nouvelle mine",
+      "title": "Alliances réalisables au deuxième coup après une construction, une station ou un gain de ressources",
       "source": "base et extension",
-      "code": "sequences.py",
-      "test": "verifier.py",
-      "status": "ecart",
-      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée. Un test compare la transformation d’une mine libre en comptoir à celle d’une mine déjà alliée, et vérifie la déduction du gain déjà compté. Une mine qui porte la puissance à sept permet de simuler une alliance au deuxième coup si le satellite est payable, y compris par conversion d’un minerai restant. Le test écarte aussi une mine isolée et le cas sans jeton ni conversion possible. La pose d’une station Ivits et les autres premiers coups restent à couvrir."
+      "code": "sequences.py;plans.py;factions.py",
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Tests Ivits : station faisant passer de 6 à 7, liaison gratuite ou satellite à 1 QIC, impossibilité sans paiement, agrandissement du réseau de 13 à 14. Acquisition du QIC nécessaire par l’académie sans changement de carte. Rejeu avec un rival qui prend la dernière tuile. Anneau Moweyds, amélioration, mine et absence de double comptage également contrôlés dans verifier.py. La sélection des trajets du classement reste bornée (R-109)."
     },
     {
       "id": "R-192",
