@@ -1,7 +1,7 @@
 {
-  "version": 4,
+  "version": 5,
   "date": "2026-12-02",
-  "base_commit": "7dd0bef441f1928d0903c4138e45cb93922f0fca",
+  "base_commit": "80d3594800b827b0db4613ad37e193141876422c",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1867,6 +1867,16 @@
       "test": "verifier_tempo.py",
       "status": "test_identifie",
       "evidence": "Tests exécutés le 2 décembre 2026 : dernier joueur actif, concurrence pour les boosters, meilleur repli rendu par un adversaire, première place et action de puissance disputées, dernière manche et pouvoir déjà utilisé. Les notes et le risque sont des estimations stratégiques."
+    },
+    {
+      "id": "R-207",
+      "domain": "Transitions et simulation",
+      "title": "Passer en premier pour protéger une ouverture disputée à la manche suivante",
+      "source": "base et extension",
+      "code": "report.py;notation.py",
+      "test": "verifier_tempo.py",
+      "status": "test_identifie",
+      "evidence": "Tests exécutés le 2 décembre 2026 avec et sans anneau Moweyds. Action de puissance, repli, sommet après revenus, adversaire sans alliance verte, place déjà prise et dernière manche. Heuristique : 50 % de la perte face à un seul coup adverse sur le plateau projeté."
     }
   ]
 }
