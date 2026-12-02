@@ -1,7 +1,7 @@
 {
-  "version": 17,
+  "version": 18,
   "date": "2026-12-02",
-  "base_commit": "3c07a9832358a143999d454feccab0a3228d146d",
+  "base_commit": "5ad9da142f3eae1f77f091a408b674d8205bdd26",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1742,11 +1742,12 @@
     {
       "id": "R-192",
       "domain": "Transitions et simulation",
-      "title": "Simulation bornée à dix premiers coups et douze suites",
+      "title": "Couverture des premiers coups et des actions personnelles de fin de plan",
       "source": "base et extension",
-      "code": "sequences.py",
-      "test": "",
-      "status": "ecart"
+      "code": "plans.py;comparer_positions.py;lecteur.js;index.html",
+      "test": "verifier_plans.py",
+      "status": "test_identifie",
+      "evidence": "Mode rapide par défaut. Le mode élargi compare toutes les actions personnelles générées en fin de plan. Tests du maximum obtenu, des compteurs, du filtre et des choix des Briconautes. Les réponses adverses, certains placements et les paiements restent bornés."
     },
     {
       "id": "R-193",
