@@ -520,18 +520,17 @@ def anticiper(position, notes):
             if essai:
                 gain = sum(valeur(essai[0],pid))-avant
                 risque = min((menaces.get(c,1) for c in e['conflits']),default=1)
-                resultat.append((gain,risque))
+                resultat.append((gain,risque,g,l,e))
             if len(signatures)>=ANTICIPATION_SUITE_MAX:
                 break
         return resultat
 
-    # Les alliances restent valorisées par notation.py, sans relancer leur
-    # recherche combinatoire pour chaque deuxième coup.
     initial = options(position, alliances=True)
     reference = suites(position, {cle:e for cle,e in initial.items() if not e['alliance']})
     if reference is None:
         return {'coups': [], 'limite': True, 'selection': 0}
-    base = max((gain for gain,_ in reference),default=0)
+    base = max((suite[0] for suite in reference),default=0)
+    base_alliance = None
     classement = sorted(((n.get('priorite',n['score']),g,l,n)
                         for g,variantes in notes.items() for l,n in variantes.items()),
                         key=lambda item:-item[0])
@@ -556,10 +555,29 @@ def anticiper(position, notes):
         if not essai:
             continue
         apres = essai[0]
-        candidats = suites(apres, options(apres))
+        effets = options(apres, alliances=bool(e['anneau']))
+        ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
+        candidats = suites(apres, ordinaires)
         if candidats is None:
             break
-        bonus = max((bonus_anticipation(gain,base,risque,n.get('delta_suite',0))
-                     for gain,risque in candidats),default=0)
-        coups.append({'groupe':g,'coup':l,'bonus':bonus})
+        deja = n.get('delta_suite',0)
+        bonus = max((bonus_anticipation(gain,base,risque,deja)
+                     for gain,risque,*_ in candidats),default=0)
+        resultat = {'groupe':g,'coup':l,'bonus':bonus}
+        if e['anneau']:
+            # Comparer les alliances au même horizon avant et après l'anneau.
+            if base_alliance is None:
+                disponibles = suites(position,{cle:c for cle,c in initial.items() if c['alliance']})
+                if disponibles is None:
+                    break
+                base_alliance = max([base]+[suite[0] for suite in disponibles])
+            alliances = suites(apres,{cle:c for cle,c in effets.items() if c['alliance']})
+            if alliances is None:
+                break
+            if alliances:
+                gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
+                supplement = bonus_anticipation(gain,base_alliance,risque,deja)
+                resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'bonus':supplement}
+                resultat['bonus'] = max(bonus,supplement)
+        coups.append(resultat)
     return {'coups':coups,'limite':expire(),'selection':len(selection)}

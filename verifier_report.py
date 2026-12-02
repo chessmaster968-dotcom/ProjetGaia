@@ -17,7 +17,14 @@ d['board']['lostFleet']['ships']=[]
 original=deepcopy(d)
 _,notes=noter(d,[])
 passage=next(iter(notes['Passer'].values()))
-assert passage['report_passage']['ecart']==2 and passage['priorite']>passage['score']
+assert any(n.get('report',{}).get('ecart')==2 for n in notes['Recherche'].values())
+assert 'report_passage' not in passage and passage['priorite']==passage['score']
+plus_de_science=deepcopy(d)
+plus_de_science['players'][pid]['knowledge']=5
+_,notes_avec_marge=noter(plus_de_science,[])
+passage_avec_marge=next(iter(notes_avec_marge['Passer'].values()))
+assert passage_avec_marge['report_passage']['ecart']==2
+assert passage_avec_marge['priorite']>passage_avec_marge['score']
 assert original==d
 effets={}
 analyze(d,effets)

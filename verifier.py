@@ -428,6 +428,32 @@ assert not case['map']['1']['0']['buildings'][0].get('hasRing')
 assert any(v['etapes'][-1]['groupe']=='Alliance sans satellite'
            for t in chercher(case,{groupe:{bon:anneaux[bon]}})['sequences'] for v in t['variantes'])
 
+# R-191 : même pose, même trajet, un seul jeton de différence.
+from sequences import anticiper
+case['map']={str(q):{'0':h} for q,h in enumerate([
+    hexagone(0,1,[(pid,9)]),hexagone(1),hexagone(2,1,[(pid,5)])])}
+for jetons in (1,0):
+    p['power']=[0,jetons,0,0]
+    _,notes=noter(case,[])
+    label=next(l for l in notes[groupe] if '(2, 0)' in l)
+    note=notes[groupe][label]
+    def approfondir(n):
+        resultat=anticiper(case,{groupe:{label:n}})
+        assert not resultat['limite']
+        return resultat['coups'][0]
+    choix=approfondir(note)
+    if jetons:
+        alliance=choix['alliance']
+        assert alliance['jetons']==1 and 'satellites (1, 0)' in alliance['coup']
+        assert 'tuile 1' in alliance['coup']
+        brut=approfondir({**note,'delta_suite':0})['alliance']['bonus']
+        assert brut>0 and note['delta_suite']>0
+        assert alliance['bonus']==round(max(0,brut-note['delta_suite']),2)
+        assert choix['bonus']==alliance['bonus']
+    else:
+        assert 'alliance' not in choix
+print('R-191 : anneau, alliance, coût du satellite et bonus marginal vérifiés.')
+
 # Tuile du jeu de base, illustrée p. 3 : six crédits à chaque perception.
 case=json.loads(Path(__file__).with_name('coup61.json').read_text())
 pid=case['gamestate']['active_player']
