@@ -125,7 +125,7 @@ def meilleure_ouverture(position,pid,cibles_accessibles):
             personnels.append((groupe,label,coup))
         elif groupe in ('Amélioration','Laboratoire','Mine ordinaire','Académie'):
             c,o,k,q,*_=coup['cout']
-            estimation=coup['pv']+coup['pv_fin']+coup['recherche']-.3*c-.75*o-.8*k-1.1*q
+            estimation=coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-.3*c-.75*o-.8*k-1.1*q
             constructions.append((estimation,groupe,label,coup))
     for groupe,label,coup in personnels+[item[1:] for item in sorted(constructions,key=lambda x:-x[0])[:4]]:
         resultat=appliquer(position,groupe,coup)
@@ -359,7 +359,7 @@ def renoncement(position,details,notes,cibles_accessibles):
             if not cle2 or cle2==cle or c2['incomplet']:
                 continue
             cr,o,k,q,pw,tokens,_=c2['cout']
-            rapide=c2['pv']+c2['pv_fin']+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
+            rapide=c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
             candidats.append((rapide,g2,l2,c2))
         for _,g2,l2,c2 in sorted(candidats,key=lambda x:-x[0])[:MAX_RENONCEMENT_SUITES]:
             if expire():

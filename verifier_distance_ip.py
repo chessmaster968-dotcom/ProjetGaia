@@ -40,3 +40,24 @@ assert all(n['placement_initial'] for n in choix.values())
 assert choix['Institut (0, 0)']['score']>choix['Institut (4, 0)']['score']
 assert choix['Institut (0, 0)']['potentiel_ip']['batiment']=='planète à coloniser'
 print('Distance IP : placement initial, préparation en manche 2, académie existante et objectif absent vérifiés.')
+
+from objectifs import distribution_distance, valeur_distance
+
+# Un laboratoire à portée 1 et une mine à portée 4 avant le coup.
+position=deepcopy(source)
+position['board']['roundNum']=4
+position['map']={str(q):{'0':case(q,bat)} for q,bat in [(0,9),(1,6),(4,4)]}
+avant=distribution_distance(position,pid)
+assert dict(avant).keys()=={0,1,4}
+position['map']['1']['0']['buildings'][0]['buildingId']=7
+apres=distribution_distance(position,pid)
+assert dict(apres).keys()=={1,4}
+def gain(rival):
+    adversaires={'rival':((rival,1),),'neutre':((8,1),)}
+    return valeur_distance({pid:apres,**adversaires},pid)-valeur_distance({pid:avant,**adversaires},pid)
+assert 0 < gain(4) < gain(1) < 12
+assert valeur_distance({pid:((8,1),),'neutre':((8,1),),'rival':((9,1),)},pid)==9
+position['board']['roundNum']=6
+position['players'][pid]['hasPassed']=1
+assert distribution_distance(position,pid)==((1,1),)
+print('Potentiel propre, progression adverse, égalité avec le neutre et distance acquise après passage final vérifiés.')

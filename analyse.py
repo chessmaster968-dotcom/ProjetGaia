@@ -15,7 +15,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement
+from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
@@ -86,6 +86,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                        +sum(b==2 for _,b in owned)}
 
     objectifs_avant=objectifs_fin(d)
+    objectif_distance=next((o for o in objectifs_avant if o['id']==8),None)
+    scenarios=scenarios_distance(d,objectif_distance['compteurs']) if objectif_distance else []
+    moyenne_distance = valeur_distance(scenarios, pid) if scenarios else 0
     objectifs_cache={}
     carte_par_coord={(h['q'],h['r']):h for h in cells}
     coord_institut=next(((h['q'],h['r']) for h,b in owned if b==9),None)
@@ -95,7 +98,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if cle in objectifs_cache:
             return objectifs_cache[cle]
         if not any(cle):
-            return '',0
+            return '',0,0,None
         carte=dict(d['map'])
         for xy in set(coordonnees+satellites):
             h=carte_par_coord[xy]
@@ -132,16 +135,24 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         apres=compteurs({**d,'map':carte,'players':joueurs},pid)[0]
         effets=[]
         total=0
+        correction_distance=0
+        projection_distance=None
         for objectif in objectifs_avant:
             scores=objectif['compteurs']
             valeur=apres[objectif['id']]
+            points=0
             if valeur!=scores[pid]:
                 points=classement({**scores,pid:valeur}, objectif['id'])[pid]-objectif['pv'][pid]
                 total+=points
                 effets.append(f"{objectif['objectif']} {scores[pid]} → {valeur} ({points:+d} PV)")
+            if objectif['id']==8 and (construction or echange):
+                distribution=distribution_distance({**d,'map':carte},pid)
+                moyenne_apres=valeur_distance({**scenarios,pid:distribution},pid)
+                projection_distance=(round(moyenne_distance,2),round(moyenne_apres,2))
+                correction_distance=round(moyenne_apres-moyenne_distance-points,4)
         texte=' · Objectifs finaux : '+', '.join(effets) if effets else ''
-        objectifs_cache[cle]=(texte,total)
-        return texte,total
+        objectifs_cache[cle]=(texte,total,correction_distance,projection_distance)
+        return objectifs_cache[cle]
 
     def voisinage(h):
         offres = {}
@@ -349,7 +360,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if nature is None:
                     nature=(4 if events.get('mine') else 5 if events.get('comptoir')
                             else 6 if events.get('laboratoire') else 9 if events.get('académie ou institut') else None)
-            impact,pv_fin=impact_objectifs(nature,lieux,satellites,artefact,echange)
+            impact,pv_fin,correction_distance,projection_distance=impact_objectifs(nature,lieux,satellites,artefact,echange)
             label+=impact
             if projections is not None:
                 conflits=[]
@@ -371,7 +382,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'pv':vp+pv_action+bonus,
                     'bonus_manche':bonus_manche(board,events),
                     'bonus_suivant':bonus_manche({**board,'roundNum':board['roundNum']+1},events),
-                    'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'recherche':4*int(bool(track) and p['research'][track]>=2),
+                    'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'correction_distance':correction_distance,'projection_distance':projection_distance,'recherche':4*int(bool(track) and p['research'][track]>=2),
                     'charge':charge,'jetons_i':nouveaux_jetons,'jetons_iii':nouveaux_jetons_iii,
                     'pierre_gaia':pierre_gaia,'gains':ressources,'lieux':frozenset(lieux+satellites),
                     'vaisseau':vaisseau,'anneau':anneau,'satellites':satellites,'artefact':artefact_id,'alliance':group in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'),

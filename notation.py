@@ -105,7 +105,7 @@ def noter(position, diagnostics, coups_disponibles=None):
     poids_fin = (manche+2)/8
 
     def points(coup):
-        return coup['pv'] + poids_fin*(coup['pv_fin'] + coup['recherche'])
+        return coup['pv'] + poids_fin*(coup['pv_fin'] + coup.get('correction_distance',0) + coup['recherche'])
 
     @lru_cache(maxsize=384)
     def paiements(reserve, cout, gaia, nombre, garder_pierre=False):
@@ -174,7 +174,7 @@ def noter(position, diagnostics, coups_disponibles=None):
             # créditée une seconde fois dans cette projection à carte fixe.
             credit = points(coup)
             if premier is not None and not reference:
-                credit -= poids_fin*int(not (premier['amelioration'] and coup['alliance']))*min(max(0,coup['pv_fin']),max(0,premier['pv_fin']))
+                credit -= poids_fin*int(not (premier['amelioration'] and coup['alliance']))*min(max(0,coup['pv_fin']+coup.get('correction_distance',0)),max(0,premier['pv_fin']+premier.get('correction_distance',0)))
             if credit<=0:
                 continue
             for _,fin in paiements(reserve,coup['cout'],False,1):
@@ -201,7 +201,7 @@ def noter(position, diagnostics, coups_disponibles=None):
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
                 credits_retenus = apres.credits
-                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'],
+                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'], 'correction_distance':coup.get('correction_distance',0), 'projection_distance':coup.get('projection_distance'),
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'ressources_reference':round(estimation.ressources_reference(apres)-estimation.ressources_reference(depart),2),
                            'correction_ressources':round(estimation.correction_ressources(depart,apres),2),
@@ -217,8 +217,10 @@ def noter(position, diagnostics, coups_disponibles=None):
         if meilleur is not None:
             if cle[0]=='Institut' and coup['construction'] and coup['construction'][0] in potentiel:
                 info=potentiel[coup['construction'][0]]
-                meilleur['potentiel_ip']=info
-                meilleur['score']=round(meilleur['score']+info['bonus'],2)
+                avant,apres = coup.get('projection_distance') or (0,0)
+                complement = max(0, info['bonus']-poids_fin*max(0,apres-avant))
+                meilleur['potentiel_ip']={**info,'complement':complement}
+                meilleur['score']=round(meilleur['score']+complement,2)
             projection=tresorerie(position,joueur,coup,credits_retenus,cle[0])
             if projection:
                 meilleur['tresorerie']=projection
@@ -268,7 +270,7 @@ def evaluer_urgence(position, notes):
                 cibles_accessibles.update(coup['conflits'])
                 c,o,k,q,pw,tokens,_ = coup['cout']
                 cout = 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-                valeur = (coup['pv']+coup['recherche']+coup['pv_fin']-cout
+                valeur = (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
                           + 0.4*sum(coup['gains'].values()))
                 rang.append((label,coup,valeur,preparation=='direct'))
         rang.sort(key=lambda option: -option[2])

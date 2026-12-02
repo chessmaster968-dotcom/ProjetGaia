@@ -1,6 +1,8 @@
 """Règles des objectifs et technologies. Les identifiants sont ceux de BGA."""
 import json
 import sys
+from functools import lru_cache
+from itertools import product
 from factions import NAMES
 from pathlib import Path
 
@@ -157,6 +159,68 @@ def classement(values,objectif=None):
     return {p:0 if objectif==8 and v==0 else sum(prizes[rank:rank+ties])//ties for p,v in values.items()
             for rank in [sum(other>v for other in values.values())]
             for ties in [list(values.values()).count(v)]}
+
+def distribution_distance(position, pid):
+    """Meilleure paire sur les sites occupés, selon le budget de constructions restant."""
+    joueur = position['players'][pid]
+    bescod = joueur['raceId'] == 12
+    structures = []
+    for row in position['map'].values():
+        for h in row.values():
+            for piece in h['buildings']:
+                bat = piece['buildingId']
+                if str(piece['playerId']) != pid or bat < 4:
+                    continue
+                partage = joueur['raceId'] == 2 and any(str(b['playerId']) != pid and b['buildingId'] >= 4 for b in h['buildings'])
+                if bat in (7, 8, 9) or (not partage and h['planetType'] != 10):
+                    structures.append((h['q'], h['r'], bat))
+    ip = {9: 0}
+    if not any(b == 9 for _, _, b in structures):
+        ip.update({6: 1, 5: 2, 4: 3} if bescod else {5: 1, 4: 2})
+    academie = {7: 0, 8: 0}
+    if sum(b in (7, 8) for _, _, b in structures) < 2:
+        academie.update({5: 1, 4: 2} if bescod else {6: 1, 5: 2, 4: 3})
+    maxima = [0] * 6
+    for q, r, b in structures:
+        if b not in ip:
+            continue
+        for x, y, a in structures:
+            if a in academie and (q, r) != (x, y):
+                k = ip[b] + academie[a]
+                maxima[k] = max(maxima[k], abs(q-x), abs(r-y), abs(q-x+r-y))
+    manche = position['board']['roundNum']
+    actif = str(joueur.get('hasPassed')).lower() not in ('1', 'true')
+    horizon = min(1, (6-manche)/2 + (0.25 if actif else 0))
+    chances = [1] + [horizon*t for t in (.8, .5, .25, .12, .05)] + [0]
+    options = {}
+    distance = 0
+    for k, valeur in enumerate(maxima):
+        distance = max(distance, valeur)
+        poids = chances[k] - chances[k+1]
+        if poids:
+            options[distance] = options.get(distance, 0) + poids
+    return tuple(options.items())
+
+
+def scenarios_distance(position, scores):
+    return {j: distribution_distance(position, j) if j in position['players'] else ((v, 1),)
+            for j, v in scores.items()}
+
+
+@lru_cache(maxsize=2048)
+def _esperance_distance(propre, rivaux):
+    total = 0
+    for issue in product(propre, *rivaux):
+        valeurs = {i: d for i, (d, _) in enumerate(issue)}
+        poids = 1
+        for _, probabilite in issue:
+            poids *= probabilite
+        total += poids * classement(valeurs, 8)[0]
+    return total
+
+
+def valeur_distance(scenarios, pid):
+    return _esperance_distance(scenarios[pid], tuple(v for j, v in scenarios.items() if j != pid))
 
 NEUTRAL = (0,10,11,5,4,6,8,3,8,3)
 

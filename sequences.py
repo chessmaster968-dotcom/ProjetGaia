@@ -8,7 +8,7 @@ from factions import poser_anneau
 from evaluation import Evaluation
 from boosters import points_passage
 from conversions import Conversions, Reserve
-from objectifs import objectifs_fin, compteurs, EFFETS, gains_technologie
+from objectifs import scenarios_distance, valeur_distance, objectifs_fin, compteurs, EFFETS, gains_technologie
 from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
@@ -40,7 +40,13 @@ def valeur(position, pid):
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
-    objectifs = sum(obj['pv'][pid] for obj in objectifs_fin(position))
+    objectifs=0
+    for obj in objectifs_fin(position):
+        if obj['id']==8:
+            scenarios=scenarios_distance(position,obj['compteurs'])
+            objectifs+=valeur_distance(scenarios,pid)
+        else:
+            objectifs+=obj['pv'][pid]
     poids = (manche+2)/8
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
@@ -367,7 +373,7 @@ def chercher(position, notes):
             return 0
         c,o,k,q,pw,tokens,_=coup['cout']
         cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-        return coup['pv']+coup['pv_fin']+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+        return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
 
     def choisir(etat, joueur, menace=None, alliances=False):
         candidats_joueur=candidats(etat,joueur,alliances)
@@ -485,7 +491,7 @@ def anticiper(position, notes):
 
     def estimation(e):
         c,o,k,q,pw,tokens,_ = e['cout']
-        return e['pv']+e['pv_fin']+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+        return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
 
     def options(etat, alliances=False):
         effets = {}
@@ -573,7 +579,7 @@ def anticiper(position, notes):
         for gain,risque,_,_,suite in candidats:
             recouvrement=0
             if n.get('potentiel_ip') and suite['construction'] and suite['construction'][1] in (7,8):
-                recouvrement=min(n['potentiel_ip']['bonus'],max(0,suite['pv_fin'])*(position['board']['roundNum']+2)/8)
+                recouvrement=min(n['potentiel_ip'].get('complement', n['potentiel_ip']['bonus']),max(0,suite['pv_fin']+suite.get('correction_distance',0))*(position['board']['roundNum']+2)/8)
             bonus=max(bonus,round(bonus_anticipation(gain,base,risque,deja)-recouvrement,2))
         resultat = {'groupe':g,'coup':l,'bonus':bonus}
         if examiner_alliances:
