@@ -1,7 +1,7 @@
 {
   "version": 4,
   "date": "2026-12-02",
-  "base_commit": "839005fdf78347749ac560652b225e27af4e7ef4",
+  "base_commit": "7dd0bef441f1928d0903c4138e45cb93922f0fca",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1725,12 +1725,12 @@
     {
       "id": "R-191",
       "domain": "Transitions et simulation",
-      "title": "Alliances au deuxième coup après un anneau Moweyds ou une amélioration de bâtiment",
+      "title": "Alliances au deuxième coup après un anneau Moweyds, une amélioration ou une nouvelle mine",
       "source": "base et extension",
       "code": "sequences.py",
       "test": "verifier.py",
       "status": "ecart",
-      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée. Un test compare la transformation d’une mine libre en comptoir à celle d’une mine déjà alliée, et vérifie la déduction du gain déjà compté. Les autres premiers coups, dont la pose d’une nouvelle mine, restent à couvrir."
+      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée. Un test compare la transformation d’une mine libre en comptoir à celle d’une mine déjà alliée, et vérifie la déduction du gain déjà compté. Une mine qui porte la puissance à sept permet de simuler une alliance au deuxième coup si le satellite est payable, y compris par conversion d’un minerai restant. Le test écarte aussi une mine isolée et le cas sans jeton ni conversion possible. La pose d’une station Ivits et les autres premiers coups restent à couvrir."
     },
     {
       "id": "R-192",
