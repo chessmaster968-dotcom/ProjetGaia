@@ -1,7 +1,7 @@
 {
-  "version": 12,
+  "version": 13,
   "date": "2026-12-02",
-  "base_commit": "dac7248cd1d508d7a224689688ad7d48d30ac9ff",
+  "base_commit": "8b0448cc8b42703ff47e984d76603d657c38c51f",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1947,6 +1947,16 @@
       "test": "verifier_traces.py",
       "status": "test_identifie",
       "evidence": "Export 15, manche 3 : 50 premiers coups. Mine Gaia (1, −4) puis booster 9 et ouverture via Rébellion à 9,69 contre 6,24 pour le passage immédiat. Contrôle du rejeu, des réponses adverses, du paiement et de la manche de clôture des plans."
+    },
+    {
+      "id": "R-215",
+      "domain": "Transitions et simulation",
+      "title": "Choix du paiement selon les actions encore accessibles avant le passage",
+      "source": "base et extension",
+      "code": "plans.py;sequences.py;conversions.py;index.html",
+      "test": "verifier_traces.py",
+      "status": "test_identifie",
+      "evidence": "Export 15 avec --navigation : charge donnant 4 puissances après paiement direct. Comparaison des suites à 2 minerais et 2 connaissances après les réponses adverses. Rejeu du paiement, des actions intermédiaires, du passage et de la position finale. Recherche bornée à quatre soldes de départ et six familles pour le tour supplémentaire."
     }
   ]
 }
