@@ -1,7 +1,7 @@
 {
-  "version": 13,
+  "version": 14,
   "date": "2026-12-02",
-  "base_commit": "8b0448cc8b42703ff47e984d76603d657c38c51f",
+  "base_commit": "2e25be104eaef75222fecddcbe588c506ca01f2d",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -989,8 +989,9 @@
       "title": "Exhaustivité des trajets de satellites malgré plafond de recherche",
       "source": "base et extension",
       "code": "factions.py",
-      "test": "",
-      "status": "ecart"
+      "test": "verifier_alliances.py",
+      "status": "ecart",
+      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond."
     },
     {
       "id": "R-110",
@@ -998,8 +999,9 @@
       "title": "Minimalité des satellites",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Deux groupes : liaison de sept satellites, détour forcé de huit, routes équivalentes, budget insuffisant et bloc déjà suffisant. Contrôle complémentaire sur 128 petites cartes par énumération indépendante."
     },
     {
       "id": "R-111",
@@ -1007,8 +1009,9 @@
       "title": "Vaisseau reliant deux groupes",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Cases des quatre vaisseaux (15 à 18) : le trajet traverse exclusivement des cases autorisées, les vaisseaux imposent un détour."
     },
     {
       "id": "R-112",
@@ -1016,8 +1019,9 @@
       "title": "Passage par champ d’astéroïdes",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Astéroïde libre (type 11) sur le trajet direct : il faut contourner la case avec un satellite supplémentaire."
     },
     {
       "id": "R-113",
@@ -1025,8 +1029,9 @@
       "title": "Exclusion des bâtiments adverses",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Planète occupée par un bâtiment adverse sur le trajet direct : les variantes contournent cette case."
     },
     {
       "id": "R-114",
@@ -1042,9 +1047,10 @@
       "domain": "Alliances",
       "title": "Choix multiples de tuiles et stock épuisé",
       "source": "base et extension",
-      "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "analyse.py;sequences.py",
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Deux tuiles en réserve et une épuisée. La pose débite uniquement le stock choisi ; la tuile d’un vaisseau est accessible après exploration et retirée de ce vaisseau après usage."
     },
     {
       "id": "R-116",
