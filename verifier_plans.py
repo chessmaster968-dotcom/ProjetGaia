@@ -15,7 +15,7 @@ analyze(position,effets)
 g,l=next(cle for cle,e in effets.items() if not e['passe'] and jouer(position,cle[0],e))
 apres=jouer(position,g,effets[g,l])
 vus=[]
-def reponse(etat,j):
+def reponse(etat,j,**options):
     assert etat.get('trace',[])==vus
     vus.append(j)
     return 0,{**activer(etat,j),'trace':list(vus)},j
@@ -54,3 +54,37 @@ if len(sys.argv)>1:
     stocks=[l['puissance_alliance'] for l in lignes if 'puissance_alliance' in l]
     assert any(p['bols']==[0,0,2] and p['acces'][0]==5 for p in stocks)
     assert any(p['bols']==[2,0,2] and p['acces'][0]==4 for p in stocks)
+
+# Sur le coup témoin, vérifier le meilleur choix large contre une énumération indépendante.
+from plans import LARGEUR, evaluation, meilleure_action
+from actions import identifiant
+temoin=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=str(temoin['gamestate']['active_player'])
+effets={}
+analyze(temoin,effets)
+oracle={}
+for (g,l),e in effets.items():
+    fin=jouer(temoin,g,e,LARGEUR)
+    if fin is not None:
+        oracle[identifiant(g,e)]=evaluation(fin,pid)
+def explorer(position,large,filtre=None):
+    couverture=dict(generees=0,essayees=0,simulees=0)
+    variantes=[]
+    choix=meilleure_action(position,pid,filtre=filtre,alternatives=variantes,toutes=large,couverture=couverture)
+    return choix,couverture,variantes
+rapide,cr,_=explorer(temoin,False)
+large,cl,variantes=explorer(temoin,True)
+assert cr['essayees']<cr['generees']==len(effets) and len(effets)>12
+assert cl==dict(generees=len(effets),essayees=len(effets),simulees=len(oracle))
+assert {s['derniere_action']['id']:v for v,s,_ in variantes}==oracle
+assert large[0]==max(oracle.values())>=rapide[0]
+passe,mesure,_=explorer(temoin,True,lambda e:e['passe'])
+assert passe and mesure['essayees']==mesure['generees']==sum(e['passe'] for e in effets.values())
+# Le bonus de bricolage est un choix préalable : chaque paire tuile/action compte.
+from copy import deepcopy
+brico=deepcopy(temoin)
+brico['players'][pid].update(raceId=15,terraBoard=[1,2,3],activeTinkerTokenId=0,remainingTinkerTokens=[1,2])
+_,mesure,variantes=explorer(brico,True,lambda e:e['passe'])
+assert {s['derniere_action']['tuile_bricolage'] for _,s,_ in variantes}=={1,2}
+assert mesure['essayees']==mesure['generees']==mesure['simulees']==len(variantes)
+print('Suites rapides et élargies, comptage, filtre et choix des Briconautes vérifiés.')

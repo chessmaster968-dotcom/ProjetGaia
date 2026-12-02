@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions'].map(async name => {
-    const response = await fetch(name + '.py?v=alliances-suite-1');
+    const response = await fetch(name + '.py?v=suites-personnelles-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -48,6 +48,7 @@ resultats.extend(sat for _,sat in routes)
     }
     if(data?.type==='sequences'){
       try {
+        py.globals.set('toutes_suites',data.toutesSuites===true);
         let lot=[],dernier=0;
         py.globals.set('publier_plan',(texte,traites,total)=>{
           lot.push(JSON.parse(texte));
@@ -56,7 +57,7 @@ resultats.extend(sat for _,sat in routes)
             lot=[];dernier=performance.now();
           }
         });
-        py.runPython("from plans import plans_complets; plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n), effets); None");
+        py.runPython("from plans import plans_complets; plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n), effets,toutes_suites=toutes_suites); None");
       }catch(error){
         postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });
       }

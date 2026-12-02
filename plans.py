@@ -34,7 +34,7 @@ def empreinte(etat):
     return sha256(json.dumps([etat.get(k) for k in champs],sort_keys=True).encode()).hexdigest()
 
 
-def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=()):
+def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
         eligibles=range(1,4) if etat['board']['roundNum']<=3 else range(4,7)
@@ -43,7 +43,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=()):
         for t in tuiles:
             joueur={**p,'activeTinkerTokenId':t,'remainingTinkerTokens':[x for x in p['remainingTinkerTokens'] if x!=t]}
             variantes=[]
-            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles)
+            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture)
             if option:
                 for v,s,l in variantes:
                     action={**s['derniere_action'],'tuile_bricolage':t}
@@ -71,11 +71,19 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=()):
     if cibles:
         contestes=((g,l,e) for (g,l),e in tries if any(c in cibles for c in e['conflits']))
         essais.update(((g,l),e) for g,l,e in diversifier(contestes,3))
+    if toutes:
+        # Conserver la priorité du mode rapide en cas d’égalité.
+        essais.update(tries)
+    if couverture is not None:
+        couverture['generees']+=len(effets)
+        couverture['essayees']+=len(essais)
     meilleur=None
     for (g,l),e in essais.items():
         suivant=jouer(actif,g,e,LARGEUR)
         if suivant is None:
             continue
+        if couverture is not None:
+            couverture['simulees']+=1
         score=evaluation(suivant,pid)
         if alternatives is not None:
             alternatives.append((score,suivant,g+' · '+l))
@@ -100,7 +108,7 @@ def nouvelle_manche(etat,ordre):
     return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=()):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False):
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
@@ -189,7 +197,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             cloture=jouer(actif,g,e,LARGEUR)
             if cloture is None:
                 continue
-            suite=simuler(actif,pid,cloture,True)
+            suite=simuler(actif,pid,cloture,True,toutes_suites=toutes_suites)
             if 'plan' not in suite:
                 continue
             delta={k:v+avant_passage[k]-depart[k] for k,v in suite['composantes'].items()}
@@ -213,7 +221,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 if trace['id'] in vus:
                     continue
                 vus.add(trace['id'])
-                branche=simuler(actif,pid,fin,False,comparer_passage=True)
+                branche=simuler(actif,pid,fin,False,comparer_passage=True,toutes_suites=toutes_suites)
                 if 'plan' not in branche:
                     continue
                 delta={k:v+avant_passage[k]-depart[k] for k,v in branche['composantes'].items()}
@@ -228,14 +236,15 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             if meilleur is not None:
                 meilleur['suites_comparees']=essais
         return meilleur or {'raison':'Passage différé non simulable'}
-    suite=meilleure_action(etat,pid,filtre_suite) if filtre_suite else meilleure_action(etat,pid)
+    couverture=dict(generees=0,essayees=0,simulees=0)
+    suite=meilleure_action(etat,pid,filtre=filtre_suite,toutes=toutes_suites,couverture=couverture)
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
     _,fin,label=suite
-    return bilan(fin,label)
+    return dict(bilan(fin,label),couverture_suite=couverture)
 
 
-def comparer_report(position,pid,effets,lignes):
+def comparer_report(position,pid,effets,lignes,toutes_suites=False):
     board=position['board']
     manche=board['roundNum']
     if manche>=6:
@@ -268,7 +277,7 @@ def comparer_report(position,pid,effets,lignes):
                 continue
             passe=jouer(etat,g,e)
             if passe:
-                plan=simuler(etat,pid,passe,True,filtre)
+                plan=simuler(etat,pid,passe,True,filtre,toutes_suites=toutes_suites)
                 if 'plan' in plan:
                     score=plan['plan']+evaluation(etat,pid)-evaluation(position,pid)
                     variantes.append(dict(score=round(score,2),booster=e['booster_suivant'],suite=plan['suite']))
@@ -280,7 +289,7 @@ def comparer_report(position,pid,effets,lignes):
         ligne['comparaison_report']=bilan
 
 
-def plans_complets(position,notes,signaler=None,effets=None):
+def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False):
     pid=str(position['gamestate']['active_player'])
     if effets is None:
         effets={}
@@ -314,7 +323,7 @@ def plans_complets(position,notes,signaler=None,effets=None):
         for apres in etats:
             cle=(empreinte(apres),passage,prolonger,cibles)
             if cle not in cache:
-                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles)
+                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites)
             plan=cache[cle]
             essais.extend(plan.get('suites_comparees',[]))
             valeur=(plan.get('plan',float('-inf')),-len(apres['derniere_action']['paiement']))
@@ -381,7 +390,7 @@ def plans_complets(position,notes,signaler=None,effets=None):
             b=Bols.joueur(apres['players'][pid])
             modele=Evaluation.position(apres,pid)
             ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
-    comparer_report(position,pid,effets,lignes)
+    comparer_report(position,pid,effets,lignes,toutes_suites)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
     for r in classes:
@@ -397,7 +406,7 @@ def plans_complets(position,notes,signaler=None,effets=None):
         avant_suite=passage['index'] if passage else len(r['reponses'])
         for i in range(min(avant_suite,len(position['players'])-1)):
             variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
-            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()))
+            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()),toutes_suites=toutes_suites)
             if 'plan' in autre and 'joueur' in variante:
                 variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
                                       joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))

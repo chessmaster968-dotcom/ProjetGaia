@@ -112,3 +112,7 @@ Lorsque le passage arrive en tête (égalité comprise) dans la recherche à deu
 ### Tracés d’une alliance
 
 Dans le détail d’une alliance, « Comparer les tracés » cherche toutes les liaisons minimales et payables entre ses bâtiments. Sous la carte, « Explorer les tracés d’une alliance » permet aussi de sélectionner des bâtiments absents des propositions du classement. Les groupes directement adjacents et le réseau existant des Ivits sont inclus automatiquement. Le résultat indique le nombre de variantes et permet de les afficher une par une sur la carte. La recherche utilise un worker distinct et peut être annulée. Les réseaux étendus peuvent demander beaucoup de temps et de mémoire.
+
+### Largeur de recherche des suites
+
+Le classement examine tous les premiers coups générés. Le sélecteur « Actions personnelles en fin de plan » règle la comparaison du dernier coup du joueur dans chaque branche. La sélection rapide reste le réglage initial. Le mode élargi essaie chaque action générée à cet endroit, y compris à l’ouverture après passage, et conserve le même ordre de priorité en cas d’égalité. Les détails indiquent combien de variantes ont été générées, essayées et simulées. Les réponses adverses, les paiements, les placements complémentaires et le tour supplémentaire avant passage conservent leurs recherches bornées. Pour le même calcul en ligne de commande : `python comparer_positions.py --toutes-suites export.json`.

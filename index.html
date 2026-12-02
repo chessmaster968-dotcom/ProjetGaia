@@ -50,7 +50,9 @@
 <main>
 <header><nav aria-label="Navigation du projet" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><a href="index.html" aria-current="page" style="color:#fff;background:#284653;padding:8px 12px;border-radius:6px">Simulateur</a><a href="coverage.html" style="color:#a7e9da;border:1px solid #57717e;padding:8px 12px;border-radius:6px">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
 <section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
-<input id="import" type="file" accept=".json,application/json"><p id="decision" role="status"></p>
+<input id="import" type="file" accept=".json,application/json">
+<label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
+<p id="decision" role="status"></p>
 <button id="example" hidden>Revoir le coup témoin</button></section>
 <div id="witness">
 <div class="layout">
@@ -395,6 +397,10 @@ function render(){
    const dl=el('dl');
    for(const [k,v] of Object.entries(evaluation.composantes))dl.append(el('dt',noms[k]||k),el('dd',nombre.format(v)));
    explique.append(el('strong','Variation sur le plan complet'),dl,el('p','Réserve finale : '+stock(evaluation.fin)+' · '+bols(evaluation.fin)));
+   if(evaluation.couverture_suite){
+    const c=evaluation.couverture_suite;
+    explique.append(el('p','Dernière action personnelle : '+c.essayees+' / '+c.generees+' variantes générées examinées, '+c.simulees+' simulées.'));
+   }
    if(evaluation.transition_suite){
     const dernier=evaluation.transition_suite;
     explique.append(el('p','Paiement du dernier coup simulé : '+(dernier.paiement.join(' → ')||'Direct')));
@@ -605,7 +611,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=alliances-suite-1');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=suites-personnelles-1');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -651,6 +657,7 @@ byId('import').onchange=async e=>{
  byId('witness').hidden=true;byId('position').hidden=true;byId('example').hidden=false;
  const status=byId('decision');
  try{
+  const toutesSuites=byId('mode-suites').value==='toutes';
   const source=await file.text();if(version!==current)return;
   const d=JSON.parse(source),state=d.gamestate;
   if(!state||!d.players||!d.board||!d.map)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
@@ -661,7 +668,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=alliances-suite-1');
+  worker=new Worker('lecteur.js?v=suites-personnelles-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -694,7 +701,7 @@ byId('import').onchange=async e=>{
    if(state.name==='statePlayerTurn'&&rows.length){
     byId('sequences-status').hidden=false;
     byId('sequences-status').textContent='Calcul des plans et des réponses adverses…';
-    worker.postMessage({type:'sequences'});
+    worker.postMessage({type:'sequences',toutesSuites});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
    if(evaluees.length && state.name==='statePlayerTurn'){
@@ -721,6 +728,10 @@ byId('import').onchange=async e=>{
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}
 };
+byId('mode-suites').onchange=()=>{
+ const fichier=byId('import');
+ if(fichier.files.length)fichier.dispatchEvent(new Event('change'));
+};
 function afficherSequences({coups=[],traites,total,error}){
  const status=byId('sequences-status');
  status.hidden=false;
@@ -728,7 +739,7 @@ function afficherSequences({coups=[],traites,total,error}){
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=notesParId.get(c.id)??(groupe[c.coup]??={});
-  if(c.plan!==undefined)Object.assign(n,{action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
+  if(c.plan!==undefined)Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else {delete n.plan;n.raison_plan=c.raison}
  }
  const resultats=Object.values(notes).flatMap(Object.values);

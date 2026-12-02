@@ -1,22 +1,26 @@
 """Comparer les mêmes exports privés sur deux versions. Usage : python comparer_positions.py export.json ..."""
 import json
-import sys
+import argparse
 from pathlib import Path
 
 from notation import noter
 from plans import plans_complets
 
 
-def resume(position):
+def resume(position,toutes_suites=False):
     effets={}
     _,notes=noter(position,[],details=effets)
     if position['gamestate']['name']!='statePlayerTurn':
         return {'phase':position['gamestate']['name'],'choix':len(effets),'plans':[]}
-    lignes=plans_complets(position,notes,effets=effets)
+    lignes=plans_complets(position,notes,effets=effets,toutes_suites=toutes_suites)
     lignes.sort(key=lambda l:-l.get('plan',float('-inf')))
     return {'coup':position.get('notifications',{}).get('move_nbr'),'choix':len(lignes),'plans':lignes}
 
 
 if __name__ == '__main__':
-    for fichier in sys.argv[1:]:
-        print(json.dumps(resume(json.loads(Path(fichier).read_text())), ensure_ascii=False))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--toutes-suites',action='store_true',help='Évaluer chaque action personnelle générée en fin de plan')
+    parser.add_argument('exports',nargs='+',type=Path)
+    args=parser.parse_args()
+    for fichier in args.exports:
+        print(json.dumps(resume(json.loads(fichier.read_text()),args.toutes_suites), ensure_ascii=False))
