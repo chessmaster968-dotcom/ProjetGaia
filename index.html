@@ -45,6 +45,7 @@
 .rank-table tbody tr:hover{background:#203746}
 .rank-table th:last-child{width:120px}
 @media(max-width:760px){.rank-table th:last-child{width:91px}.anticipation-value{font-size:.68rem}}
+#alliance-sites{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}#alliance-sites label{white-space:nowrap}#alliance-sites input{width:auto}#alliance-numero{width:7em}.liaison{pointer-events:none}
 </style>
 <main>
 <header><nav aria-label="Navigation du projet" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><a href="index.html" aria-current="page" style="color:#fff;background:#284653;padding:8px 12px;border-radius:6px">Simulateur</a><a href="coverage.html" style="color:#a7e9da;border:1px solid #57717e;padding:8px 12px;border-radius:6px">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -63,6 +64,14 @@
 <div class="map-scroll" id="map-scroll" tabindex="0" aria-label="Faire défiler la carte">
 <svg id="map" aria-label="Carte de la partie"></svg></div>
 <div id="players" class="map-legend key"></div>
+<details id="alliance-outil" hidden><summary>Explorer les tracés d’une alliance</summary>
+<fieldset id="alliance-sites"><legend>Bâtiments à relier</legend></fieldset>
+<button type="button" id="alliance-calcul">Chercher tous les tracés minimaux</button>
+<button type="button" id="alliance-arret" hidden>Annuler la recherche</button>
+<p id="alliance-etat" role="status"></p>
+<div id="alliance-navigation" hidden><label for="alliance-numero">Tracé à afficher</label>
+<input id="alliance-numero" type="number" min="1" value="1"><span id="alliance-total"></span></div>
+<p id="alliance-trajet"></p></details>
 <p class="key"><b>Anneau doré</b> · cible du filtre actif. ▲ Mine · ■ Comptoir · ⬢ Laboratoire · ★ Institut · ▣ Académie · • Satellite. Les vaisseaux portent leurs initiales.</p>
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
@@ -95,6 +104,7 @@ function parseMoves(source){
  }
 }
 function resetBoard(){
+ preparerAlliance(null);
  rows.length=0;rings.clear();notes={};notesParId.clear();
  showMapTarget('');
  byId('urgence-info').hidden=true;
@@ -182,6 +192,7 @@ function setZoom(level){
  byId('zoom-in').disabled=zoom===3;
 }
 function drawMap(data){
+ if(positionAlliance!==data)preparerAlliance(data);
  const el=byId('map'),cells=Object.values(data.map).flatMap(Object.values);
  const grid=new Map(cells.map(h=>[h.q+','+h.r,h]));
  const targets=new Set(rows.map(r=>r.key));
@@ -241,6 +252,7 @@ function drawMap(data){
   }
   el.append(g);
  });
+ peindreTrajet();
 }
 function showMapTarget(key){
  const map=byId('map'), info=byId('map-target-info');
@@ -490,6 +502,19 @@ function render(){
    explique.append(paiements);
   }
   details.append(explique);contenu.append(details);
+  if(positionAlliance && ['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(r.group)){
+   const bouton=el('button','Comparer les tracés','target');
+   bouton.onclick=()=>{
+    const coord=texte=>Array.from(texte.matchAll(/\((-?\d+),\s*(-?\d+)\)/g),m=>m[1]+','+m[2]);
+    const [batiments,satellites='']=r.label.split(' · tuile')[0].split(' · satellites ');
+    const sites=new Set(coord(batiments));
+    for(const c of byId('alliance-sites').querySelectorAll('input'))c.checked=sites.has(c.value);
+    byId('alliance-outil').open=true;
+    byId('alliance-outil').scrollIntoView({block:'center'});
+    chercherAlliance(coord(satellites).length);
+   };
+   contenu.append(bouton);
+  }
   if(r.key){
    const target=el('button','Voir sur la carte','target');target.type='button';
    target.setAttribute('aria-pressed',String(highlighted===r.key));
@@ -536,6 +561,74 @@ const phaseLabels={statePlayerTurn:'Choisir une action principale',stateConvert:
  stateIncomeChoice:'Choisir l’ordre des revenus',stateGainTech:'Choisir une technologie',
  stateResearchAdv:'Choisir une piste de recherche',statePlaceLost:'Placer la planète perdue',
  stateExtraMineBuild:'Construire la mine bonus ou renoncer'};
+let positionAlliance=null, calculAlliance=null, trajetAlliance=null;
+function peindreTrajet(){
+ for(const n of byId('map').querySelectorAll('.liaison'))n.remove();
+ if(!trajetAlliance)return;
+ for(const [cases,couleur] of [[trajetAlliance.sites,'#ffd77a'],[trajetAlliance.satellites,'#63fff1']])for(const xy of cases){
+  const cellule=byId('map').querySelector('[data-case="'+xy.join(',')+'"]');
+  cellule?.append(svgElement('circle',{r:9,fill:'none',stroke:couleur,'stroke-width':2,class:'liaison'}));
+ }
+}
+function effacerTrajet(){
+ trajetAlliance=null;
+ for(const n of byId('map').querySelectorAll('.liaison'))n.remove();
+ byId('alliance-trajet').textContent='';
+}
+function arreterAlliance(message=''){
+ calculAlliance?.terminate();calculAlliance=null;
+ byId('alliance-etat').textContent=message;
+ byId('alliance-arret').hidden=true;byId('alliance-navigation').hidden=true;
+ effacerTrajet();
+}
+function preparerAlliance(data){
+ arreterAlliance();
+ positionAlliance=data?.gamestate?.name==='statePlayerTurn'?data:null;
+ const outil=byId('alliance-outil'),liste=byId('alliance-sites');
+ outil.hidden=!positionAlliance;outil.open=false;
+ for(const n of liste.querySelectorAll('label'))n.remove();
+ if(!positionAlliance)return;
+ const pid=String(data.gamestate.active_player);
+ for(const colonne of Object.values(data.map))for(const h of Object.values(colonne)){
+  const b=h.buildings.find(b=>String(b.playerId)===pid&&b.buildingId>=3);
+  if(!b||b.isPartOfFed&&data.players[pid].raceId!==8)continue;
+  const label=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.value=h.q+','+h.r;
+  label.append(c,' '+buildings[b.buildingId]+' ('+c.value+')');liste.append(label);
+ }
+}
+function chercherAlliance(borne=null){
+ arreterAlliance();
+ let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
+ if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
+ const w=new Worker('lecteur.js?v=alliances-ciblees-1');calculAlliance=w;
+ byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
+ w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
+ w.onmessage=({data})=>{
+  if(calculAlliance!==w)return;
+  if(data.error){arreterAlliance('Recherche interrompue · '+data.error);return}
+  const numero=byId('alliance-numero');
+  if(data.type==='trajets'){
+   sites=data.sites;
+   if(!data.total){arreterAlliance('Aucun tracé légal et payable pour ces bâtiments.');return}
+   byId('alliance-arret').hidden=true;
+   byId('alliance-etat').textContent=data.total+(data.total===1?' tracé minimal':' tracés minimaux')+' · '+data.satellites.length+' satellite(s) par tracé.';
+   byId('alliance-navigation').hidden=data.total<2;numero.max=data.total;numero.value=1;
+   byId('alliance-total').textContent=' sur '+data.total;
+  }
+  trajetAlliance={sites,satellites:data.satellites};
+  peindreTrajet();
+  byId('alliance-trajet').textContent=data.satellites.length?'Satellites · '+data.satellites.map(x=>'('+x.join(', ')+')').join(' · '):'Bâtiments déjà reliés.';
+ };
+ w.postMessage({type:'alliance-cible',position:positionAlliance,sites,borne});
+}
+byId('alliance-sites').onchange=()=>arreterAlliance();
+byId('alliance-calcul').onclick=()=>chercherAlliance();
+byId('alliance-arret').onclick=()=>arreterAlliance('Recherche annulée.');
+byId('alliance-numero').onchange=e=>{
+ const n=e.target.valueAsNumber;
+ if(Number.isInteger(n)&&n>=1&&n<=Number(e.target.max))calculAlliance?.postMessage({type:'trajet',index:n-1});
+};
 let worker, version=0;
 function resetImport(){
  version++;
@@ -564,7 +657,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=trace-actions-1');
+  worker=new Worker('lecteur.js?v=alliances-ciblees-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;

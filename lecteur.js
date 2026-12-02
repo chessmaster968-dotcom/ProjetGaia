@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions'].map(async name => {
-    const response = await fetch(name + '.py?v=trace-actions-1');
+    const response = await fetch(name + '.py?v=alliances-ciblees-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -23,6 +23,29 @@ async function initialiser() {
 onmessage = async ({data}) => {
   try {
     const py = await (runtime ||= initialiser());
+    if(data?.type==='alliance-cible'){
+      py.globals.set('requete',JSON.stringify(data));
+      py.runPython(`
+import json
+from analyse import distance
+from factions import federations_with_satellites
+requete=json.loads(requete)
+position=requete['position']
+routes=federations_with_satellites(position,str(position['gamestate']['active_player']),
+           distance,cible=list(map(tuple,requete['sites'])),borne=requete.get('borne'))
+premiere=next(routes,None)
+sites=premiere[0] if premiere else []
+resultats=[premiere[1]] if premiere else []
+resultats.extend(sat for _,sat in routes)
+`);
+      postMessage({type:'trajets',sites:JSON.parse(py.runPython('json.dumps(sites)')),total:py.runPython('len(resultats)'),satellites:JSON.parse(py.runPython('json.dumps(resultats[0] if resultats else [])')),index:0});
+      return;
+    }
+    if(data?.type==='trajet'){
+      py.globals.set('indice',data.index);
+      postMessage({type:'trajet',index:data.index,satellites:JSON.parse(py.runPython('json.dumps(resultats[indice])'))});
+      return;
+    }
     if(data?.type==='sequences'){
       try {
         let lot=[],dernier=0;

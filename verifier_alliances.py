@@ -74,3 +74,31 @@ nombreux,complet=routes_alliances(paire,libres,frozenset(),7,15)
 assert complet==14 and len({sat for _,sat in nombreux})==2000
 assert all(len(sat)==15 for _,sat in nombreux)
 print('Trajets minimaux à 7 et 8 satellites, obstacles, paiement et stocks vérifiés.')
+
+# Sur demande, explorer toutes les variantes au-delà de la limite du classement.
+from factions import chercher_routes, federations_with_satellites
+from analyse import distance
+exact,limite=chercher_routes(paire,libres,frozenset(),7,15,frozenset(dict(paire)))
+assert limite is None and len({sat for _,sat in exact})==12870
+assert {sat for _,sat in nombreux} <= {sat for _,sat in exact}
+trois=(((0,0),3),((2,0),2),((1,2),2))
+libres=frozenset((q,r) for q in range(3) for r in range(3) if (q,r) not in dict(trois))
+cible=frozenset(dict(trois))
+rapides,_=routes_alliances(trois,libres,frozenset(),7,4)
+exacts,_=chercher_routes(trois,libres,frozenset(),7,4,cible)
+assert rapides==exacts and len(exacts)>1 and all(len(sat)==2 for _,sat in exacts)
+assert chercher_routes(trois,libres,frozenset(),7,1,cible)[0]==()
+assert chercher_routes(trois,libres,frozenset(),5,4,cible)[0]==()
+# Ivits : l'ancien satellite est déjà posé, seuls les nouveaux sont payés.
+ivits=(((0,0),7),((3,0),7))
+ancien=frozenset({(0,0),(1,0)})
+assert chercher_routes(ivits,frozenset({(2,0)}),ancien,14,1,frozenset(dict(ivits)))[0]==(
+    (((0,0),(3,0)),((2,0),)),)
+navire['availFedTokenId']=12
+def ciblees():
+    return list(federations_with_satellites(d,pid,distance,cible=[(0,0),(8,0)]))
+liaisons=ciblees()
+assert liaisons and all((0,-1) in bat and (4,0) not in sat for bat,sat in liaisons)
+p.update(power=[0,0,0,0],ore=0,qic=0)
+assert not ciblees()
+print('Recherche ciblée exhaustive, sous-ensemble suffisant, Ivits et paiement vérifiés.')

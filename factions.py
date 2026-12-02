@@ -70,7 +70,7 @@ def federation_without_satellites(d,pid,distance):
             yield ' + '.join(f"({h['q']}, {h['r']})" for h,_ in cluster)
 
 
-def federations_with_satellites(d, pid, distance, diagnostics=None):
+def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
     """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
     p = d['players'][pid]
     cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
@@ -112,9 +112,32 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
     while maximum and not conversions.possible(conversions.depart, cout(maximum)):
         maximum -= 1
 
-    routes, limite = routes_alliances(tuple(sorted(pieces.items())), frozenset(space),
-                                     frozenset(existing) if extension_ivits else frozenset(),
-                                     threshold, maximum)
+    reseau=frozenset(existing) if extension_ivits else frozenset()
+    if cible is None:
+        routes,limite=routes_alliances(tuple(sorted(pieces.items())),frozenset(space),reseau,threshold,maximum)
+    else:
+        tuiles=d['board'].get('availFedTokens',[])
+        navires=(d['board'].get('lostFleet') or {}).get('ships',[])
+        if not any(tuiles[1:]) and not any(s.get('availFedTokenId') and pid in map(str,s['playerIds']) for s in navires):
+            return
+        cible=frozenset(cible) | (reseau & pieces.keys())
+        if not cible or not cible<=pieces.keys():
+            return
+        bord=cible | reseau
+        while bord:
+            voisins={(q+dq,r+dr) for q,r in bord for dq,dr in VOISINS}
+            bord=(voisins & pieces.keys())-cible
+            cible=cible | bord
+        if sum(pieces[c] for c in cible)<threshold:
+            return
+        exclus=pieces.keys()-cible
+        voisins_exclus={(q+dq,r+dr) for q,r in exclus for dq,dr in VOISINS}
+        if borne is not None:
+            maximum=min(maximum,borne)
+        routes,limite=chercher_routes(tuple((c,pieces[c]) for c in sorted(cible)),
+                                      frozenset(space-voisins_exclus),reseau,threshold,maximum,cible)
+        if routes and conversions.temoin(cout(len(routes[0][1])),False) is None:
+            return
     if limite is not None and diagnostics is not None:
         diagnostics.append(f'Alliances : recherche complète jusqu’à {limite} satellite(s). '
                            'Les trajets plus longs peuvent manquer.')
@@ -122,7 +145,10 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
         yield list(buildings), list(satellites)
 
 
-def relier_deux_groupes(depart, arrivee, espace, voisins, maximum):
+VOISINS=((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
+
+
+def relier_deux_groupes(depart, arrivee, espace, voisins, maximum, plafond=2000):
     """Retrouve les chemins minimaux depuis le bord du premier groupe."""
     distances={case:0 for case in arrivee}
     file=deque(arrivee)
@@ -152,7 +178,7 @@ def relier_deux_groupes(depart, arrivee, espace, voisins, maximum):
     for case in sorted(bord):
         if distances[case]==cout:
             for satellites in chemins(case,(case,)):
-                if len(routes)==2000:
+                if len(routes)==plafond:
                     return tuple(sorted(routes)),cout-1
                 routes.append((structures,satellites))
     return tuple(sorted(routes)),None
@@ -161,12 +187,14 @@ def relier_deux_groupes(depart, arrivee, espace, voisins, maximum):
 @lru_cache(maxsize=32)
 def routes_alliances(puissances, space, existing, threshold, maximum):
     """Deux projections avec le même réseau et le même budget ont les mêmes trajets."""
+    return chercher_routes(puissances,space,existing,threshold,maximum)
+
+
+def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
     pieces = dict(puissances)
     extension_ivits = bool(existing)
-    limite = None
     allowed = space | pieces.keys() | (existing if extension_ivits else set())
-    offsets = ((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
-    neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in offsets} & allowed
+    neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in VOISINS} & allowed
                  for key in allowed}
 
     def adjacent(nodes):
@@ -181,57 +209,77 @@ def routes_alliances(puissances, space, existing, threshold, maximum):
         premier=grow_buildings({next(iter(pieces))})
         reste=pieces.keys()-premier
         if not reste:
+            if cible==premier and sum(pieces.values())>=threshold:
+                return ((tuple(sorted(premier)),()),),None
             return (),None
         second=grow_buildings({next(iter(reste))})
         if second==reste:
             if sum(pieces.values())<threshold or any(sum(pieces[c] for c in bloc)>=threshold
                                                      for bloc in (premier,second)):
                 return (),None
-            return relier_deux_groupes(premier,second,space,neighbors,maximum)
+            return relier_deux_groupes(premier,second,space,neighbors,maximum,2000 if cible is None else None)
 
     # Distance en nouveaux satellites vers chaque bâtiment. Les bâtiments traversés
     # sont gratuits, ce qui donne une borne optimiste pour écarter les branches.
     distances = {}
-    for cible in pieces:
-        distances[cible] = {cible: 0}
-        file = deque([cible])
+    for destination in pieces:
+        distances[destination] = {destination: 0}
+        file = deque([destination])
         while file:
             noeud = file.popleft()
             cout_noeud = int(noeud in space)
-            distance_suivante = distances[cible][noeud] + cout_noeud
+            distance_suivante = distances[destination][noeud] + cout_noeud
             for voisin in neighbors[noeud]:
-                if distance_suivante < distances[cible].get(voisin, maximum+1):
-                    distances[cible][voisin] = distance_suivante
+                if distance_suivante < distances[destination].get(voisin, maximum+1):
+                    distances[destination][voisin] = distance_suivante
                     (file.append if cout_noeud else file.appendleft)(voisin)
 
-    frontier = ({grow_buildings(set(existing))} if extension_ivits
-                else {grow_buildings({key}) for key in pieces})
-    winners = {}
-    limite_frontiere = 2_000
-    for cost in range(maximum+1):
-        if not frontier:
-            break
-        following = set()
-        for connected in sorted(frontier, key=sorted):
-            buildings = connected & pieces.keys()
-            satellites = connected & space
-            if sum(pieces[key] for key in buildings) >= threshold:
-                routes = winners.setdefault(frozenset(buildings), [])
-                if not routes or len(routes[0]) == cost:
-                    routes.append(satellites)
-            elif cost < maximum and len(following) <= limite_frontiere:
-                restant = maximum-cost
-                if sum(pieces[key] for key, couts in distances.items()
-                       if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
-                    continue
-                for target in sorted(adjacent(connected) & space - connected):
-                    following.add(grow_buildings(set(connected) | {target}))
-                    if len(following) > limite_frontiere:
-                        break
-        if len(following) > limite_frontiere:
-            limite = cost
-            break
-        frontier = following
+    if cible is not None and any(not (cible | existing)<=couts.keys() for couts in distances.values()):
+        return (),None
+
+    def explorer(budget):
+        frontier = ({grow_buildings(set(existing))} if extension_ivits
+                    else {grow_buildings({key}) for key in pieces})
+        winners = {}
+        limite=None
+        limite_frontiere = 2_000
+        for cost in range(budget+1):
+            if not frontier:
+                break
+            following = set()
+            for connected in sorted(frontier, key=sorted):
+                buildings = connected & pieces.keys()
+                satellites = connected & space
+                if sum(pieces[key] for key in buildings) >= threshold:
+                    routes = winners.setdefault(frozenset(buildings), [])
+                    if not routes or len(routes[0]) == cost:
+                        routes.append(satellites)
+                elif cost < budget and (cible is not None or len(following) <= limite_frontiere):
+                    restant = budget-cost
+                    if sum(pieces[key] for key, couts in distances.items()
+                           if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
+                        continue
+                    for target in sorted(adjacent(connected) & space - connected):
+                        following.add(grow_buildings(set(connected) | {target}))
+                        if cible is None and len(following) > limite_frontiere:
+                            break
+            if cible is not None and winners:
+                # Un sous-ensemble suffisant à coût inférieur exclut une liaison plus longue.
+                break
+            if cible is None and len(following) > limite_frontiere:
+                limite = cost
+                break
+            frontier = following
+        return winners,limite
+
+    if cible is not None:
+        for budget in range(maximum+1):
+            winners,_=explorer(budget)
+            if winners:
+                routes=sorted(tuple(sorted(route)) for route in winners.get(cible,()))
+                return tuple((tuple(sorted(cible)),sat) for sat in routes),None
+        return (),None
+    winners,limite=explorer(maximum)
     resultats = []
     for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
         for satellites in sorted(routes, key=sorted):
