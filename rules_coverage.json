@@ -1,10 +1,10 @@
 {
-  "version": 1,
-  "date": "2026-12-01",
-  "base_commit": "0a68f77f4a479af4c23f18d363bfe628ecc3ad73",
+  "version": 2,
+  "date": "2026-12-02",
+  "base_commit": "c7d6d72079e5557b5f6cb96f1bab755f4269b233",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
-  "method": "Inventaire initial issu du dépôt et de ses tests. Les références aux livrets sont à rapprocher des pages et paragraphes. Aucun test exécuté dans cette livraison. Une ligne peut regrouper plusieurs sous-règles : le dénominateur est provisoire.",
+  "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
   "sources": {
     "base": "https://www.feuerland-spiele.de/fileadmin/game/Gaia_Project/GAIA_PROJECT_EN_rules_Web.pdf",
     "extension": "https://www.boardgamehelpers.com/GaiaProject/Images/GP_Exp_Rule_EN_V1_Web.pdf",
@@ -1692,7 +1692,8 @@
       "source": "base et extension",
       "code": "report.py",
       "test": "verifier_report.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Tests réussis le 2 décembre 2026. Le report offre 2 PV dans les deux positions. La priorité du passage augmente avec 5 connaissances et reste stable avec 4. Le test vérifie aussi le revenu de Science."
     },
     {
       "id": "R-188",
@@ -1724,11 +1725,12 @@
     {
       "id": "R-191",
       "domain": "Transitions et simulation",
-      "title": "Anticipation ne régénère pas les alliances au deuxième coup",
+      "title": "Alliances au deuxième coup : anneau Moweyds couvert, autres premiers coups à traiter",
       "source": "base et extension",
       "code": "sequences.py",
-      "test": "",
-      "status": "ecart"
+      "test": "verifier.py",
+      "status": "ecart",
+      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée."
     },
     {
       "id": "R-192",
