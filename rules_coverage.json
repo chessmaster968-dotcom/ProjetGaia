@@ -1,7 +1,7 @@
 {
-  "version": 9,
+  "version": 10,
   "date": "2026-12-02",
-  "base_commit": "56e5b524621389a2b758c6e41f8665fc9ccaaff2",
+  "base_commit": "03d341c811d4f3aaef14968773d33696ab2372d2",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1917,6 +1917,16 @@
       "test": "verifier_plans.py",
       "status": "test_identifie",
       "evidence": "Export 13 : 286 premiers coups examinés et classés. Ordre des réponses, plateau transmis, manche suivante, revenu, dernier passage et absence de double paiement vérifiés. Les réponses et suites sont sélectionnées par une recherche bornée."
+    },
+    {
+      "id": "R-212",
+      "domain": "Transitions et simulation",
+      "title": "Coût de reconstitution de la puissance et calendrier des alliances",
+      "source": "base et extension",
+      "code": "evaluation.py;plans.py;notation.py;sequences.py;index.html",
+      "test": "verifier_economie.py",
+      "status": "test_identifie",
+      "evidence": "Seuils de 4 et 6, revenus garantis, remplacement payé en minerais, pierre et multiplicateur. Rejeu complémentaire verifier_plans.py avec export 14, comparaison sur trois actions avec réponses adverses et disponibilité de la même alliance à l’ouverture. Pondérations stratégiques estimées."
     }
   ]
 }
