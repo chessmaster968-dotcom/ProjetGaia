@@ -331,8 +331,8 @@ function render(){
    explique.append(chiffres);
    if(evaluation.alliance_anticipee){
     const a=evaluation.alliance_anticipee;
-    explique.append(el('strong','Alliance simulée après cet anneau'),
-     el('p',decrireTuiles(a.coup)+' · Coût en jetons : '+a.jetons+' · Bonus supplémentaire : '+nombre.format(a.bonus)+' PV équiv.'));
+    explique.append(el('strong',r.group==='Institut Moweyds'?'Alliance simulée après cet anneau':'Alliance simulée après cette amélioration'),
+     el('p',decrireTuiles(a.coup)+' · Coût : '+(a.qic?a.qic+' QIC':a.jetons+' jeton(s)')+' · Bonus supplémentaire : '+nombre.format(a.bonus)+' PV équiv.'));
    }
    const cp=evaluation.comparaison_anneau;
    if(cp){
@@ -485,7 +485,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=passage-anneau-1');
+  worker=new Worker('lecteur.js?v=alliances-batiments-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;

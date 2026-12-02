@@ -337,6 +337,19 @@ mine_alliee=next(v for l,v in notes['Amélioration'].items() if '(7, 0)' in l)
 assert mine_libre['suite'] and mine_libre['delta_suite']>0
 assert not mine_alliee['suite'] and mine_libre['score']>mine_alliee['score']
 assert case['map']['2']['0']['buildings'][0]['buildingId']==4
+# Contrôler aussi le chemin d'anticipation utilisé par le navigateur.
+from sequences import anticiper
+selection={'Amélioration':notes['Amélioration']}
+resultat=anticiper(case,selection)
+assert not resultat['limite']
+libre=next(c for c in resultat['coups'] if '(2, 0)' in c['coup'])
+alliee=next(c for c in resultat['coups'] if '(7, 0)' in c['coup'])
+assert 'tuile' in libre['alliance']['coup'] and libre['alliance']['jetons']==0
+assert 'alliance' not in alliee
+label=libre['coup']
+brut=anticiper(case,{'Amélioration':{label:{**mine_libre,'delta_suite':0}}})
+bonus_brut=brut['coups'][0]['alliance']['bonus']
+assert bonus_brut>0 and libre['alliance']['bonus']==round(max(0,bonus_brut-mine_libre['delta_suite']),2)
 print('La note distingue un comptoir qui débloque une alliance d’un comptoir déjà allié.')
 
 from copy import deepcopy
@@ -429,7 +442,6 @@ assert any(v['etapes'][-1]['groupe']=='Alliance sans satellite'
            for t in chercher(case,{groupe:{bon:anneaux[bon]}})['sequences'] for v in t['variantes'])
 
 # R-191 : même pose, même trajet, un seul jeton de différence.
-from sequences import anticiper
 case['map']={str(q):{'0':h} for q,h in enumerate([
     hexagone(0,1,[(pid,9)]),hexagone(1),hexagone(2,1,[(pid,5)])])}
 for jetons in (1,0):

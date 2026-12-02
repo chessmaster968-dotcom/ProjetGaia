@@ -421,7 +421,8 @@ def chercher(position, notes):
         apres,chemin=applique
         premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
                  'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
-        avant_reponses=choisir(apres,pid,alliances=bool(effet.get('anneau')))
+        examiner_alliances=bool(effet['anneau'] or effet['amelioration'])
+        avant_reponses=choisir(apres,pid,alliances=examiner_alliances)
         cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
         variantes=[]
         for contestation in (False,True) if cible else (False,):
@@ -434,7 +435,7 @@ def chercher(position, notes):
                 courant,etape,_=reponse
                 ligne.append(etape)
             else:
-                suite=choisir(courant,pid,alliances=bool(effet.get('anneau')))
+                suite=choisir(courant,pid,alliances=examiner_alliances)
                 if suite:
                     fin,etape,_=suite
                     ligne.append(etape)
@@ -555,7 +556,8 @@ def anticiper(position, notes):
         if not essai:
             continue
         apres = essai[0]
-        effets = options(apres, alliances=bool(e['anneau']))
+        examiner_alliances = bool(e['anneau'] or e['amelioration'])
+        effets = options(apres, alliances=examiner_alliances)
         ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
         candidats = suites(apres, ordinaires)
         if candidats is None:
@@ -564,8 +566,8 @@ def anticiper(position, notes):
         bonus = max((bonus_anticipation(gain,base,risque,deja)
                      for gain,risque,*_ in candidats),default=0)
         resultat = {'groupe':g,'coup':l,'bonus':bonus}
-        if e['anneau']:
-            # Comparer les alliances au même horizon avant et après l'anneau.
+        if examiner_alliances:
+            # Comparer les alliances au même horizon avant et après le premier coup.
             if base_alliance is None:
                 disponibles = suites(position,{cle:c for cle,c in initial.items() if c['alliance']})
                 if disponibles is None:
@@ -577,7 +579,7 @@ def anticiper(position, notes):
             if alliances:
                 gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
                 supplement = bonus_anticipation(gain,base_alliance,risque,deja)
-                resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'bonus':supplement}
+                resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
                 resultat['bonus'] = max(bonus,supplement)
         comparaison=n.get('comparaison_anneau')
         if comparaison and 'avant' in comparaison:
