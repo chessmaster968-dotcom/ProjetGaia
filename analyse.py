@@ -428,7 +428,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         kind='Institut' if race in (8,15) else 'Mine'
         for h in cells:
             if h['planetType']==HOME[race] and not h['buildings']:
-                add('Placement initial',f"{kind} ({h['q']}, {h['r']})")
+                add('Placement initial',f"{kind} ({h['q']}, {h['r']})",
+                    construit=h if kind=='Institut' else None,nature=9 if kind=='Institut' else None)
         return results
     if phase in ('stateIncome','stateIncomeChoice'):
         args=d['gamestate'].get('args') or []

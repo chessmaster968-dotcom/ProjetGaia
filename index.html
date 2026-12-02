@@ -317,7 +317,15 @@ function render(){
   const details=el('details',undefined,'move-details');
   details.append(el('summary','Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
-  if(evaluation){
+  if(evaluation?.potentiel_ip){
+   const p=evaluation.potentiel_ip;
+   explique.append(el('strong','Emplacement de la future académie'),el('p',p.site
+    ?p.batiment+' en ('+p.site.join(', ')+') à '+p.distance+' hexagones de l’institut. '+p.actions+' action(s) de construction envisagée(s). Potentiel estimé : '+nombre.format(p.bonus)+' PV équiv.'
+    :'Aucun site retenu pour la future académie.'));
+  }
+  if(evaluation?.placement_initial){
+   explique.append(el('p','Classement initial selon le potentiel de cet objectif.'));
+  }else if(evaluation){
    const chiffres=el('dl');
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
@@ -491,7 +499,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=initiative-1');
+  worker=new Worker('lecteur.js?v=distance-ip-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -523,7 +531,7 @@ byId('import').onchange=async e=>{
     worker.postMessage({type:'sequences'});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
-   if(evaluees.length){
+   if(evaluees.length && state.name==='statePlayerTurn'){
     const menaces=evaluees.filter(note=>note.menace).length;
     const revalorisees=evaluees.filter(note=>note.urgence>0).length;
     const info=byId('urgence-info');

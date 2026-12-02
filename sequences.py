@@ -569,8 +569,12 @@ def anticiper(position, notes):
         if candidats is None:
             break
         deja = n.get('delta_suite',0)
-        bonus = max((bonus_anticipation(gain,base,risque,deja)
-                     for gain,risque,*_ in candidats),default=0)
+        bonus = 0
+        for gain,risque,_,_,suite in candidats:
+            recouvrement=0
+            if n.get('potentiel_ip') and suite['construction'] and suite['construction'][1] in (7,8):
+                recouvrement=min(n['potentiel_ip']['bonus'],max(0,suite['pv_fin'])*(position['board']['roundNum']+2)/8)
+            bonus=max(bonus,round(bonus_anticipation(gain,base,risque,deja)-recouvrement,2))
         resultat = {'groupe':g,'coup':l,'bonus':bonus}
         if examiner_alliances:
             # Comparer les alliances au même horizon avant et après le premier coup.

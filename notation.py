@@ -3,10 +3,69 @@ from dataclasses import replace
 from functools import lru_cache
 from itertools import islice
 
-from factions import poser_anneau
+from factions import poser_anneau, terraforming
 from evaluation import Evaluation
-from analyse import analyze
+from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
+
+
+def preparer_academie(position, details):
+    """Potentiel géographique conditionnel des emplacements légaux de l'institut."""
+    if 8 not in position['board']['endGameBonus']:
+        return {}
+    emplacements={c['construction'][0] for (g,_),c in details.items()
+                  if g in ('Institut','Placement initial') and c['construction'] and c['construction'][1]==9}
+    if not emplacements:
+        return {}
+    pid=str(position['gamestate']['active_player'])
+    p=position['players'][pid]
+    cases=[h for ligne in position['map'].values() for h in ligne.values()]
+    colonies={(h['q'],h['r']):b['buildingId'] for h in cases for b in h['buildings']
+              if str(b['playerId'])==pid and b['buildingId']>=4}
+    if any(b in (7,8) for b in colonies.values()) or not any(p['buildings'][k] for k in ('7','8')):
+        return {}
+    bescods=p['raceId']==12
+    etapes={4:2 if bescods else 3,5:1 if bescods else 2}
+    if not bescods:
+        etapes[6]=1
+    noms={4:'mine',5:'comptoir',6:'laboratoire'}
+    portee=NAVIGATION_RANGE[p['research'][2]]+int(any(t['techId']==41 and not t.get('isCovered') for t in p['techs']))
+    origines=[h for h in cases if any(str(b['playerId'])==pid and b['buildingId']>=3 for b in h['buildings'])]
+    manche=max(1,position['board']['roundNum'])
+    resultat={}
+    for xy in emplacements:
+        institut=position['map'][str(xy[0])][str(xy[1])]
+        meilleur=dict(bonus=0,distance=0,site=None)
+        for h in cases:
+            site=(h['q'],h['r'])
+            if site==xy or h['planetType']==10:
+                continue
+            bat=colonies.get(site)
+            acces=1
+            if bat in etapes:
+                if p['raceId']==2 and any(str(b['playerId'])!=pid for b in h['buildings']):
+                    continue
+                actions=etapes[bat]
+                type_site=noms[bat]
+            elif not h['buildings'] and 1<=h['planetType']<=8:
+                actions=1+etapes[4]
+                type_site='planète à coloniser'
+                trajet=min(distance(o,h) for o in [institut,*origines])
+                surcout=max(0,(trajet-portee+1)//2)
+                terrain=h['planetType']
+                terra=3 if p['raceId'] in (15,17) and terrain<=7 and not p.get('terraBoard') else terraforming(p,terrain)
+                gaia=(2 if p['raceId'] in (15,16,18) else 1) if terrain==8 else 0
+                acces=1/(1+.25*(surcout+terra+gaia))
+            else:
+                continue
+            ecart=distance(institut,h)
+            # Une chaîne longue pèse moins, surtout à l'approche du décompte.
+            horizon=min(1,(7-manche)/actions)
+            bonus=round(.5*ecart*acces*horizon/actions,2)
+            if bonus>meilleur['bonus']:
+                meilleur=dict(bonus=bonus,distance=ecart,site=site,batiment=type_site,actions=actions)
+        resultat[xy]=meilleur
+    return resultat
 
 
 def noter(position, diagnostics, coups_disponibles=None):
@@ -14,6 +73,14 @@ def noter(position, diagnostics, coups_disponibles=None):
     coups = analyze(position, details, diagnostics)
     if coups_disponibles is not None:
         coups_disponibles(coups)
+    potentiel=preparer_academie(position,details)
+    if potentiel and position['gamestate']['name'] in ('stateSetupPlacePI','stateSetupPlaceMine'):
+        placements={}
+        for (g,l),c in details.items():
+            if c['construction'] and c['construction'][0] in potentiel:
+                info=potentiel[c['construction'][0]]
+                placements[l]={'score':info['bonus'],'potentiel_ip':info,'placement_initial':True}
+        return coups,{'Placement initial':placements}
     if position['gamestate']['name'] != 'statePlayerTurn':
         return coups, {}
     joueur = position['players'][str(position['gamestate']['active_player'])]
@@ -148,6 +215,10 @@ def noter(position, diagnostics, coups_disponibles=None):
                            'charge_adverse':coup['charge_adverse'],
                            'conflits':coup['conflits']}
         if meilleur is not None:
+            if cle[0]=='Institut' and coup['construction'] and coup['construction'][0] in potentiel:
+                info=potentiel[coup['construction'][0]]
+                meilleur['potentiel_ip']=info
+                meilleur['score']=round(meilleur['score']+info['bonus'],2)
             projection=tresorerie(position,joueur,coup,credits_retenus,cle[0])
             if projection:
                 meilleur['tresorerie']=projection
