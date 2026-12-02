@@ -66,7 +66,7 @@
 <p class="key"><b>Anneau doré</b> · cible du filtre actif. ▲ Mine · ■ Comptoir · ⬢ Laboratoire · ★ Institut · ▣ Académie · • Satellite. Les vaisseaux portent leurs initiales.</p>
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
-<div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
+<div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div><div><label for="horizon">Comparaison</label><select id="horizon"><option value="">Tous les coups</option><option value="plan">Plans à deux actions</option></select></div></div>
 <p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
@@ -102,7 +102,7 @@ function resetBoard(){
  setZoom(1);
  byId('map').replaceChildren();
  byId('family').options.length=1;
- byId('prep').value='';
+ byId('prep').value='';byId('horizon').value='';byId('horizon').disabled=true;
  byId('scoring').replaceChildren();
  byId('resources').textContent='';
  render();
@@ -269,13 +269,17 @@ const actionsMenacees={
 function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
- const filtered=rows.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(r.prep==='direct')));
+ const noteFor=r=>notes[r.group]?.[r.label];
+ const plans=byId('horizon').value==='plan';
+ const compares=plans?rows.filter(r=>noteFor(r)?.plan!==undefined):rows;
+ const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
+ const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
+                    ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
+ const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(r.prep==='direct')));
  const keys=new Set(filtered.map(r=>r.key));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
  const visible=filtered.filter(r=>!selected||r.key===selected);
- const noteFor=r=>notes[r.group]?.[r.label];
- visible.sort((a,b)=>(noteFor(b)?.priorite??noteFor(b)?.score??-Infinity)-(noteFor(a)?.priorite??noteFor(a)?.score??-Infinity)
-                   ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
+ visible.sort(ordre);
  byId('count').textContent=visible.length+' choix'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
@@ -286,8 +290,7 @@ function render(){
   if(classe)node.className=classe;
   return node;
  }
- const classement=rows.slice().sort((a,b)=>(noteFor(b)?.priorite??noteFor(b)?.score??-Infinity)-(noteFor(a)?.priorite??noteFor(a)?.score??-Infinity)
-                   ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0));
+ const classement=compares.slice().sort(ordre);
  const rangs=new Map(classement.map((r,i)=>[r,i+1]));
  for(const r of visible){
   const evaluation=noteFor(r);
@@ -308,7 +311,7 @@ function render(){
    contenu.append(guide);
   }
   if(evaluation){
-   score.append(el('strong',nombre.format(evaluation.priorite??evaluation.score),'move-score'+((evaluation.priorite??evaluation.score)<0?' negative':'')),
+   score.append(el('strong',nombre.format(valeurAffichee(evaluation)),'move-score'+(valeurAffichee(evaluation)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
    if(evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
    if(evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
@@ -336,11 +339,12 @@ function render(){
     ['Objectifs finaux · PV projetés',evaluation.pv_fin+(evaluation.correction_distance??0)],['Ressources · référence fixe',evaluation.ressources_reference??evaluation.ressources],['Ajustement de rareté (inclus)',evaluation.correction_ressources??0],['Variation des ressources · total',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
     ['Revenus futurs des technologies',evaluation.revenu_tech],['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
     ['Urgence avant ton prochain tour',evaluation.urgence||0],
-    ...(evaluation.anticipation!==undefined? [['Priorité avant anticipation',evaluation.priorite_initiale],['Potentiel du prochain coup',evaluation.anticipation],['Priorité finale',evaluation.priorite]]:[])
+    ...(evaluation.anticipation!==undefined? [['Priorité avant anticipation',evaluation.priorite_initiale],['Gain du plan à deux actions',evaluation.plan],['Ajustement après comparaison',evaluation.anticipation],['Priorité finale',evaluation.priorite]]:[])
    ]){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
    }
    explique.append(chiffres);
+   if(evaluation.suite_plan)explique.append(el('strong','Deuxième action retenue'),el('p',decrireTuiles(evaluation.suite_plan)));
    if(evaluation.alliance_anticipee){
     const a=evaluation.alliance_anticipee;
     explique.append(el('strong',r.group==='Institut Moweyds'?'Alliance simulée après cet anneau':'Alliance simulée après cette amélioration'),
@@ -503,7 +507,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=distance-rivaux-1');
+  worker=new Worker('lecteur.js?v=plans-deux-actions-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -531,7 +535,7 @@ byId('import').onchange=async e=>{
    notes=data.notes||{};
    if(state.name==='statePlayerTurn'&&Object.keys(notes).length){
     byId('sequences-status').hidden=false;
-    byId('sequences-status').textContent='Classement initial disponible · Anticipation des 10 meilleurs coups en cours…';
+    byId('sequences-status').textContent='Classement initial disponible · Comparaison de premiers coups de familles différentes…';
     worker.postMessage({type:'sequences'});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
@@ -567,19 +571,29 @@ function afficherSequences({result,error}){
  for(const c of coups){
   const n=notes[c.groupe]?.[c.coup];
   if(!n)continue;
-  n.anticipation=c.bonus;
+  n.plan=c.plan;
+  n.suite_plan=c.suite;
   n.alliance_anticipee=c.alliance;
   n.priorite_initiale=n.priorite??n.score;
-  n.priorite=Math.round((n.priorite_initiale+c.bonus)*100)/100;
+  n.priorite=c.priorite??n.priorite_initiale;
+  if(c.plan!==undefined)n.anticipation=Math.round((n.priorite-n.priorite_initiale)*100)/100;
  }
- const bonifies=coups.filter(c=>c.bonus>0).length;
- status.textContent=coups.length+' / '+(result?.selection||0)+' coups approfondis · '+bonifies+' bonifiés'
+ const plans=coups.filter(c=>c.plan!==undefined).sort((a,b)=>b.plan-a.plan);
+ const compares=plans.length;
+ byId('horizon').disabled=!compares;
+ status.textContent=coups.length+' / '+(result?.selection||0)+' coups examinés · '+compares+' plans à deux actions'
   +(result?.limite?' · Budget de calcul atteint.':'')
-  +'. Le bonus mesure les nouvelles opportunités estimées au prochain tour, après risque adverse. Les autres notes restent inchangées.';
+  +'. Les plans comparent la position après deux actions et le risque de perdre la suite. Le filtre « Plans à deux actions » les classe selon leur gain total estimé.';
+ if(compares){
+  const p=plans[0];
+  const ligne=document.createElement('p');
+  ligne.textContent='Meilleur plan examiné : '+p.groupe+' · '+presenterCoup(p.coup).titre+' → '+presenterCoup(p.suite).titre+' ('+p.plan.toLocaleString('fr-FR')+' PV équiv.).';
+  status.append(ligne);
+ }
  render();
 }
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
-for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
+for(const id of ['family','prep','horizon'])byId(id).onchange=()=>{selected='';highlighted='';render()};
 byId('clear').onclick=()=>{selected='';highlighted='';render()};
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
 byId('zoom-in').onclick=()=>setZoom(zoom+0.5);

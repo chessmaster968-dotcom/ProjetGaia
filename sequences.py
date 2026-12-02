@@ -481,6 +481,50 @@ def bonus_anticipation(gain, reference, risque, deja_compte):
     return round(max(0, (gain-max(0, reference))*risque-max(0, deja_compte)), 2)
 
 
+def diversifier(actions, limite, besoins=()):
+    """Réserver des places aux préparations utiles, aux familles et aux variantes fortes."""
+    candidats = []
+    vus = set()
+    for g,l,e in actions:
+        signature = signature_action(g,e)
+        if signature not in vus:
+            candidats.append((g,l,e))
+            vus.add(signature)
+    if not candidats:
+        return []
+    ordre = [0]
+    for indice,res in besoins:
+        sources = set()
+        for i,(g,_,e) in enumerate(candidats):
+            if e['gains'].get(res,0)<=e['cout'][indice] or g in sources:
+                continue
+            ordre.append(i)
+            sources.add(g)
+            if len(sources)==3:
+                break
+    familles = set()
+    for i,(g,_,e) in enumerate(candidats):
+        famille = (g,e['action']) if g=='Puissance' else (g,None)
+        if famille not in familles:
+            familles.add(famille)
+            ordre.append(i)
+    distincts = list(dict.fromkeys(ordre))[:max(1, limite-2)]
+    indices = list(dict.fromkeys(distincts + list(range(len(candidats)))))
+    return [candidats[i] for i in indices[:limite]]
+
+
+def meilleure_suite(candidats, menaces):
+    """Valeur attendue si la cible reste libre ou si un rival prend la cible."""
+    plans = []
+    for gain,dispo,g,l,e in candidats:
+        contestes = {c for c in e['conflits'] if c in menaces}
+        repli = max((autre*r for autre,r,_,_,action in candidats
+                     if not contestes.intersection(action['conflits'])), default=0)
+        attendu = gain if dispo==1 else dispo*gain+(1-dispo)*min(gain,repli)
+        plans.append((attendu,g,l))
+    return max(plans,key=lambda plan:plan[0]) if plans else None
+
+
 def anticiper(position, notes):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return {'coups': [], 'limite': False, 'selection': 0}
@@ -519,23 +563,16 @@ def anticiper(position, notes):
     def suites(etat, effets):
         avant = sum(valeur(etat,pid))
         resultat = []
-        signatures = set()
-        for (g,l),e in sorted(effets.items(), key=lambda item: -estimation(item[1])):
+        tries = sorted(effets.items(), key=lambda item: -estimation(item[1]))
+        actions = ((g,l,e) for (g,l),e in tries if eligible(e))
+        for g,l,e in diversifier(actions, ANTICIPATION_SUITE_MAX):
             if expire():
                 return None
-            if not eligible(e):
-                continue
-            sig = signature_action(g,e)
-            if sig in signatures:
-                continue
-            signatures.add(sig)
             essai = appliquer(etat,g,e)
             if essai:
                 gain = sum(valeur(essai[0],pid))-avant
                 risque = min((menaces.get(c,1) for c in e['conflits']),default=1)
                 resultat.append((gain,risque,g,l,e))
-            if len(signatures)>=ANTICIPATION_SUITE_MAX:
-                break
         return resultat
 
     initial = options(position, alliances=True)
@@ -547,41 +584,42 @@ def anticiper(position, notes):
     classement = sorted(((n.get('priorite',n['score']),g,l,n)
                         for g,variantes in notes.items() for l,n in variantes.items()),
                         key=lambda item:-item[0])
-    selection = []
-    signatures = set()
-    for _,g,l,n in classement:
-        if len(selection)>=ANTICIPATION_MAX:
-            break
-        e = initial.get((g,l))
-        if not e or not eligible(e):
-            continue
-        sig = signature_action(g,e)
-        if sig in signatures:
-            continue
-        signatures.add(sig)
-        selection.append((g,l,n,e))
+    premiers = [(g,l,initial[g,l]) for _,g,l,_ in classement
+                if (g,l) in initial and eligible(initial[g,l])]
+    joueur = position['players'][pid]
+    besoins = []
+    for _,_,effet in premiers[:ANTICIPATION_MAX]:
+        for indice,(stock,res) in enumerate(zip(('gold','ore','knowledge','qic'),
+                                               ('credits','minerai','connaissance','qic'))):
+            if effet['cout'][indice]>joueur[stock] and (indice,res) not in besoins:
+                besoins.append((indice,res))
+    selection = diversifier(premiers, ANTICIPATION_MAX, besoins)
+    valeur_initiale = sum(valeur(position,pid))
+    alliance_initiale = any(c['alliance'] for c in initial.values())
+    reference_commune = meilleure_suite(reference,menaces)
+    if alliance_initiale:
+        initiales = suites(position,{cle:c for cle,c in initial.items() if c['alliance']})
+        if initiales is None:
+            return {'coups': [], 'limite': True, 'selection': len(selection)}
+        reference_commune = meilleure_suite(reference+initiales,menaces)
+        base_alliance = max([base]+[suite[0] for suite in initiales])
     coups = []
-    for g,l,n,e in selection:
+    for g,l,e in selection:
+        n = notes[g][l]
         if expire():
             break
         essai = appliquer(position,g,e)
         if not essai:
             continue
         apres = essai[0]
-        examiner_alliances = peut_modifier_alliance(e)
+        examiner_alliances = alliance_initiale or peut_modifier_alliance(e)
         effets = options(apres, alliances=examiner_alliances)
         ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
         candidats = suites(apres, ordinaires)
         if candidats is None:
             break
+        resultat = {'groupe':g,'coup':l,'bonus':0}
         deja = n.get('delta_suite',0)
-        bonus = 0
-        for gain,risque,_,_,suite in candidats:
-            recouvrement=0
-            if n.get('potentiel_ip') and suite['construction'] and suite['construction'][1] in (7,8):
-                recouvrement=min(n['potentiel_ip'].get('complement', n['potentiel_ip']['bonus']),max(0,suite['pv_fin']+suite.get('correction_distance',0))*(position['board']['roundNum']+2)/8)
-            bonus=max(bonus,round(bonus_anticipation(gain,base,risque,deja)-recouvrement,2))
-        resultat = {'groupe':g,'coup':l,'bonus':bonus}
         if examiner_alliances:
             # Comparer les alliances au même horizon avant et après le premier coup.
             if base_alliance is None:
@@ -596,10 +634,25 @@ def anticiper(position, notes):
                 gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
                 supplement = bonus_anticipation(gain,base_alliance,risque,deja)
                 resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
-                resultat['bonus'] = max(bonus,supplement)
-        comparaison=n.get('comparaison_anneau')
-        if comparaison and 'avant' in comparaison:
-            # L'alliance et le passage sont deux seconds coups mutuellement exclusifs.
-            resultat['bonus']=round(max(0,comparaison['avant']+resultat['bonus']-n['priorite']),2)
+                resultat['bonus'] = supplement
+                candidats.extend(alliances)
+        plan = meilleure_suite(candidats,menaces)
+        if plan and reference_commune:
+            attendu,g2,l2 = plan
+            total = sum(valeur(apres,pid))-valeur_initiale+attendu
+            # Même référence pour tous les plans. Conserver les ajustements
+            # du premier coup (urgence, renoncement) extérieurs à valeur().
+            priorite = n.get('priorite',n['score'])
+            ajustement = priorite-n['score']
+            comparaison = n.get('comparaison_anneau',{})
+            if 'avant' in comparaison:
+                ajustement = comparaison['avant']-n['score']
+            geo = n.get('potentiel_ip',{})
+            if not (g2=='Académie' and geo):
+                ajustement += geo.get('complement',geo.get('bonus',0))
+            score = total-reference_commune[0]+ajustement
+            if 'avant' in comparaison:
+                score = max(score,priorite)
+            resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)
         coups.append(resultat)
     return {'coups':coups,'limite':expire(),'selection':len(selection)}
