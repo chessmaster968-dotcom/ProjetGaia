@@ -122,6 +122,42 @@ def federations_with_satellites(d, pid, distance, diagnostics=None):
         yield list(buildings), list(satellites)
 
 
+def relier_deux_groupes(depart, arrivee, espace, voisins, maximum):
+    """Retrouve les chemins minimaux depuis le bord du premier groupe."""
+    distances={case:0 for case in arrivee}
+    file=deque(arrivee)
+    while file:
+        case=file.popleft()
+        if distances[case]>=maximum:
+            continue
+        for voisin in voisins[case] & espace:
+            if voisin not in distances:
+                distances[voisin]=distances[case]+1
+                file.append(voisin)
+
+    bord=set().union(*(voisins[case] for case in depart)) & espace & distances.keys()
+    if not bord:
+        return (),None
+    cout=min(distances[case] for case in bord)
+    structures=tuple(sorted(depart | arrivee))
+    routes=[]
+    def chemins(case,trajet):
+        if distances[case]==1:
+            yield tuple(sorted(trajet))
+        else:
+            for suivant in sorted(voisins[case] & espace):
+                if distances.get(suivant)==distances[case]-1:
+                    yield from chemins(suivant,trajet+(suivant,))
+
+    for case in sorted(bord):
+        if distances[case]==cout:
+            for satellites in chemins(case,(case,)):
+                if len(routes)==2000:
+                    return tuple(sorted(routes)),cout-1
+                routes.append((structures,satellites))
+    return tuple(sorted(routes)),None
+
+
 @lru_cache(maxsize=32)
 def routes_alliances(puissances, space, existing, threshold, maximum):
     """Deux projections avec le même réseau et le même budget ont les mêmes trajets."""
@@ -140,6 +176,18 @@ def routes_alliances(puissances, space, existing, threshold, maximum):
         while added := (adjacent(nodes) & pieces.keys()) - nodes:
             nodes |= added
         return frozenset(nodes)
+
+    if pieces and not extension_ivits:
+        premier=grow_buildings({next(iter(pieces))})
+        reste=pieces.keys()-premier
+        if not reste:
+            return (),None
+        second=grow_buildings({next(iter(reste))})
+        if second==reste:
+            if sum(pieces.values())<threshold or any(sum(pieces[c] for c in bloc)>=threshold
+                                                     for bloc in (premier,second)):
+                return (),None
+            return relier_deux_groupes(premier,second,space,neighbors,maximum)
 
     # Distance en nouveaux satellites vers chaque bâtiment. Les bâtiments traversés
     # sont gratuits, ce qui donne une borne optimiste pour écarter les branches.
