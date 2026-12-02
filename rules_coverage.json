@@ -1,7 +1,7 @@
 {
-  "version": 11,
+  "version": 12,
   "date": "2026-12-02",
-  "base_commit": "c138bd5d2da26d682d0a92dbace155ba05f4581e",
+  "base_commit": "dac7248cd1d508d7a224689688ad7d48d30ac9ff",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1937,6 +1937,16 @@
       "test": "verifier_traces.py",
       "status": "test_identifie",
       "evidence": "Exports 13 et 14 : contrôle des identifiants et de la décomposition du score. Rejeu de plans sélectionnés avec vérification des paiements, des réserves et de la position finale. Valeur du booster vérifiée au dernier coup simulé. Les réponses adverses alternatives explorées sont bornées."
+    },
+    {
+      "id": "R-214",
+      "domain": "Transitions et simulation",
+      "title": "Comparer le passage immédiat et le passage après une action à la même échéance",
+      "source": "base et extension",
+      "code": "plans.py;index.html",
+      "test": "verifier_traces.py",
+      "status": "test_identifie",
+      "evidence": "Export 15, manche 3 : 50 premiers coups. Mine Gaia (1, −4) puis booster 9 et ouverture via Rébellion à 9,69 contre 6,24 pour le passage immédiat. Contrôle du rejeu, des réponses adverses, du paiement et de la manche de clôture des plans."
     }
   ]
 }
