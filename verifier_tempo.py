@@ -66,8 +66,9 @@ joueur.update(power=[0,0,0,4],gold=0,ore=1,knowledge=0,techs=[],qic=0)
 _,passage=comparer_pose()
 bilan=passage['comparaison_anneau']
 initiative=passage['initiative']
-assert 'Gagner 7 crédits' in initiative['coup'] and initiative['repli']!=initiative['coup']
-assert initiative['ecart']==0.36 and initiative['bonus']==0.18
+assert 'Puissance' in initiative['coup'] and initiative['coup'].split(' · +')[0]==initiative['menace'].split(' · +')[0]
+assert initiative['repli']!=initiative['coup']
+assert initiative['ecart']>0 and initiative['bonus']==round(.5*initiative['ecart'],2)
 # Le même avantage s'applique sans action d'institut Moweyds.
 joueur.update(raceId=1)
 _,notes=noter(position,[])

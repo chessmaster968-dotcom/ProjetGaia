@@ -1,5 +1,6 @@
 """Estimation de la réserve en équivalents PV, commune aux coups et aux suites."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from objectifs import REVENUS_TECH
 
 
@@ -100,7 +101,43 @@ class Evaluation:
         valeur=.75*minerai+.3*credits+.8*connaissance+.15*self.multiplicateur*charge
         return valeur*sum(.85**tour for tour in range(6-self.manche))
 
-    def cycle(self, b):
+    @lru_cache(maxsize=16384)
+    def acces_puissance(self, b):
+        """Première manche où les bols peuvent payer quatre et six puissances."""
+        dates = [7,7]
+        for manche in range(self.manche,7):
+            puissance = b.iii*self.multiplicateur + 3*(b.pierre==3)
+            for i,seuil in enumerate((4,6)):
+                if puissance>=seuil and dates[i]==7:
+                    dates[i]=manche
+            if dates[1]<7 or manche==6:
+                break
+            # Maximiser la charge utilisable : recevoir les nouveaux jetons après
+            # la charge si leur arrivée en I empêcherait le passage de II en III.
+            options=[]
+            for avant in (0,self.nouveaux):
+                depart=replace(b,i=b.i+avant,iii=b.iii+self.directs)
+                for priorite in (False,True):
+                    fin=depart.charger(self.charge,priorite)[0]
+                    options.append(replace(fin,i=fin.i+self.nouveaux-avant))
+            b=max(options,key=lambda x:(x.iii*self.multiplicateur+3*(x.pierre==3),
+                                        x.ii*self.multiplicateur+3*(x.pierre==2)))
+            b=replace(b,i=b.i+(0 if self.race==1 else b.gaia),ii=b.ii+(b.gaia if self.race==1 else 0),
+                      gaia=0,pierre=1 if b.pierre==0 else b.pierre)
+        return tuple(dates)
+
+    def valeur_acces(self,b):
+        # Mesurer le handicap de reconstitution uniquement si le stock actif
+        # est insuffisant. Dépenser normalement de III vers I préserve le moteur.
+        capacite=(b.i+b.ii+b.iii)*self.multiplicateur+3*(b.pierre in (1,2,3))
+        manque=0
+        for seuil,date,prime in zip((4,6),self.acces_puissance(b),(1.2,.6)):
+            if capacite<seuil:
+                manque+=prime*sum(.85**(m-self.manche) for m in range(self.manche,date))
+        return -manque
+
+    @lru_cache(maxsize=16384)
+    def cycle(self, b, minerai=0):
         if self.manche==6:
             return 0
         # Stock de remplacement : le minerai peut recréer un jeton I.
@@ -114,10 +151,14 @@ class Evaluation:
             stock += self.nouveaux+self.directs
             disponibles = min(stock, self.charge/2+self.directs)
             valeur += .55*self.multiplicateur*disponibles*.85**(tour-1)
-            # Un faible stock limite aussi les actions à 4 ou 6 puissances
-            # et les dépenses qui requièrent de défausser plusieurs jetons.
-            valeur += .35*min(stock,6)*.85**(tour-1)
+        acces=self.valeur_acces(b)
+        cout=0
+        for n in range(1,min(minerai,6,max(0,6-b.i-b.ii-b.iii))+1):
+            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
+            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            acces=max(acces,self.valeur_acces(retabli)-cout)
+        valeur+=acces
         return valeur
 
     def total(self, reserve):
-        return self.ressources(reserve)+self.cycle(reserve.bols)
+        return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)

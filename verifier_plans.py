@@ -41,3 +41,16 @@ assert vus==[autres[0],pid] and plan['reponses'][0]['manche']==3
 fin['board']={**fin['board'],'roundNum':6}
 assert simuler(position,pid,fin,True)['suite']=='Fin de partie'
 print('Réponses successives, ordre après passage, revenus, score du booster et dernière manche vérifiés.')
+
+# Sur l'export 14, confronter le calendrier des deux plans à horizon égal.
+import sys
+if len(sys.argv)>1:
+    from plans import plans_complets
+    donnees=json.loads(Path(sys.argv[1]).read_text())
+    lignes=plans_complets(donnees,{})
+    bilan=next(l['comparaison_report'] for l in lignes if l.get('comparaison_report'))
+    assert bilan['report']['suite'].startswith('Alliance') and bilan['report']['booster']
+    assert bilan['maintenant']['suite'] and bilan['maintenant']['booster']
+    stocks=[l['puissance_alliance'] for l in lignes if 'puissance_alliance' in l]
+    assert any(p['bols']==[0,0,2] and p['acces'][0]==5 for p in stocks)
+    assert any(p['bols']==[2,0,2] and p['acces'][0]==4 for p in stocks)

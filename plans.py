@@ -1,6 +1,8 @@
 """Plans de deux actions personnelles, avec réponses adverses sur le plateau simulé."""
 import json
 from hashlib import sha256
+from evaluation import Evaluation
+from puissance import Bols
 from analyse import analyze
 from boosters import points_booster, points_passage
 from notation import ordre_adverse, statut_adverse
@@ -50,7 +52,7 @@ def evaluation(etat,pid):
     return total
 
 
-def meilleure_action(etat,pid):
+def meilleure_action(etat,pid,filtre=None):
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
         eligibles=range(1,4) if etat['board']['roundNum']<=3 else range(4,7)
@@ -58,7 +60,7 @@ def meilleure_action(etat,pid):
         choix=[]
         for t in tuiles:
             joueur={**p,'activeTinkerTokenId':t,'remainingTinkerTokens':[x for x in p['remainingTinkerTokens'] if x!=t]}
-            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid)
+            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre)
             if option:
                 v,s,l=option
                 choix.append((v,s,f'Tuile Bricolage {t} · '+l))
@@ -67,6 +69,8 @@ def meilleure_action(etat,pid):
     actif=activer(etat,pid)
     effets={}
     analyze(actif,effets)
+    if filtre:
+        effets={cle:e for cle,e in effets.items() if filtre(e)}
     def estimation(item):
         e=item[1]
         cr,o,k,q,pw,jetons,_=e['cout']
@@ -107,7 +111,7 @@ def nouvelle_manche(etat,ordre):
     return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
 
 
-def simuler(position,pid,premier,terminal):
+def simuler(position,pid,premier,terminal,filtre_suite=None):
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
@@ -152,11 +156,56 @@ def simuler(position,pid,premier,terminal):
         for j in ordre[:ordre.index(pid)]:
             if not repondre(j):
                 return {'raison':'Ouverture adverse non simulable'}
-    suite=meilleure_action(etat,pid)
+    suite=meilleure_action(etat,pid,filtre_suite) if filtre_suite else meilleure_action(etat,pid)
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
     _,fin,label=suite
     return dict(plan=round(evaluation(fin,pid)-depart,2),suite=label,reponses=reponses)
+
+
+def comparer_report(position,pid,effets,lignes):
+    board=position['board']
+    manche=board['roundNum']
+    if manche>=6:
+        return
+    classes=sorted((l for l in lignes if 'plan' in l),key=lambda l:-l['plan'])
+    def effet(l):
+        return effets[l['groupe'],l['coup']]
+    alliance=next((l for l in classes if effet(l)['alliance'] and effet(l)['cout'][5]),None)
+    preparation=next((l for l in classes if effet(l)['cout'][4] and not effet(l)['alliance']),None)
+    if not alliance or not preparation:
+        return
+    sites=effet(alliance)['lieux']-set(effet(alliance)['satellites'])
+    def meme_alliance(e):
+        return e['alliance'] and e['lieux']-set(e['satellites'])==sites
+    resultats=[]
+    for ligne,filtre in ((alliance,None),(preparation,meme_alliance)):
+        etat=jouer(activer(position,pid),ligne['groupe'],effet(ligne))
+        for j,p in ordre_adverse(activer(position,pid)):
+            if statut_adverse(p)=='peut jouer':
+                choix=meilleure_action(etat,j)
+                if choix is None:
+                    return
+                etat=choix[1]
+        etat=activer(etat,pid)
+        actions={}
+        analyze(etat,actions)
+        variantes=[]
+        for (g,l),e in actions.items():
+            if not e['passe']:
+                continue
+            passe=jouer(etat,g,e)
+            if passe:
+                plan=simuler(etat,pid,passe,True,filtre)
+                if 'plan' in plan:
+                    score=plan['plan']+evaluation(etat,pid)-evaluation(position,pid)
+                    variantes.append(dict(score=round(score,2),booster=e['booster_suivant'],suite=plan['suite']))
+        if not variantes:
+            return
+        resultats.append(max(variantes,key=lambda v:v['score']))
+    bilan=dict(maintenant=resultats[0],report=resultats[1],preparation=preparation['coup'])
+    for ligne in (alliance,preparation):
+        ligne['comparaison_report']=bilan
 
 
 def plans_complets(position,notes,signaler=None):
@@ -180,7 +229,18 @@ def plans_complets(position,notes,signaler=None):
                 cache[cle]=simuler(position,pid,apres,e['passe'])
             plan=cache[cle]
         ligne=dict(groupe=g,coup=l,**plan)
+        if apres and e['alliance'] and e['cout'][5]:
+            p=apres['players'][pid]
+            b=Bols.joueur(p)
+            modele=Evaluation.position(apres,pid)
+            ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
         lignes.append(ligne)
-        if signaler:
+        if signaler and len(lignes)<len(effets):
             signaler(ligne,len(lignes),len(effets))
+    comparer_report(position,pid,effets,lignes)
+    if signaler and lignes:
+        for ligne in lignes[:-1]:
+            if 'comparaison_report' in ligne:
+                signaler(ligne,len(lignes)-1,len(effets))
+        signaler(lignes[-1],len(lignes),len(effets))
     return lignes

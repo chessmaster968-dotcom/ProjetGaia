@@ -59,7 +59,7 @@ def valeur(position, pid):
         if tuiles:
             metrics=compteurs(position,pid)[1]
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
-    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols),
+    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
 
 

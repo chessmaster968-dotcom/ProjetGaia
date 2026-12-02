@@ -311,6 +311,18 @@ function render(){
    }
    contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
   }
+  if(evaluation?.puissance_alliance){
+   const {bols,acces}=evaluation.puissance_alliance;
+   const date=m=>m===7?'hors des six manches':'manche '+m;
+   contenu.append(el('small','Après l’alliance · bols I/II/III '+bols.join('/')+' · seuil 4 : '+date(acces[0])+' · seuil 6 : '+date(acces[1])+' (revenus actuels seuls).','move-cost'));
+  }
+  if(evaluation?.comparaison_report){
+   const b=evaluation.comparaison_report,detail=el('details',undefined,'move-details');
+   detail.append(el('summary','Comparer l’alliance sur trois actions'),
+    el('p','Alliance maintenant → booster '+b.maintenant.booster+' → '+decrireTuiles(b.maintenant.suite)+' · '+nombre.format(b.maintenant.score)+' PV équiv.'),
+    el('p',b.preparation+' → booster '+b.report.booster+' → '+decrireTuiles(b.report.suite)+' · '+nombre.format(b.report.score)+' PV équiv.'));
+   contenu.append(detail);
+  }
   if(evaluation?.mine){
    const mine=evaluation.mine, guide=el('details',undefined,'move-details');
    guide.append(el('summary','Comment construire cette mine ?'));
@@ -517,7 +529,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=plans-adverses-1');
+  worker=new Worker('lecteur.js?v=cycle-puissance-2');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -581,7 +593,7 @@ function afficherSequences({coups=[],traites,total,error}){
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=groupe[c.coup]??={};
-  if(c.plan!==undefined)Object.assign(n,{plan:c.plan,suite_plan:c.suite,reponses:c.reponses});
+  if(c.plan!==undefined)Object.assign(n,{plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else n.raison_plan=c.raison;
  }
  const resultats=Object.values(notes).flatMap(Object.values);

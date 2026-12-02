@@ -205,7 +205,7 @@ def noter(position, diagnostics, coups_disponibles=None):
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'ressources_reference':round(estimation.ressources_reference(apres)-estimation.ressources_reference(depart),2),
                            'correction_ressources':round(estimation.correction_ressources(depart,apres),2),
-                           'cycle':round(estimation.cycle(apres.bols)-estimation.cycle(depart.bols),2),
+                           'cycle':round(estimation.cycle(apres.bols,apres.minerai)-estimation.cycle(depart.bols,depart.minerai),2),
                            'cycle_info':{'manches':6-manche,'charge':estimation.charge,'nouveaux':estimation.nouveaux+estimation.directs,'multiplicateur':estimation.multiplicateur},
                            'stock_avant':stock(depart),'stock_apres':stock(apres),
                            'bols':apres.bols.description(),'suite':libelle,

@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans'].map(async name => {
-    const response = await fetch(name + '.py?v=plans-adverses-1');
+    const response = await fetch(name + '.py?v=cycle-puissance-2');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));

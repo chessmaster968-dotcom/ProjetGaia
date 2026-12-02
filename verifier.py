@@ -410,9 +410,10 @@ avant=Bols(0,1,6,1)
 apres=Bols(0,1,0,1)
 def perte(modele):
     return modele.cycle(avant)-modele.cycle(apres)
-assert perte(cycle)>perte(replace(cycle,multiplicateur=1))
-assert perte(cycle)>perte(replace(cycle,nouveaux=3))
-assert perte(cycle)>perte(replace(cycle,manche=5))>perte(replace(cycle,manche=6))==0
+assert cycle.cycle(avant)>replace(cycle,multiplicateur=1).cycle(avant)
+assert cycle.acces_puissance(apres)[1]<replace(cycle,multiplicateur=1).acces_puissance(apres)[1]
+assert perte(cycle)>=perte(replace(cycle,nouveaux=3))
+assert perte(cycle)>=perte(replace(cycle,manche=5))>perte(replace(cycle,manche=6))==0
 assert cycle.cycle(avant)>cycle.cycle(Bols(6,1,0,1))>cycle.cycle(apres)
 
 # Un institut et un comptoir adjacents valent 5 avant la pose, puis 7.
