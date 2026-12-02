@@ -1,7 +1,7 @@
 {
-  "version": 5,
+  "version": 6,
   "date": "2026-12-02",
-  "base_commit": "80d3594800b827b0db4613ad37e193141876422c",
+  "base_commit": "02a5a373088ae74a60be7dc8e1bd7c1635f00d71",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1877,6 +1877,16 @@
       "test": "verifier_tempo.py",
       "status": "test_identifie",
       "evidence": "Tests exécutés le 2 décembre 2026 avec et sans anneau Moweyds. Action de puissance, repli, sommet après revenus, adversaire sans alliance verte, place déjà prise et dernière manche. Heuristique : 50 % de la perte face à un seul coup adverse sur le plateau projeté."
+    },
+    {
+      "id": "R-208",
+      "domain": "Transitions et simulation",
+      "title": "Choix de l’institut avant la première académie pour l’objectif de distance",
+      "source": "extension",
+      "code": "notation.py;analyse.py;sequences.py",
+      "test": "verifier_distance_ip.py",
+      "status": "test_identifie",
+      "evidence": "Test du 2 décembre 2026 : deux instituts possibles en manche 2 à quatre et huit hexagones du même laboratoire, candidats initiaux Ivits, absence de l’objectif et académie existante. Le bonus de préparation est une estimation stratégique."
     }
   ]
 }
