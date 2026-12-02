@@ -1,7 +1,7 @@
 {
-  "version": 3,
+  "version": 4,
   "date": "2026-12-02",
-  "base_commit": "c676e954e7499a8fc70ed1a7d2d12de1eaab307a",
+  "base_commit": "839005fdf78347749ac560652b225e27af4e7ef4",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1725,12 +1725,12 @@
     {
       "id": "R-191",
       "domain": "Transitions et simulation",
-      "title": "Alliances au deuxième coup : anneau Moweyds couvert, autres premiers coups à traiter",
+      "title": "Alliances au deuxième coup après un anneau Moweyds ou une amélioration de bâtiment",
       "source": "base et extension",
       "code": "sequences.py",
       "test": "verifier.py",
       "status": "ecart",
-      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée."
+      "evidence": "Test réussi le 2 décembre 2026. Après l’anneau, l’alliance est simulée avec un jeton disponible et écartée avec zéro. La note déduit le gain de suite déjà compté. La sélection des coups et des trajets reste bornée. Un test compare la transformation d’une mine libre en comptoir à celle d’une mine déjà alliée, et vérifie la déduction du gain déjà compté. Les autres premiers coups, dont la pose d’une nouvelle mine, restent à couvrir."
     },
     {
       "id": "R-192",
