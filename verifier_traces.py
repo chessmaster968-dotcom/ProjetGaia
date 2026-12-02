@@ -41,12 +41,22 @@ def verifier(position):
         if 'plan' in l:
             assert round(sum(l['composantes'].values()),2)==l['plan']
             assert l['transition']['id']==l['id']
+            if l.get('horizon_passage'):
+                assert (l['groupe']=='Passer')==('passage_intermediaire' not in l)
+                if position['board']['roundNum']<6:
+                    assert l['transition_suite']['manche']==position['board']['roundNum']+1
+                else:
+                    assert l['suite']=='Fin de partie'
     cibles=[next((l for l in lignes if l['groupe']==g and 'plan' in l),None)
             for g in ('Passer','Laboratoire','Alliance avec satellites')]
     for l in [lignes[0],*(c for c in cibles if c)]:
         etat=rejouer(position,l['transition'],None)
-        for reponse in l['reponses']:
-            etat=rejouer(etat,reponse['transition'],LARGEUR)
+        traces=[r['transition'] for r in l['reponses']]
+        if 'passage_intermediaire' in l:
+            passage=l['passage_intermediaire']
+            traces.insert(passage['index'],passage['transition'])
+        for trace in traces:
+            etat=rejouer(etat,trace,LARGEUR)
         if l['transition_suite']:
             etat=rejouer(etat,l['transition_suite'],LARGEUR)
         assert empreinte(etat)==l['empreinte_finale']

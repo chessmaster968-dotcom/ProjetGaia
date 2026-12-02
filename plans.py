@@ -100,7 +100,7 @@ def nouvelle_manche(etat,ordre):
     return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False):
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
@@ -173,6 +173,29 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None):
         for j in ordre[:ordre.index(pid)]:
             if not repondre(j):
                 return {'raison':'Ouverture adverse non simulable'}
+    if comparer_passage and not terminal:
+        # Même échéance que le passage immédiat, avec le booster encore disponible.
+        actif=activer(etat,pid)
+        effets={}
+        analyze(actif,effets)
+        avant_passage=composantes(actif,pid)
+        meilleur=None
+        for (g,label),e in effets.items():
+            if not e['passe']:
+                continue
+            cloture=jouer(actif,g,e,LARGEUR)
+            if cloture is None:
+                continue
+            suite=simuler(actif,pid,cloture,True)
+            if 'plan' not in suite:
+                continue
+            delta={k:v+avant_passage[k]-depart[k] for k,v in suite['composantes'].items()}
+            score=round(sum(delta.values()),2)
+            if meilleur is None or score>meilleur['plan']:
+                meilleur=dict(suite,plan=score,composantes=delta,reponses=reponses+suite['reponses'],
+                              passage_intermediaire=dict(coup=label,index=len(reponses),
+                                                         transition=cloture['derniere_action']))
+        return meilleur or {'raison':'Passage différé non simulable'}
     suite=meilleure_action(etat,pid,filtre_suite) if filtre_suite else meilleure_action(etat,pid)
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
@@ -255,6 +278,27 @@ def plans_complets(position,notes,signaler=None,effets=None):
         lignes.append(ligne)
         if signaler and len(lignes)<len(effets):
             signaler(ligne,len(lignes),len(effets))
+    meilleure_note=max((l['plan'] for l in lignes if 'plan' in l),default=None)
+    comparer_passage=any(l.get('plan')==meilleure_note and 'plan' in l and effets[l['groupe'],l['coup']]['passe']
+                         for l in lignes)
+    if comparer_passage:
+        cache.clear()
+        for ligne in lignes:
+            if 'plan' not in ligne:
+                continue
+            ligne['horizon_passage']=True
+            g=ligne['groupe']
+            e=effets[g,ligne['coup']]
+            if e['passe']:
+                continue
+            apres=jouer(activer(position,pid),g,e)
+            cle=empreinte(apres)
+            if cle not in cache:
+                cache[cle]=simuler(position,pid,apres,False,comparer_passage=True)
+            suite=cache[cle]
+            if 'plan' not in suite:
+                del ligne['plan']
+            ligne.update(suite)
     comparer_report(position,pid,effets,lignes)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
@@ -267,9 +311,11 @@ def plans_complets(position,notes,signaler=None,effets=None):
         effet=effets[r['groupe'],r['coup']]
         apres=jouer(activer(position,pid),r['groupe'],effet)
         variantes=[]
-        for i in range(min(len(r['reponses']),len(position['players'])-1)):
+        passage=r.get('passage_intermediaire')
+        avant_suite=passage['index'] if passage else len(r['reponses'])
+        for i in range(min(avant_suite,len(position['players'])-1)):
             variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
-            autre=simuler(position,pid,apres,effet['passe'],variante=variante)
+            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage)
             if 'plan' in autre and 'joueur' in variante:
                 variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
                                       joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))
@@ -280,7 +326,7 @@ def plans_complets(position,notes,signaler=None,effets=None):
                 r['alternative']=pire
     if signaler and lignes:
         for ligne in lignes[:-1]:
-            if 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
+            if comparer_passage or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
                 signaler(ligne,len(lignes)-1,len(effets))
         signaler(lignes[-1],len(lignes),len(effets))
     return lignes
