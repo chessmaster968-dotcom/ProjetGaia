@@ -318,12 +318,6 @@ def resoudre_placement(position,pid,phase,options,limite=None):
     return resultat
 
 
-def peut_modifier_alliance(effet):
-    construction = effet['construction']
-    return bool(effet['anneau'] or effet['amelioration'] or
-                (construction and construction[1] in (4, 10)))
-
-
 def chercher(position, notes):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return None
@@ -332,14 +326,14 @@ def chercher(position, notes):
     debut=monotonic()
     visites=0
 
-    def candidats(etat, joueur, alliances=False):
+    def candidats(etat, joueur):
         nonlocal visites
         if visites>=MAX_POSITIONS or monotonic()-debut>=BUDGET_SECONDES:
             return None
         visites+=1
         position_active={**etat,'gamestate':{**etat['gamestate'],'active_player':joueur}}
         effets={}
-        analyze(position_active,effets,ignorer_alliances=not alliances)
+        analyze(position_active,effets)
         return position_active, effets
 
     def estimer(coup):
@@ -349,8 +343,8 @@ def chercher(position, notes):
         cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
         return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
 
-    def choisir(etat, joueur, menace=None, alliances=False):
-        candidats_joueur=candidats(etat,joueur,alliances)
+    def choisir(etat, joueur, menace=None):
+        candidats_joueur=candidats(etat,joueur)
         if candidats_joueur is None:
             return None
         active, effets=candidats_joueur
@@ -361,7 +355,10 @@ def chercher(position, notes):
                        and menace.intersection(item[1]['conflits'])))
         meilleur = None
         compares = 0
+        familles_alliance=set()
         for (groupe,label),effet in tries:
+            if compares>=4 and (not effet['alliance'] or groupe in familles_alliance):
+                continue
             if monotonic()-debut>=BUDGET_SECONDES:
                 break
             resultat=appliquer(active,groupe,effet)
@@ -375,8 +372,8 @@ def chercher(position, notes):
                            'paiement':' → '.join(chemin) or 'Direct'}
                     meilleur = (cle,(suivant,etape,effet))
                 compares += 1
-                if compares==4:
-                    break
+                if effet['alliance']:
+                    familles_alliance.add(groupe)
         return meilleur[1] if meilleur else None
 
     initial=candidats(position,pid)
@@ -407,8 +404,7 @@ def chercher(position, notes):
         apres,chemin=applique
         premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
                  'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
-        examiner_alliances=peut_modifier_alliance(effet) or apres['map'] is not position['map']
-        avant_reponses=choisir(apres,pid,alliances=examiner_alliances)
+        avant_reponses=choisir(apres,pid)
         cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
         variantes=[]
         for contestation in (False,True) if cible else (False,):
@@ -421,7 +417,7 @@ def chercher(position, notes):
                 courant,etape,_=reponse
                 ligne.append(etape)
             else:
-                suite=choisir(courant,pid,alliances=examiner_alliances)
+                suite=choisir(courant,pid)
                 if suite:
                     fin,etape,_=suite
                     ligne.append(etape)
@@ -497,6 +493,11 @@ def diversifier_plans(actions,limite,besoins=()):
         if suite and suite not in vus:
             choix.append((g,l,e))
             vus.add(suite)
+    familles_alliance={g for g,_,e in choix if e.get('alliance')}
+    for g,l,e in actions:
+        if e.get('alliance') and g not in familles_alliance:
+            choix.append((g,l,e))
+            familles_alliance.add(g)
     return choix
 
 
@@ -567,7 +568,6 @@ def anticiper(position, notes):
     if reference is None:
         return {'coups': [], 'limite': True, 'selection': 0}
     base = max((suite[0] for suite in reference),default=0)
-    base_alliance = None
     classement = sorted(((n.get('priorite',n['score']),g,l,n)
                         for g,variantes in notes.items() for l,n in variantes.items()),
                         key=lambda item:-item[0])
@@ -584,6 +584,7 @@ def anticiper(position, notes):
     valeur_initiale = sum(valeur(position,pid))
     alliance_initiale = any(c['alliance'] for c in initial.values())
     reference_commune = meilleure_suite(reference,menaces)
+    base_alliance=base
     if alliance_initiale:
         initiales = suites(position,{cle:c for cle,c in initial.items() if c['alliance']})
         if initiales is None:
@@ -599,32 +600,24 @@ def anticiper(position, notes):
         if not essai:
             continue
         apres = essai[0]
-        examiner_alliances = alliance_initiale or peut_modifier_alliance(e) or apres['map'] is not position['map']
-        effets = options(apres, alliances=examiner_alliances)
+        effets = options(apres, alliances=True)
         ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
         candidats = suites(apres, ordinaires)
         if candidats is None:
             break
         resultat = {'groupe':g,'coup':l,'bonus':0}
         deja = n.get('delta_suite',0)
-        if examiner_alliances:
-            # Comparer les alliances au même horizon avant et après le premier coup.
-            if base_alliance is None:
-                disponibles = suites(position,{cle:c for cle,c in initial.items() if c['alliance']})
-                if disponibles is None:
-                    break
-                base_alliance = max([base]+[suite[0] for suite in disponibles])
-            alliances = suites(apres,{cle:c for cle,c in effets.items() if c['alliance']})
-            if alliances is None:
-                break
-            if alliances:
-                gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
-                supplement = bonus_anticipation(gain,base_alliance,risque,deja)
-                resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
-                resultat['bonus'] = supplement
-                candidats.extend(alliances)
+        alliances = suites(apres,{cle:c for cle,c in effets.items() if c['alliance']})
+        if alliances is None:
+            break
+        if alliances:
+            gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
+            supplement = bonus_anticipation(gain,base_alliance,risque,deja)
+            resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
+            resultat['bonus'] = supplement
+            candidats.extend(alliances)
         plan = meilleure_suite(candidats,menaces)
-        if plan and reference_commune:
+        if plan:
             attendu,g2,l2 = plan
             total = sum(valeur(apres,pid))-valeur_initiale+attendu
             # Même référence pour tous les plans. Conserver les ajustements
@@ -637,7 +630,7 @@ def anticiper(position, notes):
             geo = n.get('potentiel_ip',{})
             if not (g2=='Académie' and geo):
                 ajustement += geo.get('complement',geo.get('bonus',0))
-            score = total-reference_commune[0]+ajustement
+            score = total-(reference_commune[0] if reference_commune else 0)+ajustement
             if 'avant' in comparaison:
                 score = max(score,priorite)
             resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)

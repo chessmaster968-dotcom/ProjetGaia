@@ -102,3 +102,84 @@ assert liaisons and all((0,-1) in bat and (4,0) not in sat for bat,sat in liaiso
 p.update(power=[0,0,0,0],ore=0,qic=0)
 assert not ciblees()
 print('Recherche ciblée exhaustive, sous-ensemble suffisant, Ivits et paiement vérifiés.')
+
+# R-191 : comparer les suites depuis le plateau ET la réserve réellement obtenus.
+from copy import deepcopy
+from plans import jouer, simuler
+from sequences import anticiper, diversifier_plans
+
+ivits=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pilote=ivits['players'][pid]
+pilote.update(raceId=8,techs=[],fedTiles=[],power=[0]*4,ore=0,gold=0,knowledge=0,qic=1,
+              research=[0]*7,hasUsedPiAction=0,boosterId=3)
+pilote['buildings']['9']=0
+ivits['board'].update(availFedTokens=[0,1],availBoosters=[4],endGameBonus=[1,6])
+ivits['board']['lostFleet']['ships']=[]
+for j,joueur in ivits['players'].items():
+    if j!=pid:
+        joueur['hasPassed']=1
+def ligne_ivits(batiments):
+    return {str(q):{'0':case(q,0,bat)} for q,bat in enumerate(batiments)}
+def actions(etat):
+    coups={}
+    analyze(etat,coups)
+    return coups
+def tester_station(batiments,coord):
+    ivits['map']=ligne_ivits(batiments)
+    effets=actions(ivits)
+    assert not any(e['alliance'] for e in effets.values())
+    g,l=next(cle for cle in effets if cle[0]=='Institut Ivits' and cle[1].startswith(f'Station ({coord}, 0) ·'))
+    premier=jouer(ivits,g,effets[g,l])
+    assert premier['players'][pid]['hasUsedPiAction'] and not ivits['map'][str(coord)]['0']['buildings']
+    return premier,simuler(ivits,pid,premier,False)
+premier,plan=tester_station([9,0,0,7],1)
+assert plan['suite'].startswith('Alliance avec satellites') and plan['transition_suite']['apres']['qic']==0
+assert premier['players'][pid]['qic']==1 and plan['transition_suite']['avant']['qic']==1
+pilote['qic']=0
+_,plan=tester_station([9,0,0,7],1)
+assert not plan.get('suite','').startswith('Alliance')
+_,plan=tester_station([9,0,7],1)
+assert plan['suite'].startswith('Alliance sans satellite')
+# Une action qui gagne le QIC manquant peut ouvrir l’alliance à carte identique.
+ivits['map']=ligne_ivits([9,4,0,7])
+pilote['buildings']['8']=0
+pilote['hasUsedAcademyAction']=0
+effets=actions(ivits)
+g,l=next(cle for cle,e in effets.items() if cle[0]=='Académie' and e['gains'].get('qic'))
+assert not any(e['alliance'] for e in effets.values())
+resultat=anticiper(ivits,{g:{l:{'score':0}}})
+assert resultat['coups'][0]['alliance']['qic']==1
+# Agrandissement : une station porte le réseau existant de 13 à 14.
+ivits['map']=ligne_ivits([9,7,8,5,5,0])
+for colonne in ivits['map'].values():
+    for b in colonne['0']['buildings']: b['isPartOfFed']=1
+pilote.update(fedTiles=[{'fedTokenId':1,'isGreen':0}],hasUsedAcademyAction=1)
+effets=actions(ivits)
+assert not any(e['alliance'] for e in effets.values())
+g,l=next(cle for cle in effets if cle[0]=='Institut Ivits')
+avant=deepcopy(ivits)
+premier=jouer(ivits,g,effets[g,l])
+plan=simuler(ivits,pid,premier,False)
+assert plan['suite'].startswith('Agrandir l’alliance Ivits') and ivits==avant
+# Une alliance générée reste candidate même si la coupe initiale est pleine.
+suite=actions(premier)
+alliance=next((g,l,e) for (g,l),e in suite.items() if e['alliance'])
+simple=next((g,l,e) for (g,l),e in suite.items() if not e['alliance'])
+assert alliance in diversifier_plans([simple,alliance],1)
+print('Station Ivits, satellite payable ou non, agrandissement à 14 et gain de QIC vérifiés.')
+# Le rival prend la dernière tuile entre la pose de la station et le deuxième tour.
+rival=next(j for j in ivits['players'] if j!=pid)
+ivits['map']=ligne_ivits([9,0,7,0,0,9,7,4])
+for q in (5,6,7):
+    ivits['map'][str(q)]['0']['buildings'][0]['playerId']=int(rival)
+pilote['fedTiles']=[]
+ivits['players'][rival].update(hasPassed=0,raceId=1,gold=0,ore=0,qic=0,knowledge=0,
+                              techs=[],power=[0]*4,boosterId=3,research=[0]*7)
+effets=actions(ivits)
+g,l=next(cle for cle in effets if cle[0]=='Institut Ivits' and cle[1].startswith('Station (1, 0)'))
+premier=jouer(ivits,g,effets[g,l])
+assert any(e['alliance'] for e in actions(premier).values())
+plan=simuler(ivits,pid,premier,False)
+assert plan['reponses'][0]['coup'].startswith('Alliance sans satellite')
+assert not plan['suite'].startswith('Alliance') and ivits['board']['availFedTokens'][1]==1
+print('Dernière tuile prise par un adversaire : alliance retirée de la suite.')
