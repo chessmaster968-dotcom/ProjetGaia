@@ -1,7 +1,7 @@
 {
-  "version": 8,
+  "version": 9,
   "date": "2026-12-02",
-  "base_commit": "2a51659ceab643365ff75080efcaf2b647e813f2",
+  "base_commit": "56e5b524621389a2b758c6e41f8665fc9ccaaff2",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1907,6 +1907,16 @@
       "test": "verifier_anticipation.py",
       "status": "test_identifie",
       "evidence": "Recherche bornée, estimation de la disponibilité de la suite et repli sur une cible indépendante. Export 13 rejoué le 2 décembre 2026 : puissance puis académie, académie puis Bricolage et ordre inverse."
+    },
+    {
+      "id": "R-211",
+      "domain": "Transitions et simulation",
+      "title": "Classement principal sur deux actions avec réponses adverses successives",
+      "source": "base et extension",
+      "code": "plans.py;sequences.py;report.py;index.html;lecteur.js",
+      "test": "verifier_plans.py",
+      "status": "test_identifie",
+      "evidence": "Export 13 : 286 premiers coups examinés et classés. Ordre des réponses, plateau transmis, manche suivante, revenu, dernier passage et absence de double paiement vérifiés. Les réponses et suites sont sélectionnées par une recherche bornée."
     }
   ]
 }
