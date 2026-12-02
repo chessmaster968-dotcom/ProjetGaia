@@ -1,7 +1,7 @@
 {
-  "version": 7,
+  "version": 8,
   "date": "2026-12-02",
-  "base_commit": "8c87804c0fd117ce327d683d3f71044addf85d29",
+  "base_commit": "2a51659ceab643365ff75080efcaf2b647e813f2",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1897,6 +1897,16 @@
       "test": "verifier_distance_ip.py",
       "status": "test_identifie",
       "evidence": "Comparaison avant et après le coup sur les bâtiments de chaque joueur. Tests du potentiel propre, des distances adverses, du neutre, des égalités et du dernier passage. Les probabilités de construction sont des hypothèses stratégiques."
+    },
+    {
+      "id": "R-210",
+      "domain": "Transitions et simulation",
+      "title": "Comparer les positions après deux actions en diversifiant les premiers coups",
+      "source": "base et extension",
+      "code": "sequences.py;notation.py;index.html;lecteur.js",
+      "test": "verifier_anticipation.py",
+      "status": "test_identifie",
+      "evidence": "Recherche bornée, estimation de la disponibilité de la suite et repli sur une cible indépendante. Export 13 rejoué le 2 décembre 2026 : puissance puis académie, académie puis Bricolage et ordre inverse."
     }
   ]
 }
