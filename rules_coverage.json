@@ -1,7 +1,7 @@
 {
-  "version": 14,
+  "version": 15,
   "date": "2026-12-02",
-  "base_commit": "2e25be104eaef75222fecddcbe588c506ca01f2d",
+  "base_commit": "fafbd1fa4a1fa172b608b09317b34ce5c6983508",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -991,7 +991,7 @@
       "code": "factions.py",
       "test": "verifier_alliances.py",
       "status": "ecart",
-      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond."
+      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond. Classement automatique toujours borné. Recherche exhaustive désormais disponible sur sélection explicite (R-216)."
     },
     {
       "id": "R-110",
@@ -1963,6 +1963,16 @@
       "test": "verifier_traces.py",
       "status": "test_identifie",
       "evidence": "Export 15 avec --navigation : charge donnant 4 puissances après paiement direct. Comparaison des suites à 2 minerais et 2 connaissances après les réponses adverses. Rejeu du paiement, des actions intermédiaires, du passage et de la position finale. Recherche bornée à quatre soldes de départ et six familles pour le tour supplémentaire."
+    },
+    {
+      "id": "R-216",
+      "domain": "Alliances",
+      "title": "Recherche exhaustive des tracés minimaux pour des bâtiments sélectionnés",
+      "source": "base et extension",
+      "code": "factions.py;index.html;lecteur.js",
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Recherche à la demande, budget réel et stock de tuiles, obstacles, groupes adjacents, sous-ensemble suffisant, agrandissement Ivits. 12 870 variantes sur une carte témoin. Export 14 : huit tracés de cinq satellites vérifiés, sélection, annulation et relance dans Chromium."
     }
   ]
 }
