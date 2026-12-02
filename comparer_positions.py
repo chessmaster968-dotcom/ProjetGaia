@@ -3,11 +3,13 @@ import json
 import argparse
 from pathlib import Path
 
+from bga import lire_phase
 from notation import noter
 from plans import plans_complets
 
 
 def resume(position,toutes_suites=False):
+    position=lire_phase(position)
     effets={}
     _,notes=noter(position,[],details=effets)
     if position['gamestate']['name']!='statePlayerTurn':

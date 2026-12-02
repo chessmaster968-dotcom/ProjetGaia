@@ -4,10 +4,11 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance
-from factions import poser_anneau
+from factions import poser_anneau, etendre_alliance
 from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
 from puissance import reactions
+from objectifs import technologies
 from notation import ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys()
@@ -21,11 +22,6 @@ def stock(joueur):
     return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
 
 
-def touche_alliance(carte,case,pid):
-    return any(distance(case,h)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
-               for b in h['buildings']) for row in carte.values() for h in row.values())
-
-
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
     if groupe not in GROUPES:
         return None
@@ -34,6 +30,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     pid = str(position['gamestate']['active_player'])
     joueur = position['players'][pid]
     if statut_adverse(joueur)=='a passé':
+        return None
+    booster_requis={13:1,14:2,15:14}.get(coup['action'])
+    if booster_requis and joueur['boosterId']!=booster_requis:
         return None
     if groupe=='Académie' and not coup['construction'] and joueur['hasUsedAcademyAction']:
         return None
@@ -44,13 +43,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if sommet and any(p['research'][piste]==5 for p in position['players'].values()):
         return None
     technologie=coup['tech']
-    if technologie:
-        possedees={tid for tuile in joueur['techs'] for tid in (tuile['techId'],tuile.get('coveredTechId'))}
-        if technologie in possedees:
-            return None
-        if coup['cover'] and (technologie not in position['board']['advTechs'] or not any(
-            t['techId']==coup['cover'] and not t.get('isCovered') for t in joueur['techs'])):
-            return None
+    if technologie and not any(t==technologie and c==coup['cover'] and piste in tracks
+                               for t,c,tracks in technologies(position,pid)[0]):
+        return None
     a_retourner=int(sommet)+int(bool(coup['cover']))
     if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
         return None
@@ -116,8 +111,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         case=carte[q][r]
         if case['planetType'] or any(b['buildingId']==3 for b in case['buildings']):
             return None
-        station={'playerId':int(pid),'buildingId':3,'isPartOfFed':int(touche_alliance(carte,case,pid))}
+        station={'playerId':int(pid),'buildingId':3,'isPartOfFed':0}
         carte={**carte,q:{**carte[q],r:{**case,'buildings':[*case['buildings'],station]}}}
+        carte=etendre_alliance(carte,(int(q),int(r)),pid)
     if coup['alliance']:
         tuile=coup['tuile']
         stocks=list(board.get('availFedTokens',[]))
@@ -171,8 +167,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             pieces.append(piece)
         else:
             piece['buildingId']=batiment
-        if batiment==4 and ancien in (0,2):
-            piece['isPartOfFed']=int(touche_alliance(carte,case,pid))
         reserves = dict(joueur['buildings'])
         if ancien>=4:
             reserves[str(ancien)]+=1
@@ -180,6 +174,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             reserves[str(batiment)]-=1
         apres['buildings']=reserves
         carte={**carte,q:{**carte[q],r:{**case,'buildings':pieces}}}
+        if batiment==4 and ancien in (0,2):
+            carte=etendre_alliance(carte,(int(q),int(r)),pid)
     if coup['tech_utilisee']:
         tuile=next((t for t in joueur['techs'] if t['techId']==coup['tech_utilisee']),None)
         if not tuile or tuile.get('isActionUsed') or tuile.get('isCovered'):
@@ -245,6 +241,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             nom,bols,prix=max(reactions(voisin,offre),key=lambda option: (
                 estimation.total(replace(reserve,bols=option[1]))-option[2],
                 -option[2], option[0]!='Décliner'))
+            if journal is not None:
+                journal.setdefault('charges_passives',[]).append(dict(joueur=autre,offre=offre,choix=nom,cout_pv=prix))
             if nom!='Décliner':
                 joueurs[autre]={**bols.appliquer(voisin),'score':voisin['score']-prix}
     suivant={**position,'players':joueurs,'board':board,'map':carte}
@@ -254,19 +252,24 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         choix={}
         analyze(phase,choix)
         meilleur=float('-inf')
+        reactions_retenues=[]
         for (famille,label),tech in choix.items():
-            resultat=appliquer(phase,famille,tech,limite_placement)
+            sous_journal={} if journal is not None else None
+            resultat=appliquer(phase,famille,tech,limite_placement,sous_journal)
             if resultat:
                 fin,conversions=resultat
                 estimation=evaluation(fin,pid)
                 if estimation>meilleur:
                     meilleur=estimation
                     suivant={**fin,'gamestate':position['gamestate']}
+                    reactions_retenues=(sous_journal or {}).get('charges_passives',[])
                     trace=('Technologie de la tuile Alliance : '+label,)+tuple(conversions)
         if choix and meilleur==float('-inf'):
             return None
         if meilleur!=float('-inf'):
             chemin=tuple(chemin)+trace
+            if reactions_retenues:
+                journal.setdefault('charges_passives',[]).extend(reactions_retenues)
     if coup['passe']:
         suivant['passOrder']=[*position.get('passOrder',[]),int(pid)]
     bonus=[]
@@ -278,7 +281,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
                                             'extraMineUnlimited':coup['tuile']==12}))
     for phase,options in bonus:
-        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement)
+        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal)
         if resultat is None:
             return None
         suivant,placement=resultat
@@ -286,7 +289,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     return suivant, chemin
 
 
-def resoudre_placement(position,pid,phase,options,limite=None):
+def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
     board=position['board']
     temporaire=board
     perdue=phase=='statePlaceLost'
@@ -299,6 +302,7 @@ def resoudre_placement(position,pid,phase,options,limite=None):
     analyze(etat,choix)
     meilleur=float('-inf') if perdue else evaluation(position,pid)
     resultat=None if perdue else (position,('Renoncer à la mine bonus',))
+    reactions_retenues=[]
     placements=choix.items()
     if limite:
         def priorite(item):
@@ -307,14 +311,18 @@ def resoudre_placement(position,pid,phase,options,limite=None):
         placements=sorted((item for item in placements if item[1]['construction']),key=priorite,reverse=True)[:limite]
     for (famille,label),mine in placements:
         if mine['construction']:
-            branche=appliquer(etat,famille,mine)
+            sous_journal={} if journal is not None else None
+            branche=appliquer(etat,famille,mine,journal=sous_journal)
             if branche:
                 fin,conversions=branche
                 estimation=evaluation(fin,pid)
                 if estimation>meilleur:
                     meilleur=estimation
+                    reactions_retenues=(sous_journal or {}).get('charges_passives',[])
                     resultat=({**fin,'gamestate':position['gamestate'],'board':board},
                               (famille+' : '+label,)+tuple(conversions))
+    if reactions_retenues:
+        journal.setdefault('charges_passives',[]).extend(reactions_retenues)
     return resultat
 
 

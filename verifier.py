@@ -5,7 +5,7 @@ from analyse import analyze, distance
 
 d = json.loads(Path(__file__).with_name('coup61.json').read_text())
 r = analyze(d)
-assert len(r['Laboratoire']) == 24
+assert len(r['Laboratoire']) == 27
 assert len(r['Recherche']) == 6
 assert all(row[2] == 'direct' for row in r['Artefact'])
 assert any(row[0].startswith('Glace (2, -1)') and row[2]=='direct' for row in r['Mine via le Crépuscule'])

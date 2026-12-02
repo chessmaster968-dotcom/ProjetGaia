@@ -94,8 +94,15 @@ def technologies(d,pid):
     choices=[]
     for i,tile in enumerate(b['techs']+[s['availTech'] for s in ships if s.get('availTech')]):
         if tile and tile not in held:
-            tracks=([i+1] if i+1 in normal else []) if i<6 else normal
-            choices.append((tile,None,tracks or [0]))
+            if tile==40:
+                tracks=[0]
+            elif i>=6:
+                tracks=[*normal,0]
+            elif i+1 not in normal:
+                tracks=[0]
+            else:
+                tracks=[i+1,0] if p['research'][i+1]==4 else [i+1]
+            choices.append((tile,None,tracks))
     details=[]
     for i,tile in enumerate(b['advTechs']):
         reasons=[]
@@ -110,7 +117,7 @@ def technologies(d,pid):
         if not any(t['isGreen'] for t in p['fedTiles']): reasons.append('Une tuile Alliance verte à retourner')
         details.append((tile,reasons))
         if not reasons:
-            choices.extend((tile,cover,pistes(d,pid,1) or [0]) for cover in covers)
+            choices.extend((tile,cover,[*pistes(d,pid,1),0]) for cover in covers)
     return choices,details
 
 def prendre_avancee(d,pid,tile,cover,track,alliances,*,pierre_en_premier=None):

@@ -6,14 +6,69 @@ from boosters import BOOST, BOOSTERS, points_passage
 from conversions import Reserve
 from factions import qic_income
 from objectifs import compteurs, EFFETS, gains_technologie
-from puissance import revenus
+from puissance import Bols, revenus
 from sequences import appliquer, valeur
+from evaluation import evaluation
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
 
 
-def prochaine_manche(position,pid,booster,variation):
+def resoudre_gaia(position,pid):
+    """Résoudre les choix facultatifs après les revenus et rendre les jetons restants."""
+    depart=Bols.joueur(position['players'][pid])
+    if not depart.gaia and depart.pierre!=0:
+        return position
+    initial=position['gamestate']
+    etat={**position,'gamestate':{**initial,'active_player':pid}}
+    while True:
+        p=etat['players'][pid]
+        bols=Bols.joueur(p)
+        terriens=p['raceId']==1
+        retour=replace(bols,gaia=0,i=bols.i+(0 if terriens else bols.gaia),
+                       ii=bols.ii+(bols.gaia if terriens else 0),pierre=1 if bols.pierre==0 else bols.pierre)
+        fin={**etat,'gamestate':initial,'players':{**etat['players'],pid:retour.appliquer(p)}}
+        if p['buildings']['9'] or not bols.gaia or p['raceId'] not in (1,14):
+            return fin
+        if terriens:
+            offres={}
+            analyze({**etat,'gamestate':{**etat['gamestate'],'name':'stateGaiaRace1'}},offres)
+            reserve=Reserve.joueur(p)
+            gagnant=fin
+            meilleur=evaluation(fin,pid)
+            for effet in offres.values():
+                solde=reserve.changer(**effet['gains'])
+                joueur={**fin['players'][pid],'gold':solde.credits,'ore':solde.minerai,
+                        'knowledge':solde.connaissance,'qic':solde.qic}
+                candidat={**fin,'players':{**fin['players'],pid:joueur}}
+                note=evaluation(candidat,pid)
+                if note>meilleur:
+                    gagnant,meilleur=candidat,note
+            return gagnant
+        if bols.gaia<4:
+            return fin
+        paye=replace(bols,gaia=bols.gaia-4).appliquer(p)
+        phase={**etat,'players':{**etat['players'],pid:paye},
+               'gamestate':{**etat['gamestate'],'name':'stateGainTech'}}
+        offres={}
+        analyze(phase,offres)
+        meilleur=evaluation(fin,pid)
+        suivant=None
+        for (famille,_),effet in offres.items():
+            resultat=appliquer(phase,famille,effet)
+            if resultat:
+                candidat=resultat[0]
+                b=Bols.joueur(candidat['players'][pid])
+                rendu=replace(b,gaia=0,i=b.i+b.gaia).appliquer(candidat['players'][pid])
+                note=evaluation({**candidat,'players':{**candidat['players'],pid:rendu}},pid)
+                if note>meilleur:
+                    suivant,meilleur=candidat,note
+        if suivant is None:
+            return fin
+        etat=suivant
+
+
+def prochaine_manche(position,pid,booster,variation,differer_gaia=False):
     p=position['players'][pid]
     cr,ore,k,q,charges,jetons,directs,*pv=position['income'][pid]
     bc,bo,bk,bq,bcharge,bjetons=(BOOST[booster] if booster else (0,0,0,0,0,0))
@@ -35,9 +90,6 @@ def prochaine_manche(position,pid,booster,variation):
     lots+=[x for x in (bcharge,dcharge) if x>0]
     fins=revenus(reserve.bols,lots,list(jetons)+([bjetons] if bjetons else []),sum(directs))
     bols=max(fins,key=lambda b:(b.iii+3*(b.pierre==3),b.ii))
-    terriens=p['raceId']==1
-    bols=replace(bols,gaia=0,i=bols.i+(0 if terriens else bols.gaia),
-                 ii=bols.ii+(bols.gaia if terriens else 0),pierre=1 if bols.pierre==0 else bols.pierre)
     joueur=bols.appliquer(p)
     joueur.update(gold=reserve.credits,ore=reserve.minerai,knowledge=reserve.connaissance,qic=reserve.qic,
                   score=p['score']+points_passage(position,pid)+(pv[0] if pv else 0)+dpv,
@@ -50,8 +102,9 @@ def prochaine_manche(position,pid,booster,variation):
         b['buildingId']==2 for b in h['buildings']) else h) for r,h in row.items()}
         for q,row in position['map'].items()}
     board=position['board']
-    return {**position,'map':carte,'board':{**board,'roundNum':board['roundNum']+1,'usedActions':[0]*len(board['usedActions'])},
+    debut={**position,'map':carte,'board':{**board,'roundNum':board['roundNum']+1,'usedActions':[0]*len(board['usedActions'])},
             'players':{**position['players'],pid:joueur}}
+    return debut if differer_gaia else resoudre_gaia(debut,pid)
 
 
 def meilleure_ouverture(position,pid,cibles_accessibles):

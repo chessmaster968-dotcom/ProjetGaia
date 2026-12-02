@@ -205,3 +205,10 @@ suite,_=appliquer(d,'Mine ordinaire',mine_cible())
 reaction=suite['players']['2']
 assert reaction['score']==0 and reaction['hasPassed'] and sum(reaction['power'])==3
 assert adverse['score']==1 and adverse['power']==[0,0,2,0]
+
+# Le détail exposé au joueur doit correspondre à la réaction réellement appliquée.
+from plans import jouer
+etat=jouer(d,'Mine ordinaire',mine_cible())
+trace=next(c for c in etat['derniere_action']['charges_passives'] if c['joueur']=='2')
+assert trace['offre']>=3 and trace['cout_pv']==1 and trace['choix'].startswith('Charger 2')
+assert etat['players']['2']==reaction

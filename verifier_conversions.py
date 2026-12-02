@@ -40,8 +40,8 @@ assert payment_solver(p,False)(0,0,0,0,1,0) is None
 # Vérifier les cinq choix supplémentaires sur le coup témoin.
 temoin=json.loads(Path(__file__).with_name('coup61.json').read_text())
 r=analyze(temoin)
-assert len(r['Mine via le Crépuscule'])==17 and sum(map(len,r.values()))==83
-print('Conversions en chaîne, paiements alternatifs et 83 choix du coup témoin vérifiés.')
+assert len(r['Mine via le Crépuscule'])==17 and sum(map(len,r.values()))==86
+print('Conversions en chaîne, paiements alternatifs et 86 choix du coup témoin vérifiés.')
 
 # La décision après l'action principale n'ouvre pas un deuxième tour.
 temoin['gamestate']['name']='stateConvert'

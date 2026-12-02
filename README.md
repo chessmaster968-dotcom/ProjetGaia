@@ -13,7 +13,7 @@ Le fichier analyse.py est la source modifiable en Python 3.10 ou supérieur, san
 
 ## Couverture de cette version
 
-Le moteur sélectionne la faction avec le champ BGA `raceId`. La commande accepte les exports bruts ; le cas témoin anonymisé reste fourni. Les tests couvrent les dix-huit factions sur des positions construites, et la régression des 83 choix du coup 61. Lancer aussi `python verifier_factions.py`.
+Le moteur sélectionne la faction avec le champ BGA `raceId`. La commande accepte les exports bruts ; le cas témoin anonymisé reste fourni. Les tests couvrent les dix-huit factions sur des positions construites, et la régression des 86 choix du coup 61. Lancer aussi `python verifier_factions.py`.
 
 | Faction | Calculs spécifiques |
 |---|---|
@@ -116,3 +116,11 @@ Dans le détail d’une alliance, « Comparer les tracés » cherche toutes les 
 ### Largeur de recherche des suites
 
 Le classement examine tous les premiers coups générés. Le sélecteur « Actions personnelles en fin de plan » règle la comparaison du dernier coup du joueur dans chaque branche. La sélection rapide reste le réglage initial. Le mode élargi essaie chaque action générée à cet endroit, y compris à l’ouverture après passage, et conserve le même ordre de priorité en cas d’égalité. Les détails indiquent combien de variantes ont été générées, essayées et simulées. Les réponses adverses, les paiements, les placements complémentaires et le tour supplémentaire avant passage conservent leurs recherches bornées. Pour le même calcul en ligne de commande : `python comparer_positions.py --toutes-suites export.json`.
+
+## Contrôler une transition BGA
+
+Le détail d’un plan indique les charges passives offertes et la réaction simulée de chaque voisin. Au changement de manche, le moteur perçoit les revenus des joueurs avant de résoudre leurs décisions Gaia dans l’ordre du tour. Les Itars peuvent prendre plusieurs technologies. Chaque acquisition facultative est comparée à la conservation des jetons, selon la valeur estimée à cette étape.
+
+`python auditer_export.py avant.json` compare les boosters initiaux ou les options de passage aux choix observables dans l’export. Avec `--apres apres.json`, le script compare les champs de jeu après le rejeu des décisions indiquées. Donner les conversions dans leur ordre avec une option `--conversion` par étape et, le cas échéant, l’identifiant du coup avec `--action` et l’indice `--paiement`. Le rapport signale aussi les changements de joueur actif, de phase et d’ordre de jeu. Les compteurs visuels, les horloges et les notifications sont exclus.
+
+`python auditer_export.py export.json --client dossier` contrôle les quatre modules publics BGA de la version 260921-2211 (actions, bonusTiles, factions et research). Node.js exécute localement les calculs du client de référence pour les pistes accessibles et les technologies sélectionnables de chaque joueur. Le contrôle vérifie aussi la correspondance des trois actions de booster. La liste BGA `possibleactions` décrit les commandes de la phase. Une comparaison exhaustive de toutes les cibles et de tous les paiements d’un tour nécessite une référence plus détaillée.

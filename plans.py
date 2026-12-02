@@ -7,7 +7,7 @@ from puissance import Bols
 from analyse import analyze
 from boosters import BOOST, points_passage
 from notation import ordre_adverse, statut_adverse
-from report import prochaine_manche
+from report import prochaine_manche, resoudre_gaia
 from sequences import appliquer, diversifier, diversifier_plans
 
 LARGEUR = 8
@@ -93,19 +93,25 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
 
 
 def nouvelle_manche(etat,ordre):
+    if not ordre or etat['board']['roundNum']>=6:
+        return None
     joueurs=dict(etat['players'])
     for j in ordre:
         p=joueurs[j]
         if not (etat.get('income') or {}).get(j) or p['boosterId'] not in BOOST:
             return None
-        debut=prochaine_manche(etat,j,p['boosterId'],ZERO)
+        debut=prochaine_manche(etat,j,p['boosterId'],ZERO,differer_gaia=True)
         joueur=debut['players'][j]
         # Le passage simulé a déjà payé le booster rendu et les technologies.
         joueur['score']-=points_passage(etat,j)
         if p['raceId']==15:
             joueur['activeTinkerTokenId']=0
         joueurs[j]=joueur
-    return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
+    debut={**debut,'players':joueurs,'passOrder':[],'playerorder':ordre,
+            'gamestate':{**debut['gamestate'],'name':'statePlayerTurn','active_player':ordre[0]}}
+    for j in ordre:
+        debut=resoudre_gaia(debut,j)
+    return debut
 
 
 def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False):

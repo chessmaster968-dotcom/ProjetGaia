@@ -12,8 +12,8 @@ async function initialiser() {
       if(base.includes('unpkg.com'))throw Error('Téléchargement de Python impossible : '+error.message);
     }
   }
-  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions'].map(async name => {
-    const response = await fetch(name + '.py?v=suites-personnelles-1');
+  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga'].map(async name => {
+    const response = await fetch(name + '.py?v=transitions-bga-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -72,7 +72,8 @@ from notation import noter, ordre_adverse, statut_adverse
 from boosters import description
 from objectifs import synthese
 from actions import identifiant
-position = json.loads(export_bga)
+from bga import lire_phase
+position = lire_phase(json.loads(export_bga))
 p = position['players'][str(position['gamestate']['active_player'])]
 diagnostics = []
 effets = {}

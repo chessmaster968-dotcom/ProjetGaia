@@ -192,3 +192,26 @@ analyze(d,effets)
 avancee=next(e for e in effets.values() if e['tech']==13)
 d['board']['advTechs'][0]=0
 assert appliquer(d,'Technologie',avancee) is None
+
+# La disponibilité de la tuile ne suffit pas si l’accès à sa colonne a changé.
+d['board']['advTechs'][0]=13
+p['research'][1]=3
+assert appliquer(d,'Technologie',avancee) is None
+
+# Sur BGA, la tuile 40 remplace la recherche par une mine. Une tuile libre
+# permet de renoncer, notamment pour conserver une alliance verte.
+d=deepcopy(phase)
+d['board']['techs']=[1,2,3,6,7,8,40,41,42]
+p=d['players'][pid]
+p.update(techs=[],fedTiles=[{'fedTokenId':4,'isGreen':1}],research=[0,4,0,0,0,0,0])
+for autre in d['players'].values():
+    if autre is not p: autre['research'][1]=0
+options={}
+analyze(d,options)
+def pistes_tuile(numero):
+    return {e['piste'] for e in options.values() if e['tech']==numero}
+assert pistes_tuile(40)=={0} and pistes_tuile(1)=={0,1}
+assert pistes_tuile(2)=={2} and pistes_tuile(41)==set(range(7))
+sans=next(e for e in options.values() if e['tech']==1 and not e['piste'])
+suite,_=appliquer(d,'Technologie',sans)
+assert suite['players'][pid]['fedTiles']==p['fedTiles'] and suite['players'][pid]['research']==p['research']

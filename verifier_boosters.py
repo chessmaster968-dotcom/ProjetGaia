@@ -88,3 +88,17 @@ for manche in (3,6):
     assert appliquer(suite,'Passer',passer) is None and not analyze(suite)
     suite['gamestate']={**suite['gamestate'],'name':'stateChargePwr','args':[1]}
     assert any(label.startswith('Charger 1') for label,_,_ in analyze(suite)['Charge passive'])
+
+# Un projet préparé avec le booster Gaia ne reste jouable qu’avec ce booster.
+d=deepcopy(avant)
+d['board']['roundNum']=4
+p=d['players'][pid]
+p.update(boosterId=14,numAvailGaiaformers=1,qic=8,hasPassed=0)
+d['board']['usedActions'][15]=0
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+effet=next(e for (g,_),e in effets.items() if g=='Booster Projet Gaia')
+suite,_=appliquer(d,'Booster Projet Gaia',effet)
+assert suite['board']['usedActions'][15] and not appliquer(suite,'Booster Projet Gaia',effet)
+p['boosterId']=2
+assert appliquer(d,'Booster Projet Gaia',effet) is None

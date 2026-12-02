@@ -62,15 +62,20 @@ def revenu_piste(board,piste,n):
     return cr,ore,0,0,charge,0,pv
 
 
-def variation_revenu(position,p,coup):
+def variation_revenu(position,p,coup,lots_charge=None):
     variation=list(ZERO)
     piste=coup['piste']
     if piste:
         n=p['research'][piste]
-        variation=[b-a for a,b in zip(revenu_piste(position['board'],piste,n),
-                                      revenu_piste(position['board'],piste,n+1))]
+        avant=revenu_piste(position['board'],piste,n)
+        apres=revenu_piste(position['board'],piste,n+1)
+        variation=[b-a for a,b in zip(avant,apres)]
+        if lots_charge is not None:
+            lots_charge.extend((-avant[4],apres[4]))
     for tid,signe in ((coup['tech'],1),(coup['cover'],-1)):
         ore,cr,k,charge=REVENUS_TECH.get(tid,(0,0,0,0))
+        if lots_charge is not None:
+            lots_charge.append(signe*charge)
         for i,v in enumerate((cr,ore,k,0,charge)):
             variation[i]+=v*signe
     if coup['construction']:
@@ -80,6 +85,19 @@ def variation_revenu(position,p,coup):
         ancien=next((b['buildingId'] for b in case['buildings'] if str(b['playerId'])==pid),0)
         stock=p['buildings']
         for piece,signe in ((ancien,-1),(batiment,1)):
+            if piece==9:
+                race=p['raceId']
+                lot=signe*(6 if race==18 else 4)
+                variation[4]+=lot
+                if lots_charge is not None:
+                    lots_charge.append(lot)
+                if race==3:
+                    variation[3]+=signe
+                elif race==4:
+                    variation[1]+=signe
+                elif race!=2:
+                    variation[5]+=signe*(2 if race in (6,12) else 1)
+                continue
             if piece not in (4,5,6,7,8):
                 continue
             # Rang de la pièce que l'on sort du plateau ou que l'on y remet.
@@ -92,6 +110,8 @@ def variation_revenu(position,p,coup):
                 variation[0]+=signe*(3,4,5)[rang-1]
             elif piece==6 and p['raceId']==13:
                 variation[4]+=signe*2
+                if lots_charge is not None:
+                    lots_charge.append(signe*2)
             elif piece in (5,6,7):
                 variation[2]+=signe*((3 if p['raceId']==14 else 2) if piece==7 else 1)
     return tuple(variation)
@@ -101,15 +121,21 @@ def actualiser_revenu(etat,apres,pid,effet):
     inc = (etat.get('income') or {}).get(pid)
     if not inc or not (effet['construction'] or effet['tech'] or effet['piste']):
         return apres
-    cr,o,k,q,charge,jetons,pv = variation_revenu(etat,etat['players'][pid],effet)
-    lots = list(inc[4])
-    if charge>0:
-        lots.append(charge)
-    elif charge<0:
-        for i in sorted(range(len(lots)),key=lots.__getitem__,reverse=True):
-            retire=min(-charge,lots[i])
-            lots[i]-=retire
-            charge+=retire
+    variations=[]
+    cr,o,k,q,_,jetons,pv = variation_revenu(etat,etat['players'][pid],effet,variations)
+    lots=list(inc[4])
+    for retrait in (-v for v in variations if v<0):
+        if retrait in lots:
+            lots.remove(retrait)
+        else:
+            # Certains exports regroupent les charges de plusieurs sources.
+            for i in sorted(range(len(lots)),key=lots.__getitem__,reverse=True):
+                n=min(retrait,lots[i])
+                lots[i]-=n
+                retrait-=n
+                if not retrait:
+                    break
+    lots=[lot for lot in lots if lot]+[v for v in variations if v>0]
     revenu=[max(0,a+b) for a,b in zip(inc[:4],(cr,o,k,q))]
     revenu += [lots,list(inc[5])+([jetons] if jetons else []),inc[6],(inc[7] if len(inc)>7 else 0)+pv]
     return {**apres,'income':{**etat['income'],pid:revenu}}

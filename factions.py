@@ -48,6 +48,36 @@ def structure_power(p, h, b):
         base+=1
     return base+2*int(bool(b.get('hasRing')))
 
+VOISINS=((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
+
+
+def etendre_alliance(carte,coord,pid):
+    """Rattacher la nouvelle structure et les structures contiguës du même joueur."""
+    q,r=coord
+    def case(x,y):
+        return carte.get(str(x),{}).get(str(y),{})
+    if not any(str(b['playerId'])==pid and b.get('isPartOfFed')
+               for dq,dr in VOISINS for b in case(q+dq,r+dr).get('buildings',())):
+        return carte
+    attente=[coord]
+    vues=set()
+    while attente:
+        x,y=attente.pop()
+        if (x,y) in vues:
+            continue
+        vues.add((x,y))
+        h=case(x,y)
+        pieces=h.get('buildings',())
+        if not any(str(b['playerId'])==pid and b['buildingId']>=3 and not b.get('isPartOfFed')
+                   for b in pieces):
+            continue
+        modifies=[{**b,'isPartOfFed':1} if str(b['playerId'])==pid and b['buildingId']>=3 else b for b in pieces]
+        sx,sy=str(x),str(y)
+        carte={**carte,sx:{**carte[sx],sy:{**h,'buildings':modifies}}}
+        attente.extend((x+dq,y+dr) for dq,dr in VOISINS)
+    return carte
+
+
 def federation_without_satellites(d,pid,distance):
     """Composantes connexes déjà en contact. Une même grappe doit rester entière."""
     p=d['players'][pid]

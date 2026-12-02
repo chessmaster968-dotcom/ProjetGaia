@@ -9,6 +9,7 @@ import sys
 from argparse import ArgumentParser
 from itertools import islice
 from conversions import Conversions
+from bga import PHASES, lire_phase
 from boosters import BOOSTERS, description as description_booster
 from collections import defaultdict
 from dataclasses import replace
@@ -50,13 +51,15 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power
+from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
 def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False):
+    if d['gamestate'].get('name') not in PHASES:
+        d=lire_phase(d)
     pid = str(d['gamestate']['active_player'])
     p = d['players'][pid]
     board = d['board']
@@ -114,12 +117,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if propres:
                     propres[0]['buildingId']=bat
                 else:
-                    voisin_allie=any(str(b['playerId'])==pid and b.get('isPartOfFed')
-                                     for b in pieces)
-                    voisin_allie|=any(
-                        distance(h,autre)<=1 for autre in cases_alliees)
                     pieces=[b for b in pieces if not (str(b['playerId'])==pid and b['buildingId']==2)]
-                    pieces.append({'playerId':pid,'buildingId':bat,'isPartOfFed':int(voisin_allie)})
+                    pieces.append({'playerId':pid,'buildingId':bat,'isPartOfFed':0})
                 if construction==10:
                     type_planete=10
             elif echange:
@@ -129,6 +128,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     b['isPartOfFed']=1
             q,r=map(str,xy)
             carte[q]={**carte[q],r:{**h,'buildings':pieces,'planetType':type_planete}}
+        if construction in (3,4,10) and cases_alliees and coordonnees:
+            carte=etendre_alliance(carte,coordonnees[0],pid)
         joueurs=d['players']
         if artefact:
             joueurs={**joueurs,pid:{**p,'artifacts':[*p['artifacts'],artefact]}}
@@ -474,7 +475,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             raise ValueError('Lots de puissance des revenus absents de cet export')
         return results
     if phase=='stateSetupChooseBooster':
-        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet))
+        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
         return results
     if phase=='stateGainTech':
         tech_choices('Technologie','Acquérir')
@@ -764,6 +765,10 @@ if __name__=='__main__':
     mode.add_argument('--conversions',action='store_true',help='Conversions libres depuis les réserves de l’export')
     args=parser.parse_args()
     data=json.loads(Path(args.export).read_text(encoding='utf8'))
+    try:
+        data=lire_phase(data)
+    except ValueError as exc:
+        parser.exit(2,str(exc)+'\n')
     phase=data['gamestate']['name']
     libre=phase in ('statePlayerTurn','stateConvert','stateExtraMineBuild')
     joueur=data['players'][str(data['gamestate']['active_player'])]
