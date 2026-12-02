@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "date": "2026-12-02",
-  "base_commit": "c7d6d72079e5557b5f6cb96f1bab755f4269b233",
+  "base_commit": "c676e954e7499a8fc70ed1a7d2d12de1eaab307a",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1857,6 +1857,16 @@
       "code": "analyse.py",
       "test": "",
       "status": "a_verifier"
+    },
+    {
+      "id": "R-206",
+      "domain": "Transitions et simulation",
+      "title": "Moweyds : comparer le passage immédiat à la pose d’un anneau suivie du passage",
+      "code": "report.py;notation.py;sequences.py",
+      "source": "extension",
+      "test": "verifier_tempo.py",
+      "status": "test_identifie",
+      "evidence": "Tests exécutés le 2 décembre 2026 : dernier joueur actif, concurrence pour les boosters, meilleur repli rendu par un adversaire, première place et action de puissance disputées, dernière manche et pouvoir déjà utilisé. Les notes et le risque sont des estimations stratégiques."
     }
   ]
 }
