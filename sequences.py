@@ -338,6 +338,12 @@ def resoudre_placement(position,pid,phase,options):
     return resultat
 
 
+def peut_modifier_alliance(effet):
+    construction = effet['construction']
+    return bool(effet['anneau'] or effet['amelioration'] or
+                (construction and construction[1] in (4, 10)))
+
+
 def chercher(position, notes):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return None
@@ -421,7 +427,7 @@ def chercher(position, notes):
         apres,chemin=applique
         premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
                  'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
-        examiner_alliances=bool(effet['anneau'] or effet['amelioration'])
+        examiner_alliances=peut_modifier_alliance(effet)
         avant_reponses=choisir(apres,pid,alliances=examiner_alliances)
         cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
         variantes=[]
@@ -556,7 +562,7 @@ def anticiper(position, notes):
         if not essai:
             continue
         apres = essai[0]
-        examiner_alliances = bool(e['anneau'] or e['amelioration'])
+        examiner_alliances = peut_modifier_alliance(e)
         effets = options(apres, alliances=examiner_alliances)
         ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
         candidats = suites(apres, ordinaires)

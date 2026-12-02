@@ -466,6 +466,33 @@ for jetons in (1,0):
         assert 'alliance' not in choix
 print('R-191 : anneau, alliance, coût du satellite et bonus marginal vérifiés.')
 
+# R-191 : la mine relie six de puissance à un hexagone de satellite.
+case['map']={str(q):{'0':hexagone(q,typ,pieces)} for q,typ,pieces in [
+    (0,1,[(pid,9)]),(1,1,[(pid,7)]),(2,0,[]),(3,1,[]),(-2,1,[])]}
+p.update(raceId=1,gold=2,ore=1,knowledge=0,qic=0,race5brainstonePos=-1)
+p['buildings']['4']=5
+p['research'][2]=2
+assert not any(g.startswith('Alliance') for g in analyze(case))
+for jetons, minerai in ((1,1),(0,1),(0,2)):
+    p.update(power=[0,jetons,0,0],ore=minerai)
+    _,notes=noter(case,[])
+    mines={'Mine ordinaire':{l:n for l,n in notes['Mine ordinaire'].items()
+                             if '(3, 0)' in l or '(-2, 0)' in l}}
+    resultat=anticiper(case,mines)
+    assert not resultat['limite']
+    proche=next(c for c in resultat['coups'] if '(3, 0)' in c['coup'])
+    distante=next(c for c in resultat['coups'] if '(-2, 0)' in c['coup'])
+    assert 'alliance' not in distante
+    if jetons or minerai==2:
+        assert proche['alliance']['jetons']==1 and 'satellites (2, 0)' in proche['alliance']['coup']
+        assert any(v['etapes'][-1]['groupe']=='Alliance avec satellites'
+                   for t in chercher(case,{'Mine ordinaire':{proche['coup']:mines['Mine ordinaire'][proche['coup']]}})['sequences']
+                   for v in t['variantes'])
+    else:
+        assert 'alliance' not in proche
+assert not case['map']['3']['0']['buildings']
+print('R-191 : une nouvelle mine peut débloquer une alliance au deuxième coup.')
+
 # Tuile du jeu de base, illustrée p. 3 : six crédits à chaque perception.
 case=json.loads(Path(__file__).with_name('coup61.json').read_text())
 pid=case['gamestate']['active_player']
