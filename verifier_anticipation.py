@@ -45,3 +45,39 @@ if len(sys.argv)>1:
     assert academie['suite'].startswith('Bricolage') and bricolage['suite'].startswith('Académie')
     assert academie['plan']==bricolage['plan']>minerais['plan']
 print('Diversité des préparations, repli indépendant et comparaison des plans vérifiés.')
+
+# Un gain à résoudre garde un représentant même sous une coupe de largeur un.
+from sequences import anticiper, diversifier_plans
+from plans import meilleure_action
+from copy import deepcopy
+options=[('Recherche','ordinaire',{**modele,'choix_immediats':()})]
+for suite in [('mine de technologie',),('planète perdue',),('tuile Alliance 11',),
+              ('tuile Alliance 12',),('tuile Alliance 13',),('planète perdue','mine de technologie')]:
+    for variante in ('A','B'):
+        options.append(('Recherche',str(suite)+variante,{**modele,'choix_immediats':suite}))
+choisis=diversifier_plans(options,1)
+assert len(choisis)==7 and [l for _,l,_ in choisis[1:]]==[l for _,l,_ in options[1::2]]
+
+position=deepcopy(d)
+pid=str(position['gamestate']['active_player'])
+joueur=position['players'][pid]
+joueur.update(raceId=1,knowledge=8,gold=10,ore=6,qic=4,research=[0,0,4,0,0,0,0],
+              techs=[],fedTiles=[{'fedTokenId':4,'isGreen':1}])
+for j,p in position['players'].items():
+    if j!=pid:
+        p['hasPassed']=1
+        p['research'][2]=0
+choix={}
+analyze(position,choix)
+g,label=next(cle for cle,e in choix.items() if cle[0]=='Recherche' and e['piste']==2)
+assert choix[g,label]['choix_immediats']==('planète perdue',)
+avant=deepcopy(position)
+plan=anticiper(position,{g:{label:{'score':0}}})
+assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
+reponses=[]
+meilleure_action(position,pid,alternatives=reponses)
+assert any(any('Planète perdue' in s for s in etat['derniere_action']['complements'])
+           and any(h['planetType']==10 for row in etat['map'].values() for h in row.values())
+           for _,etat,_ in reponses)
+assert position==avant
+print('Choix immédiats retenus en anticipation et Planète perdue placée dans la suite classée.')

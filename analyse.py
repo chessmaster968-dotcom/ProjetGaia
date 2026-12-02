@@ -382,6 +382,13 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     conflits.append(('niveau 5',TRACKS[track-1]))
                 if tech and tech in board['advTechs']:
                     conflits.append(('technologie avancée',tech))
+                choix_immediats=[]
+                if track==2 and p['research'][2]==4:
+                    choix_immediats.append('planète perdue')
+                if tech==40:
+                    choix_immediats.append('mine de technologie')
+                if tuile_alliance in (11,12,13):
+                    choix_immediats.append(f'tuile Alliance {tuile_alliance}')
                 projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,'charge_adverse':charge_adverse,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
                     'pv':vp+pv_action+bonus,
@@ -396,7 +403,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
                     'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
-                    'incomplet':tech==40 or (track==2 and p['research'][2]==4) or tuile_alliance in (11,12,13)}
+                    'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return
     def free(index):

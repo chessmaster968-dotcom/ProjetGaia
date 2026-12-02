@@ -8,7 +8,7 @@ from analyse import analyze
 from boosters import BOOST, points_passage
 from notation import ordre_adverse, statut_adverse
 from report import prochaine_manche
-from sequences import appliquer, diversifier
+from sequences import appliquer, diversifier, diversifier_plans
 
 LARGEUR = 8
 
@@ -64,7 +64,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=()):
                 -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
                 +sum(e['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
     tries=sorted(effets.items(),key=estimation,reverse=True)
-    choix=diversifier(((g,l,e) for (g,l),e in tries),LARGEUR)
+    choix=diversifier_plans(((g,l,e) for (g,l),e in tries),LARGEUR)
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
     essais={(g,l):e for g,l,e in choix}
     essais.update((cle,e) for cle,e in tries if e['passe'])

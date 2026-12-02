@@ -407,7 +407,7 @@ def chercher(position, notes):
         apres,chemin=applique
         premier={'joueur':position['players'][pid].get('name') or pid,'groupe':groupe,'coup':label,
                  'pv':effet['pv'],'paiement':' → '.join(chemin) or 'Direct'}
-        examiner_alliances=peut_modifier_alliance(effet)
+        examiner_alliances=peut_modifier_alliance(effet) or apres['map'] is not position['map']
         avant_reponses=choisir(apres,pid,alliances=examiner_alliances)
         cible=set(avant_reponses[2]['conflits']) if avant_reponses else set()
         variantes=[]
@@ -487,6 +487,19 @@ def diversifier(actions, limite, besoins=()):
     return [candidats[i] for i in indices[:limite]]
 
 
+def diversifier_plans(actions,limite,besoins=()):
+    """Comparer aussi un représentant de chaque combinaison de choix immédiats."""
+    actions=list(actions)
+    choix=diversifier(actions,limite,besoins)
+    vus={e.get('choix_immediats',()) for _,_,e in choix}
+    for g,l,e in actions:
+        suite=e.get('choix_immediats',())
+        if suite and suite not in vus:
+            choix.append((g,l,e))
+            vus.add(suite)
+    return choix
+
+
 def meilleure_suite(candidats, menaces):
     """Valeur attendue si la cible reste libre ou si un rival prend la cible."""
     plans = []
@@ -517,7 +530,7 @@ def anticiper(position, notes):
         return effets
 
     def eligible(e):
-        return not e['passe'] and not e['incomplet']
+        return not e['passe'] and (not e['incomplet'] or e.get('choix_immediats'))
 
     # Risque de concurrence estimé à partir de la position connue.
     menaces = {}
@@ -539,7 +552,7 @@ def anticiper(position, notes):
         resultat = []
         tries = sorted(effets.items(), key=lambda item: -estimation(item[1]))
         actions = ((g,l,e) for (g,l),e in tries if eligible(e))
-        for g,l,e in diversifier(actions, ANTICIPATION_SUITE_MAX):
+        for g,l,e in diversifier_plans(actions, ANTICIPATION_SUITE_MAX):
             if expire():
                 return None
             essai = appliquer(etat,g,e)
@@ -567,7 +580,7 @@ def anticiper(position, notes):
                                                ('credits','minerai','connaissance','qic'))):
             if effet['cout'][indice]>joueur[stock] and (indice,res) not in besoins:
                 besoins.append((indice,res))
-    selection = diversifier(premiers, ANTICIPATION_MAX, besoins)
+    selection = diversifier_plans(premiers, ANTICIPATION_MAX, besoins)
     valeur_initiale = sum(valeur(position,pid))
     alliance_initiale = any(c['alliance'] for c in initial.values())
     reference_commune = meilleure_suite(reference,menaces)
@@ -586,7 +599,7 @@ def anticiper(position, notes):
         if not essai:
             continue
         apres = essai[0]
-        examiner_alliances = alliance_initiale or peut_modifier_alliance(e)
+        examiner_alliances = alliance_initiale or peut_modifier_alliance(e) or apres['map'] is not position['map']
         effets = options(apres, alliances=examiner_alliances)
         ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
         candidats = suites(apres, ordinaires)
