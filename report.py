@@ -53,7 +53,7 @@ def variation_revenu(position,p,coup):
         ancien=next((b['buildingId'] for b in case['buildings'] if str(b['playerId'])==pid),0)
         stock=p['buildings']
         for piece,signe in ((ancien,-1),(batiment,1)):
-            if piece<4:
+            if piece not in (4,5,6,7,8):
                 continue
             # Rang de la pièce que l'on sort du plateau ou que l'on y remet.
             rang={4:8,5:4,6:3,7:1,8:1}[piece]-stock[str(piece)]+int(signe==1)
@@ -73,7 +73,7 @@ def variation_revenu(position,p,coup):
 def prochaine_manche(position,pid,booster,variation):
     p=position['players'][pid]
     cr,ore,k,q,charges,jetons,directs,*pv=position['income'][pid]
-    bc,bo,bk,bq,bcharge,bjetons=BOOST[booster]
+    bc,bo,bk,bq,bcharge,bjetons=(BOOST[booster] if booster else (0,0,0,0,0,0))
     dc,do,dk,dq,dcharge,djetons,dpv=variation
     if not qic_income(p):
         bo+=bq

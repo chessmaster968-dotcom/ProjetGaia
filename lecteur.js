@@ -12,8 +12,8 @@ async function initialiser() {
       if(base.includes('unpkg.com'))throw Error('Téléchargement de Python impossible : '+error.message);
     }
   }
-  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report'].map(async name => {
-    const response = await fetch(name + '.py?v=plans-deux-actions-1');
+  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans'].map(async name => {
+    const response = await fetch(name + '.py?v=plans-adverses-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -25,8 +25,15 @@ onmessage = async ({data}) => {
     const py = await (runtime ||= initialiser());
     if(data?.type==='sequences'){
       try {
-        const result=py.runPython('from sequences import anticiper; json.dumps(anticiper(position, notes))');
-        postMessage({ type:'sequences', result:JSON.parse(result) });
+        let lot=[],dernier=0;
+        py.globals.set('publier_plan',(texte,traites,total)=>{
+          lot.push(JSON.parse(texte));
+          if(traites===total || performance.now()-dernier>1500){
+            postMessage({type:'sequences',coups:lot,traites,total});
+            lot=[];dernier=performance.now();
+          }
+        });
+        py.runPython("from plans import plans_complets; plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n)); None");
       }catch(error){
         postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });
       }

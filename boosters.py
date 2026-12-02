@@ -47,7 +47,7 @@ def description(numero, joueur, flotte):
         texte += f' · au passage : {tuile.taux} PV × {tuile.compteur}'
     return texte
 
-def points_passage(position,pid):
+def points_booster(position,pid):
     p=position['players'][pid]
     _,m=compteurs(position,pid)
     tuile=BOOSTERS.get(p.get('boosterId'))
@@ -56,6 +56,12 @@ def points_passage(position,pid):
               'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
               +sum(b['buildingId']==2 and str(b['playerId'])==pid for row in position['map'].values()
                    for h in row.values() for b in h['buildings'])})
-    return (tuile.taux*m[tuile.compteur] if tuile and tuile.compteur else 0)+sum(
+    return tuile.taux*m[tuile.compteur] if tuile and tuile.compteur else 0
+
+
+def points_passage(position,pid):
+    p=position['players'][pid]
+    _,m=compteurs(position,pid)
+    return points_booster(position,pid)+sum(
         gains_technologie(t['techId'],'passage',m)['PV'] for t in p['techs']
         if not t.get('isCovered') and EFFETS.get(t['techId'],('',))[0]=='passage')

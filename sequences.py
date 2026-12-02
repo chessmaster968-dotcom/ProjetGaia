@@ -68,7 +68,7 @@ def touche_alliance(carte,case,pid):
                for b in h['buildings']) for row in carte.values() for h in row.values())
 
 
-def appliquer(position, groupe, coup):
+def appliquer(position, groupe, coup, limite_placement=None):
     if groupe not in GROUPES:
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
@@ -287,7 +287,7 @@ def appliquer(position, groupe, coup):
         analyze(phase,choix)
         meilleur=float('-inf')
         for (famille,label),tech in choix.items():
-            resultat=appliquer(phase,famille,tech)
+            resultat=appliquer(phase,famille,tech,limite_placement)
             if resultat:
                 fin,conversions=resultat
                 estimation=sum(valeur(fin,pid))
@@ -310,7 +310,7 @@ def appliquer(position, groupe, coup):
         bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
                                             'extraMineUnlimited':coup['tuile']==12}))
     for phase,options in bonus:
-        resultat=resoudre_placement(suivant,pid,phase,options)
+        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement)
         if resultat is None:
             return None
         suivant,placement=resultat
@@ -318,7 +318,7 @@ def appliquer(position, groupe, coup):
     return suivant, chemin
 
 
-def resoudre_placement(position,pid,phase,options):
+def resoudre_placement(position,pid,phase,options,limite=None):
     board=position['board']
     temporaire=board
     perdue=phase=='statePlaceLost'
@@ -331,7 +331,13 @@ def resoudre_placement(position,pid,phase,options):
     analyze(etat,choix)
     meilleur=float('-inf') if perdue else sum(valeur(position,pid))
     resultat=None if perdue else (position,('Renoncer à la mine bonus',))
-    for (famille,label),mine in choix.items():
+    placements=choix.items()
+    if limite:
+        def priorite(item):
+            e=item[1]
+            return e['pv']+e['pv_fin']+e.get('correction_distance',0)-e['cout'][1]-e['cout'][3]
+        placements=sorted((item for item in placements if item[1]['construction']),key=priorite,reverse=True)[:limite]
+    for (famille,label),mine in placements:
         if mine['construction']:
             branche=appliquer(etat,famille,mine)
             if branche:

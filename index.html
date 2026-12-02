@@ -66,7 +66,7 @@
 <p class="key"><b>Anneau doré</b> · cible du filtre actif. ▲ Mine · ■ Comptoir · ⬢ Laboratoire · ★ Institut · ▣ Académie · • Satellite. Les vaisseaux portent leurs initiales.</p>
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
-<div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div><div><label for="horizon">Comparaison</label><select id="horizon"><option value="">Tous les coups</option><option value="plan">Plans à deux actions</option></select></div></div>
+<div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
 <p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
@@ -76,7 +76,7 @@ const byId=id=>document.getElementById(id);
 const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e9eef1','#64b68a','#a07cc0','#c7ad78','#a59286','#c59fa6'];
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
-let notes={};
+let notes={}, modePlans=false;
 let selected='', highlighted='', zoom=1;
 function svgElement(tag,attrs){
  const el=document.createElementNS(svgNS,tag);
@@ -102,7 +102,7 @@ function resetBoard(){
  setZoom(1);
  byId('map').replaceChildren();
  byId('family').options.length=1;
- byId('prep').value='';byId('horizon').value='';byId('horizon').disabled=true;
+ byId('prep').value='';modePlans=false;
  byId('scoring').replaceChildren();
  byId('resources').textContent='';
  render();
@@ -270,7 +270,7 @@ function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
  const noteFor=r=>notes[r.group]?.[r.label];
- const plans=byId('horizon').value==='plan';
+ const plans=modePlans;
  const compares=plans?rows.filter(r=>noteFor(r)?.plan!==undefined):rows;
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
  const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
@@ -300,6 +300,17 @@ function render(){
   const {titre,effets}=presenterCoup(r.label);
   contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(evaluation?.plan!==undefined){
+   const reactions=evaluation.reponses.length>3?el('details',undefined,'move-details'):contenu;
+   if(reactions!==contenu){
+    reactions.append(el('summary',evaluation.reponses.length+' réponses adverses simulées'));
+    contenu.append(reactions);
+   }
+   for(const a of evaluation.reponses){
+    reactions.append(el('small','M'+a.manche+' · '+a.joueur+' → '+decrireTuiles(a.coup.split(' · +')[0]),'move-cost'));
+   }
+   contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
+  }
   if(evaluation?.mine){
    const mine=evaluation.mine, guide=el('details',undefined,'move-details');
    guide.append(el('summary','Comment construire cette mine ?'));
@@ -313,12 +324,12 @@ function render(){
   if(evaluation){
    score.append(el('strong',nombre.format(valeurAffichee(evaluation)),'move-score'+(valeurAffichee(evaluation)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
-   if(evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
-   if(evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
+   if(!plans&&evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
+   if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else score.append(el('span','—','score-unit'));
   const details=el('details',undefined,'move-details');
-  details.append(el('summary','Pourquoi ce coup ?'));
+  details.append(el('summary',plans?'Détail du premier coup':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
   if(evaluation?.potentiel_ip){
    const p=evaluation.potentiel_ip;
@@ -344,7 +355,6 @@ function render(){
     chiffres.append(el('dt',nom),el('dd',nombre.format(valeur),valeur<0?'loss':valeur>0?'gain':''));
    }
    explique.append(chiffres);
-   if(evaluation.suite_plan)explique.append(el('strong','Deuxième action retenue'),el('p',decrireTuiles(evaluation.suite_plan)));
    if(evaluation.alliance_anticipee){
     const a=evaluation.alliance_anticipee;
     explique.append(el('strong',r.group==='Institut Moweyds'?'Alliance simulée après cet anneau':'Alliance simulée après cette amélioration'),
@@ -387,7 +397,7 @@ function render(){
      reponses.append(el('strong',m.joueur+' peut prendre '+cible),el('p',decrireTuiles(m.coup)+(m.direct?' · Paiement direct':' · Après conversion')));
     }
     contenu.append(reponses);
-   }else contenu.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
+   }else if(!plans)contenu.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
    const report=evaluation.report_passage||evaluation.report;
    if(report){
     const passage=Boolean(evaluation.report_passage);
@@ -507,7 +517,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=plans-deux-actions-1');
+  worker=new Worker('lecteur.js?v=plans-adverses-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -522,6 +532,7 @@ byId('import').onchange=async e=>{
    try{
    if(data.type==='progression'){status.textContent=header+' — '+data.message;return}
    if(data.type==='coups'){
+    modePlans=state.name==='statePlayerTurn';
     afficherCoups(d,data.moves);
     status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';return
    }
@@ -533,9 +544,9 @@ byId('import').onchange=async e=>{
    }
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
-   if(state.name==='statePlayerTurn'&&Object.keys(notes).length){
+   if(state.name==='statePlayerTurn'&&rows.length){
     byId('sequences-status').hidden=false;
-    byId('sequences-status').textContent='Classement initial disponible · Comparaison de premiers coups de familles différentes…';
+    byId('sequences-status').textContent='Calcul des plans et des réponses adverses…';
     worker.postMessage({type:'sequences'});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
@@ -563,37 +574,26 @@ byId('import').onchange=async e=>{
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}
 };
-function afficherSequences({result,error}){
+function afficherSequences({coups=[],traites,total,error}){
  const status=byId('sequences-status');
  status.hidden=false;
- if(error){status.textContent='Anticipation indisponible : '+error+' · Classement initial conservé.';return}
- const coups=result?.coups||[];
+ if(error){status.textContent='Calcul interrompu · '+error;return}
  for(const c of coups){
-  const n=notes[c.groupe]?.[c.coup];
-  if(!n)continue;
-  n.plan=c.plan;
-  n.suite_plan=c.suite;
-  n.alliance_anticipee=c.alliance;
-  n.priorite_initiale=n.priorite??n.score;
-  n.priorite=c.priorite??n.priorite_initiale;
-  if(c.plan!==undefined)n.anticipation=Math.round((n.priorite-n.priorite_initiale)*100)/100;
+  const groupe=notes[c.groupe]??={};
+  const n=groupe[c.coup]??={};
+  if(c.plan!==undefined)Object.assign(n,{plan:c.plan,suite_plan:c.suite,reponses:c.reponses});
+  else n.raison_plan=c.raison;
  }
- const plans=coups.filter(c=>c.plan!==undefined).sort((a,b)=>b.plan-a.plan);
- const compares=plans.length;
- byId('horizon').disabled=!compares;
- status.textContent=coups.length+' / '+(result?.selection||0)+' coups examinés · '+compares+' plans à deux actions'
-  +(result?.limite?' · Budget de calcul atteint.':'')
-  +'. Les plans comparent la position après deux actions et le risque de perdre la suite. Le filtre « Plans à deux actions » les classe selon leur gain total estimé.';
- if(compares){
-  const p=plans[0];
-  const ligne=document.createElement('p');
-  ligne.textContent='Meilleur plan examiné : '+p.groupe+' · '+presenterCoup(p.coup).titre+' → '+presenterCoup(p.suite).titre+' ('+p.plan.toLocaleString('fr-FR')+' PV équiv.).';
-  status.append(ligne);
- }
+ const resultats=Object.values(notes).flatMap(Object.values);
+ const comptes=resultats.filter(n=>n.plan!==undefined).length;
+ const raisons=[...new Set(resultats.map(n=>n.raison_plan).filter(Boolean))];
+ status.textContent=traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
+  +(raisons.length?' · Hors classement : '+raisons.join(', '):'')
+  +(traites===total?' · Calcul terminé.':' · Calcul en cours…');
  render();
 }
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
-for(const id of ['family','prep','horizon'])byId(id).onchange=()=>{selected='';highlighted='';render()};
+for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
 byId('clear').onclick=()=>{selected='';highlighted='';render()};
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
 byId('zoom-in').onclick=()=>setZoom(zoom+0.5);
