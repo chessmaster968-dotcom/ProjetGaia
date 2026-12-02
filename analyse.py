@@ -154,7 +154,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         objectifs_cache[cle]=(texte,total,correction_distance,projection_distance)
         return objectifs_cache[cle]
 
+    offres_par_case={}
     def voisinage(h):
+        xy=(h['q'],h['r'])
+        if xy in offres_par_case:
+            return offres_par_case[xy]
         offres = {}
         for case in cells:
             if distance(h,case)>2:
@@ -165,6 +169,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     continue
                 valeur=structure_power(d['players'][autre],case,piece)
                 offres[autre]=max(valeur,offres.get(autre,0))
+        offres_par_case[xy]=offres
         return offres
 
     def recompense_alliance(tuile,accepte_qic):
@@ -538,8 +543,12 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         modes.append(('Bricolage',45,0,{1:1,4:3}[tink],0,0))
     reach=NAVIGATION_RANGE[p['research'][2]]+int(any(
         t['techId']==41 and not t.get('isCovered') for t in p['techs']))
+    distances_origines={}
     def range_cost(h,bonus=0):
-        dist=min((distance(h,a) for a in origins),default=999)
+        xy=(h['q'],h['r'])
+        if xy not in distances_origines:
+            distances_origines[xy]=min((distance(h,a) for a in origins),default=999)
+        dist=distances_origines[xy]
         return max(0,ceil((dist-reach-bonus)/2))
     extra_mine = board.get('lostFleet') or {}
     bonus_mine=phase=='stateExtraMineBuild'

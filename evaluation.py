@@ -1,7 +1,10 @@
 """Estimation de la réserve en équivalents PV, commune aux coups et aux suites."""
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from objectifs import REVENUS_TECH
+from objectifs import REVENUS_TECH, scenarios_distance, valeur_distance, objectifs_fin, compteurs, EFFETS, gains_technologie
+from conversions import Reserve
+from boosters import BOOST, points_booster, points_passage
+from factions import qic_income
 
 
 
@@ -162,3 +165,59 @@ class Evaluation:
 
     def total(self, reserve):
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
+
+
+def valeur(position, pid):
+    joueur = position['players'][pid]
+    manche = position['board']['roundNum']
+    recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
+    objectifs=0
+    for obj in objectifs_fin(position):
+        if obj['id']==8:
+            scenarios=scenarios_distance(position,obj['compteurs'])
+            objectifs+=valeur_distance(scenarios,pid)
+        else:
+            objectifs+=obj['pv'][pid]
+    poids = (manche+2)/8
+    estimation = Evaluation.position(position,pid)
+    reserve = Reserve.joueur(joueur)
+    passage=0
+    if not joueur.get('hasPassed') and manche==6:
+        passage=points_passage(position,pid)
+    elif not joueur.get('hasPassed'):
+        tuiles=[t['techId'] for t in joueur['techs'] if not t.get('isCovered')
+                and EFFETS.get(t['techId'],('',))[0]=='passage']
+        if tuiles:
+            metrics=compteurs(position,pid)[1]
+            passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
+    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
+            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
+
+
+def composantes(etat,pid):
+    pv,recherche,objectifs,ressources,cycle,technologies=valeur(etat,pid)
+    p=etat['players'][pid]
+    revenu=booster=0
+    if etat['board']['roundNum']<6:
+        if not p.get('hasPassed'):
+            pv+=points_booster(etat,pid)
+        elif p['boosterId'] in BOOST:
+            cr,o,k,q,charge,jetons=BOOST[p['boosterId']]
+            if not qic_income(p):
+                o+=q
+                q=0
+            booster=.3*cr+.75*o+.8*k+1.1*q+.22*charge+.25*jetons
+        inc=(etat.get('income') or {}).get(pid)
+        if inc:
+            revenu=sum(v*c for v,c in zip(inc[:4],(.3,.75,.8,1.1)))
+            # Le revenu exporté contient déjà la prochaine perception de ces tuiles.
+            for t in p['techs']:
+                if not t.get('isCovered'):
+                    o,cr,k,_=REVENUS_TECH.get(t['techId'],(0,0,0,0))
+                    technologies-=.75*o+.3*cr+.8*k
+    return dict(pv=pv,recherche=recherche,objectifs=objectifs,ressources=ressources,
+                puissance=cycle,technologies=technologies,revenu=revenu,booster=booster)
+
+
+def evaluation(etat,pid):
+    return sum(composantes(etat,pid).values())

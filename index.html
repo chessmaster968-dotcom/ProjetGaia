@@ -77,6 +77,7 @@ const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
 let notes={}, modePlans=false;
+const notesParId=new Map();
 let selected='', highlighted='', zoom=1;
 function svgElement(tag,attrs){
  const el=document.createElementNS(svgNS,tag);
@@ -94,7 +95,7 @@ function parseMoves(source){
  }
 }
 function resetBoard(){
- rows.length=0;rings.clear();notes={};
+ rows.length=0;rings.clear();notes={};notesParId.clear();
  showMapTarget('');
  byId('urgence-info').hidden=true;
  byId('sequences-status').hidden=true;
@@ -275,7 +276,7 @@ function render(){
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
  const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
- const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(r.prep==='direct')));
+ const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct')));
  const keys=new Set(filtered.map(r=>r.key));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
  const visible=filtered.filter(r=>!selected||r.key===selected);
@@ -311,6 +312,10 @@ function render(){
    }
    contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
   }
+  if(evaluation?.alternative){
+   const a=evaluation.alternative;
+   contenu.append(el('small','Si '+a.joueur+' joue '+decrireTuiles(a.coup.split(' · +')[0])+' : '+nombre.format(a.plan)+' PV équiv. · suite : '+decrireTuiles(a.suite.split(' · +')[0]),'move-cost'));
+  }
   if(evaluation?.puissance_alliance){
    const {bols,acces}=evaluation.puissance_alliance;
    const date=m=>m===7?'hors des six manches':'manche '+m;
@@ -328,9 +333,10 @@ function render(){
    guide.append(el('summary','Comment construire cette mine ?'));
    if(mine.acces.length)guide.append(el('p','Tu disposes de '+mine.qic_depart+' QIC. '+mine.acces.join(' ')));
    const etapes=el('ol');
-   for(const instruction of mine.conversions)etapes.append(el('li',instruction));
+   for(const instruction of (evaluation.transition?.paiement??mine.conversions))etapes.append(el('li',instruction));
    etapes.append(el('li','Construis sur '+titre+' en payant '+r.cost+'.'));
-   guide.append(etapes,el('p','Après paiement · '+mine.solde));
+   guide.append(etapes);
+   if(!evaluation.transition)guide.append(el('p','Après paiement · '+mine.solde));
    contenu.append(guide);
   }
   if(evaluation){
@@ -341,7 +347,7 @@ function render(){
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else score.append(el('span','—','score-unit'));
   const details=el('details',undefined,'move-details');
-  details.append(el('summary',plans?'Détail du premier coup':'Pourquoi ce coup ?'));
+  details.append(el('summary',plans?'Détail du plan':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
   if(evaluation?.potentiel_ip){
    const p=evaluation.potentiel_ip;
@@ -349,7 +355,20 @@ function render(){
     ?p.batiment+' en ('+p.site.join(', ')+') à '+p.distance+' hexagones de l’institut. '+p.actions+' action(s) de construction envisagée(s). Potentiel estimé : '+nombre.format(p.bonus)+' PV équiv.'
     :'Aucun site retenu pour la future académie.'));
   }
-  if(evaluation?.placement_initial){
+  if(plans&&evaluation?.transition){
+   const t=evaluation.transition;
+   const stock=p=>p.credits+' crédits, '+p.minerai+' minerais, '+p.connaissance+' connaissances, '+p.qic+' QIC';
+   const bols=p=>p.bols.slice(1).join('/')+' · Gaia '+p.bols[0]+(p.pierre>=0?' · pierre '+p.pierre:'');
+   explique.append(el('strong','Premier coup'),el('p','Paiement et choix : '+(t.paiement.join(' → ')||'Direct')),
+    el('p',stock(t.avant)+' → '+stock(t.apres)),el('p','Bols I/II/III : '+bols(t.avant)+' → '+bols(t.apres)));
+   if(evaluation.reponses_alternatives!==undefined)explique.append(el('p','Réponses adverses alternatives rejouées : '+evaluation.reponses_alternatives+'.'));
+   if(t.complements.length)explique.append(el('p','Choix complémentaires : '+decrireTuiles(t.complements.join(' → '))));
+   const noms={pv:'PV et points de passage',recherche:'Recherche',objectifs:'Objectifs finaux',ressources:'Réserve',puissance:'Cycle de puissance',technologies:'Revenus futurs des technologies',revenu:'Prochain revenu de plateau',booster:'Revenu du booster réservé'};
+   const dl=el('dl');
+   for(const [k,v] of Object.entries(evaluation.composantes))dl.append(el('dt',noms[k]||k),el('dd',nombre.format(v)));
+   explique.append(el('strong','Variation sur le plan complet'),dl,el('p','Réserve finale : '+stock(evaluation.fin)+' · '+bols(evaluation.fin)));
+   if(evaluation.transition_suite)explique.append(el('p','Paiement et choix du deuxième coup : '+(evaluation.transition_suite.paiement.join(' → ')||'Direct')));
+  }else if(evaluation?.placement_initial){
    explique.append(el('p','Classement initial selon le potentiel de cet objectif.'));
   }else if(evaluation){
    if(evaluation.projection_distance){
@@ -529,7 +548,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=cycle-puissance-2');
+  worker=new Worker('lecteur.js?v=trace-actions-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -556,6 +575,9 @@ byId('import').onchange=async e=>{
    }
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
+   for(const groupe of Object.values(notes))for(const n of Object.values(groupe)){
+    if(n.id)notesParId.set(n.id,n);
+   }
    if(state.name==='statePlayerTurn'&&rows.length){
     byId('sequences-status').hidden=false;
     byId('sequences-status').textContent='Calcul des plans et des réponses adverses…';
@@ -592,8 +614,8 @@ function afficherSequences({coups=[],traites,total,error}){
  if(error){status.textContent='Calcul interrompu · '+error;return}
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
-  const n=groupe[c.coup]??={};
-  if(c.plan!==undefined)Object.assign(n,{plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
+  const n=notesParId.get(c.id)??(groupe[c.coup]??={});
+  if(c.plan!==undefined)Object.assign(n,{transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else n.raison_plan=c.raison;
  }
  const resultats=Object.values(notes).flatMap(Object.values);

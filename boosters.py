@@ -12,6 +12,14 @@ class Booster:
     taux: int = 0
 
 
+# BGA fournit le revenu du plateau sans le booster de la nouvelle manche.
+# Crédits, minerai, connaissances, QIC, charge, nouveaux jetons, PV.
+BOOST = {1:(2,0,0,0,0,0),2:(0,0,0,0,2,0),3:(0,1,1,0,0,0),
+         4:(0,1,0,0,0,2),5:(2,0,0,1,0,0),6:(0,1,0,0,0,0),
+         7:(0,1,0,0,0,0),8:(0,0,1,0,0,0),9:(0,0,0,0,4,0),
+         10:(4,0,0,0,0,0),11:(0,1,0,0,0,0),12:(0,1,0,0,0,0),
+         13:(3,0,0,0,0,0),14:(0,0,0,0,2,0)}
+
 BOOSTERS = {
     1: Booster('2 crédits', 'mine avec 1 étape de terraformation offerte'),
     2: Booster('charge de 2 puissances', 'portée +3 pour une mine, un projet Gaia ou l’exploration d’un vaisseau'),

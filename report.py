@@ -1,73 +1,16 @@
 """Comparaison bornée au premier tour de la manche suivante, à carte adverse fixe."""
 from dataclasses import replace
+from actions import variation_revenu, ZERO
 from analyse import analyze
-from boosters import BOOSTERS, points_passage
+from boosters import BOOST, BOOSTERS, points_passage
 from conversions import Reserve
 from factions import qic_income
-from objectifs import compteurs, EFFETS, gains_technologie, REVENUS_TECH
+from objectifs import compteurs, EFFETS, gains_technologie
 from puissance import revenus
 from sequences import appliquer, valeur
 
-# BGA fournit le revenu du plateau sans le booster de la nouvelle manche.
-# Crédits, minerai, connaissances, QIC, charge, nouveaux jetons, PV.
-BOOST = {1:(2,0,0,0,0,0),2:(0,0,0,0,2,0),3:(0,1,1,0,0,0),
-         4:(0,1,0,0,0,2),5:(2,0,0,1,0,0),6:(0,1,0,0,0,0),
-         7:(0,1,0,0,0,0),8:(0,0,1,0,0,0),9:(0,0,0,0,4,0),
-         10:(4,0,0,0,0,0),11:(0,1,0,0,0,0),12:(0,1,0,0,0,0),
-         13:(3,0,0,0,0,0),14:(0,0,0,0,2,0)}
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
-ZERO=(0,)*7
 MAX_CANDIDATS=4
-
-
-def revenu_piste(board,piste,n):
-    if piste==6:
-        return (0,0,n if n<5 else 0,0,0,0,0)
-    if piste!=5 or n in (0,5):
-        return ZERO
-    standard=[(2,0,1),(2,1,2),(3,1,3),(4,2,4)]
-    pv=0
-    if board.get('config',{}).get('lostFleet') and n>=3:
-        alternatif=(board.get('lostFleet') or {}).get('economyResearch')
-        standard[2:]=[(3,1,0),(4,2,0)] if alternatif else [(2,1,3),(2,2,2)]
-        pv=int(bool(alternatif))
-    cr,ore,charge=standard[n-1]
-    return cr,ore,0,0,charge,0,pv
-
-
-def variation_revenu(position,p,coup):
-    variation=list(ZERO)
-    piste=coup['piste']
-    if piste:
-        n=p['research'][piste]
-        variation=[b-a for a,b in zip(revenu_piste(position['board'],piste,n),
-                                      revenu_piste(position['board'],piste,n+1))]
-    for tid,signe in ((coup['tech'],1),(coup['cover'],-1)):
-        ore,cr,k,charge=REVENUS_TECH.get(tid,(0,0,0,0))
-        for i,v in enumerate((cr,ore,k,0,charge)):
-            variation[i]+=v*signe
-    if coup['construction']:
-        (q,r),batiment=coup['construction']
-        case=position['map'][str(q)][str(r)]
-        pid=str(position['gamestate']['active_player'])
-        ancien=next((b['buildingId'] for b in case['buildings'] if str(b['playerId'])==pid),0)
-        stock=p['buildings']
-        for piece,signe in ((ancien,-1),(batiment,1)):
-            if piece not in (4,5,6,7,8):
-                continue
-            # Rang de la pièce que l'on sort du plateau ou que l'on y remet.
-            rang={4:8,5:4,6:3,7:1,8:1}[piece]-stock[str(piece)]+int(signe==1)
-            if piece==4:
-                variation[1]+=signe*int(rang!=3)
-            elif piece==5 and p['raceId']!=12:
-                variation[0]+=signe*(3,4,4,5)[rang-1]
-            elif piece==6 and p['raceId']==12:
-                variation[0]+=signe*(3,4,5)[rang-1]
-            elif piece==6 and p['raceId']==13:
-                variation[4]+=signe*2
-            elif piece in (5,6,7):
-                variation[2]+=signe*((3 if p['raceId']==14 else 2) if piece==7 else 1)
-    return tuple(variation)
 
 
 def prochaine_manche(position,pid,booster,variation):
@@ -211,7 +154,7 @@ def comparer(position,details,notes,cibles_accessibles):
             tard=appliquer(apres_passage,groupe,{**coup,'pv':coup['pv']+diff})
             if not tard:
                 continue
-            debut=prochaine_manche(anticipe,pid,booster,variation)
+            debut=prochaine_manche(anticipe,pid,booster,ZERO)
             ouverture,action=meilleure_ouverture(debut,pid,cibles_accessibles)
             ecart=round(sum(valeur(tard[0],pid))-sum(valeur(debut,pid))-ouverture,2)
             bilan={**{k:info[k] for k in ('manche','actuel','suivant')},'booster':booster,

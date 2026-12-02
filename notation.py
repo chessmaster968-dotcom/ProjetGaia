@@ -68,8 +68,9 @@ def preparer_academie(position, details):
     return resultat
 
 
-def noter(position, diagnostics, coups_disponibles=None):
-    details = {}
+def noter(position, diagnostics, coups_disponibles=None, details=None):
+    if details is None:
+        details = {}
     coups = analyze(position, details, diagnostics)
     if coups_disponibles is not None:
         coups_disponibles(coups)

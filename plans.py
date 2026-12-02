@@ -1,13 +1,14 @@
 """Plans de deux actions personnelles, avec réponses adverses sur le plateau simulé."""
 import json
 from hashlib import sha256
-from evaluation import Evaluation
+from actions import identifiant, bilan_joueur, ZERO
+from evaluation import Evaluation, composantes, evaluation
 from puissance import Bols
 from analyse import analyze
-from boosters import points_booster, points_passage
+from boosters import BOOST, points_passage
 from notation import ordre_adverse, statut_adverse
-from report import BOOST, ZERO, prochaine_manche, variation_revenu
-from sequences import appliquer, diversifier, valeur
+from report import prochaine_manche
+from sequences import appliquer, diversifier
 
 LARGEUR = 8
 
@@ -17,42 +18,23 @@ def activer(etat, joueur):
 
 
 def jouer(etat, groupe, effet, limite_placement=None):
-    resultat = appliquer(etat,groupe,effet,limite_placement)
+    journal={}
+    resultat=appliquer(etat,groupe,effet,limite_placement,journal)
     if resultat is None:
         return None
-    apres = resultat[0]
-    pid = str(etat['gamestate']['active_player'])
-    inc = (etat.get('income') or {}).get(pid)
-    if not inc or not (effet['construction'] or effet['tech'] or effet['piste']):
-        return apres
-    cr,o,k,q,charge,jetons,pv = variation_revenu(etat,etat['players'][pid],effet)
-    lots = list(inc[4])
-    if charge>0:
-        lots.append(charge)
-    elif charge<0:
-        for i in sorted(range(len(lots)),key=lots.__getitem__,reverse=True):
-            retire=min(-charge,lots[i])
-            lots[i]-=retire
-            charge+=retire
-    revenu=[max(0,a+b) for a,b in zip(inc[:4],(cr,o,k,q))]
-    revenu += [lots,list(inc[5])+([jetons] if jetons else []),inc[6],(inc[7] if len(inc)>7 else 0)+pv]
-    return {**apres,'income':{**etat['income'],pid:revenu}}
+    apres,chemin=resultat
+    pid=str(etat['gamestate']['active_player'])
+    return {**apres,'derniere_action':dict(id=identifiant(groupe,effet),joueur=pid,manche=etat['board']['roundNum'],paiement=journal['paiement'],
+            complements=list(chemin[len(journal['paiement']):]),conflits=effet['conflits'],
+            avant=bilan_joueur(etat['players'][pid]),apres=bilan_joueur(apres['players'][pid]))}
 
 
-def evaluation(etat,pid):
-    total=sum(valeur(etat,pid))
-    p=etat['players'][pid]
-    if etat['board']['roundNum']<6:
-        # Le booster en cours constitue déjà un droit au prochain passage.
-        if statut_adverse(p)=='peut jouer':
-            total+=points_booster(etat,pid)
-        revenu=(etat.get('income') or {}).get(pid)
-        if revenu:
-            total+=sum(v*c for v,c in zip(revenu[:4],(.3,.75,.8,1.1)))
-    return total
+def empreinte(etat):
+    champs=('players','map','board','passOrder','income','playerorder','gamestate')
+    return sha256(json.dumps([etat.get(k) for k in champs],sort_keys=True).encode()).hexdigest()
 
 
-def meilleure_action(etat,pid,filtre=None):
+def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=()):
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
         eligibles=range(1,4) if etat['board']['roundNum']<=3 else range(4,7)
@@ -60,11 +42,15 @@ def meilleure_action(etat,pid,filtre=None):
         choix=[]
         for t in tuiles:
             joueur={**p,'activeTinkerTokenId':t,'remainingTinkerTokens':[x for x in p['remainingTinkerTokens'] if x!=t]}
-            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre)
+            variantes=[]
+            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles)
             if option:
-                v,s,l=option
-                choix.append((v,s,f'Tuile Bricolage {t} · '+l))
+                for v,s,l in variantes:
+                    action={**s['derniere_action'],'tuile_bricolage':t}
+                    choix.append((v,{**s,'derniere_action':action},f'Tuile Bricolage {t} · '+l))
         if choix:
+            if alternatives is not None:
+                alternatives.extend(choix)
             return max(choix,key=lambda item:item[0])
     actif=activer(etat,pid)
     effets={}
@@ -82,14 +68,17 @@ def meilleure_action(etat,pid,filtre=None):
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
     essais={(g,l):e for g,l,e in choix}
     essais.update((cle,e) for cle,e in tries if e['passe'])
+    if cibles:
+        contestes=((g,l,e) for (g,l),e in tries if any(c in cibles for c in e['conflits']))
+        essais.update(((g,l),e) for g,l,e in diversifier(contestes,3))
     meilleur=None
     for (g,l),e in essais.items():
         suivant=jouer(actif,g,e,LARGEUR)
         if suivant is None:
             continue
         score=evaluation(suivant,pid)
-        if e['passe'] and e['booster_suivant'] in BOOST:
-            score+=sum(a*b for a,b in zip(BOOST[e['booster_suivant']],(.3,.75,.8,1.1,.22,.25)))
+        if alternatives is not None:
+            alternatives.append((score,suivant,g+' · '+l))
         if meilleur is None or score>meilleur[0]:
             meilleur=(score,suivant,g+' · '+l)
     return meilleur
@@ -111,18 +100,34 @@ def nouvelle_manche(etat,ordre):
     return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None):
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
     def repondre(j):
         nonlocal etat
-        action=meilleure_action(etat,j)
+        if variante is not None and len(reponses)==variante['index']:
+            choix=[]
+            action=meilleure_action(etat,j)
+            cibles=variante['cibles']
+            meilleure_action(etat,j,alternatives=choix,cibles=cibles)
+            if action:
+                candidats=[c for c in choix if c[2]!=action[2] and c[1]['derniere_action']['id']!=action[1]['derniere_action']['id']
+                           and action[0]-c[0]<=1]
+                if not candidats:
+                    return False
+                def priorite(c):
+                    conflits=c[1]['derniere_action']['conflits']
+                    return any(k in cibles for k in conflits),c[0]
+                action=max(candidats,key=priorite)
+                variante.update(joueur=j,coup=action[2])
+        else:
+            action=meilleure_action(etat,j)
         if action is None:
             return False
         _,etat,label=action
         reponses.append({'joueur':etat['players'][j].get('name') or j,'coup':label,
-                         'manche':etat['board']['roundNum']})
+                         'manche':etat['board']['roundNum'],'transition':etat.get('derniere_action')})
         return True
     # Après un passage, les autres peuvent encore agir plusieurs fois.
     for _ in range(32):
@@ -136,10 +141,17 @@ def simuler(position,pid,premier,terminal,filtre_suite=None):
             break
     else:
         return {'raison':'Fin de manche non atteinte dans la recherche'}
-    depart=evaluation(position,pid)
+    depart=composantes(position,pid)
+    def bilan(fin,label):
+        arrivee=composantes(fin,pid)
+        delta={k:arrivee[k]-v for k,v in depart.items()}
+        return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
+                    transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
+                    fin=bilan_joueur(fin['players'][pid]),empreinte_finale=empreinte(fin),reponses=reponses)
+
     if terminal:
         if etat['board']['roundNum']==6:
-            return dict(plan=round(evaluation(etat,pid)-depart,2),reponses=reponses,suite='Fin de partie')
+            return bilan(etat,'Fin de partie')
         ordre=list(dict.fromkeys(str(j) for j in etat['passOrder']))
         presents={j for j,p in etat['players'].items() if statut_adverse(p)!='hors jeu' or p.get('hasPassed')}
         if set(ordre)!=presents:
@@ -151,7 +163,12 @@ def simuler(position,pid,premier,terminal,filtre_suite=None):
         reference=prochaine_manche(etat,pid,0,ZERO)
         refjoueur=reference['players'][pid]
         refjoueur['score']-=points_passage(etat,pid)
-        depart+=evaluation(reference,pid)-evaluation(etat,pid)
+        neutre=composantes(reference,pid)
+        cloture=composantes(etat,pid)
+        # Le revenu du booster est perçu dans l'ouverture réelle uniquement.
+        cloture['booster']=0
+        for k in depart:
+            depart[k]+=neutre[k]-cloture[k]
         etat=ouverture
         for j in ordre[:ordre.index(pid)]:
             if not repondre(j):
@@ -160,7 +177,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None):
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
     _,fin,label=suite
-    return dict(plan=round(evaluation(fin,pid)-depart,2),suite=label,reponses=reponses)
+    return bilan(fin,label)
 
 
 def comparer_report(position,pid,effets,lignes):
@@ -208,10 +225,11 @@ def comparer_report(position,pid,effets,lignes):
         ligne['comparaison_report']=bilan
 
 
-def plans_complets(position,notes,signaler=None):
+def plans_complets(position,notes,signaler=None,effets=None):
     pid=str(position['gamestate']['active_player'])
-    effets={}
-    analyze(position,effets)
+    if effets is None:
+        effets={}
+        analyze(position,effets)
     def priorite(cle):
         g,l=cle
         n=notes.get(g,{}).get(l,{})
@@ -224,11 +242,11 @@ def plans_complets(position,notes,signaler=None):
         if apres is None:
             plan={'raison':'Premier coup non simulable'}
         else:
-            cle=sha256(json.dumps([apres.get(k) for k in ('players','map','board','passOrder','income')],sort_keys=True).encode()).digest()
+            cle=empreinte(apres)
             if cle not in cache:
                 cache[cle]=simuler(position,pid,apres,e['passe'])
             plan=cache[cle]
-        ligne=dict(groupe=g,coup=l,**plan)
+        ligne=dict(groupe=g,coup=l,id=identifiant(g,e),transition=apres.get('derniere_action') if apres else None,**plan)
         if apres and e['alliance'] and e['cout'][5]:
             p=apres['players'][pid]
             b=Bols.joueur(p)
@@ -238,9 +256,31 @@ def plans_complets(position,notes,signaler=None):
         if signaler and len(lignes)<len(effets):
             signaler(ligne,len(lignes),len(effets))
     comparer_report(position,pid,effets,lignes)
+    classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
+    explores=set()
+    for r in classes:
+        if len(explores)>=3 or classes[0]['plan']-r['plan']>2:
+            break
+        if r['groupe'] in explores:
+            continue
+        explores.add(r['groupe'])
+        effet=effets[r['groupe'],r['coup']]
+        apres=jouer(activer(position,pid),r['groupe'],effet)
+        variantes=[]
+        for i in range(min(len(r['reponses']),len(position['players'])-1)):
+            variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
+            autre=simuler(position,pid,apres,effet['passe'],variante=variante)
+            if 'plan' in autre and 'joueur' in variante:
+                variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
+                                      joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))
+        r['reponses_alternatives']=len(variantes)
+        if variantes:
+            pire=min(variantes,key=lambda v:v['plan'])
+            if pire['plan']!=r['plan'] or pire['suite']!=r['suite']:
+                r['alternative']=pire
     if signaler and lignes:
         for ligne in lignes[:-1]:
-            if 'comparaison_report' in ligne:
+            if 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
                 signaler(ligne,len(lignes)-1,len(effets))
         signaler(lignes[-1],len(lignes),len(effets))
     return lignes

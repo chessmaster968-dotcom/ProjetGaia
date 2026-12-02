@@ -1,31 +1,17 @@
 """Recherche bornée de deux actions du joueur, avec des réponses adverses."""
 from dataclasses import replace
+from actions import OPERATIONS, actualiser_revenu
 from itertools import islice
 from time import monotonic
 
 from analyse import analyze, distance
 from factions import poser_anneau
-from evaluation import Evaluation
-from boosters import points_passage
+from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
-from objectifs import scenarios_distance, valeur_distance, objectifs_fin, compteurs, EFFETS, gains_technologie
 from puissance import reactions
 from notation import ordre_adverse, statut_adverse
 
-GROUPES = {
-    'Projet Gaia', 'Projet Gaia via T. F. Mars', 'Booster Projet Gaia',
-    'Bescods', 'Institut Ambas', 'Institut Firaks', 'Institut Ivits',
-    'Explorer', 'Bricolage', 'Agrandir l’alliance Ivits', 'Institut Moweyds', 'Alliance sans satellite', 'Alliance avec satellites',
-    'Laboratoire', 'Laboratoire via Crépuscule', 'Amélioration', 'Comptoir via Rébellion',
-    'Académie', 'Institut', 'Recherche', 'Recherche via Éclipse',
-    'Puissance', 'Action technologique', 'Artefact', 'Action QIC', 'Action QIC via T. F. Mars',
-    'Technologie', 'Technologie via Rébellion', 'Technologie QIC', 'Échange via Rébellion',
-    'Alliance via Crépuscule', 'Alliance via QIC',
-    'Mine ordinaire', 'Mine avec 1 étape offerte', 'Mine avec 2 étapes offertes',
-    'Mine via le Crépuscule', 'Mine via T. F. Mars', 'Astéroïde via Éclipse',
-    'Booster portée', 'Booster terraformation', 'Exploration Gleens',
-    'Exploration des Géants', 'Mine bonus', 'Planète perdue', 'Passer',
-}
+GROUPES = OPERATIONS.keys()
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
 MAX_PREMIERS_COUPS = 6
@@ -36,39 +22,12 @@ def stock(joueur):
     return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
 
 
-def valeur(position, pid):
-    joueur = position['players'][pid]
-    manche = position['board']['roundNum']
-    recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
-    objectifs=0
-    for obj in objectifs_fin(position):
-        if obj['id']==8:
-            scenarios=scenarios_distance(position,obj['compteurs'])
-            objectifs+=valeur_distance(scenarios,pid)
-        else:
-            objectifs+=obj['pv'][pid]
-    poids = (manche+2)/8
-    estimation = Evaluation.position(position,pid)
-    reserve = Reserve.joueur(joueur)
-    passage=0
-    if not joueur.get('hasPassed') and manche==MANCHE_FINALE:
-        passage=points_passage(position,pid)
-    elif not joueur.get('hasPassed'):
-        tuiles=[t['techId'] for t in joueur['techs'] if not t.get('isCovered')
-                and EFFETS.get(t['techId'],('',))[0]=='passage']
-        if tuiles:
-            metrics=compteurs(position,pid)[1]
-            passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
-    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
-            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
-
-
 def touche_alliance(carte,case,pid):
     return any(distance(case,h)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
                for b in h['buildings']) for row in carte.values() for h in row.values())
 
 
-def appliquer(position, groupe, coup, limite_placement=None):
+def appliquer(position, groupe, coup, limite_placement=None, journal=None):
     if groupe not in GROUPES:
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
@@ -103,6 +62,8 @@ def appliquer(position, groupe, coup, limite_placement=None):
     estimation = Evaluation.position(position,pid)
     chemin, solde = max(paiements,key=lambda choix: (estimation.total(choix[1]),
         choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic, -len(choix[0])))
+    if journal is not None:
+        journal['paiement']=list(chemin)
     solde = solde.changer(**coup['gains'])
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
     if coup['pierre_gaia']:
@@ -281,6 +242,7 @@ def appliquer(position, groupe, coup, limite_placement=None):
             if nom!='Décliner':
                 joueurs[autre]={**bols.appliquer(voisin),'score':voisin['score']-prix}
     suivant={**position,'players':joueurs,'board':board,'map':carte}
+    suivant=actualiser_revenu(position,suivant,pid,coup)
     if coup['tuile']==11:
         phase={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateGainTech'}}
         choix={}
@@ -290,7 +252,7 @@ def appliquer(position, groupe, coup, limite_placement=None):
             resultat=appliquer(phase,famille,tech,limite_placement)
             if resultat:
                 fin,conversions=resultat
-                estimation=sum(valeur(fin,pid))
+                estimation=evaluation(fin,pid)
                 if estimation>meilleur:
                     meilleur=estimation
                     suivant={**fin,'gamestate':position['gamestate']}
@@ -329,7 +291,7 @@ def resoudre_placement(position,pid,phase,options,limite=None):
     etat={**position,'board':temporaire,'gamestate':{**position['gamestate'],'name':phase}}
     choix={}
     analyze(etat,choix)
-    meilleur=float('-inf') if perdue else sum(valeur(position,pid))
+    meilleur=float('-inf') if perdue else evaluation(position,pid)
     resultat=None if perdue else (position,('Renoncer à la mine bonus',))
     placements=choix.items()
     if limite:
@@ -342,7 +304,7 @@ def resoudre_placement(position,pid,phase,options,limite=None):
             branche=appliquer(etat,famille,mine)
             if branche:
                 fin,conversions=branche
-                estimation=sum(valeur(fin,pid))
+                estimation=evaluation(fin,pid)
                 if estimation>meilleur:
                     meilleur=estimation
                     resultat=({**fin,'gamestate':position['gamestate'],'board':board},

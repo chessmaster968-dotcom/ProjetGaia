@@ -4,17 +4,17 @@ import sys
 from pathlib import Path
 
 from notation import noter
-from sequences import chercher
+from plans import plans_complets
 
 
 def resume(position):
-    _, notes = noter(position, [])
-    classement = sorted(((n.get('priorite', n['score']), groupe, label)
-                         for groupe, choix in notes.items() for label, n in choix.items()), reverse=True)
-    arbre = chercher(position, notes)
-    return {'coup': position['notifications']['move_nbr'], 'choix': len(classement),
-            'premiers': classement[:3], 'positions': arbre['positions'], 'limite': arbre['limite'],
-            'suites': [(s['minimum'], s['groupe'], s['coup']) for s in arbre['sequences'][:3]]}
+    effets={}
+    _,notes=noter(position,[],details=effets)
+    if position['gamestate']['name']!='statePlayerTurn':
+        return {'phase':position['gamestate']['name'],'choix':len(effets),'plans':[]}
+    lignes=plans_complets(position,notes,effets=effets)
+    lignes.sort(key=lambda l:-l.get('plan',float('-inf')))
+    return {'coup':position.get('notifications',{}).get('move_nbr'),'choix':len(lignes),'plans':lignes}
 
 
 if __name__ == '__main__':
