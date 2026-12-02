@@ -73,6 +73,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     types_possedes=types_colonises(p, (h for h,_ in colonies))
     secteurs_colonises={h['tileNum'] for h,_ in colonies}
     origins=[h for h,b in owned if b>=3]
+    cases_alliees=[h for h in cells if any(str(b['playerId'])==pid and b.get('isPartOfFed') for b in h['buildings'])]
+    cases_adverses=[h for h in cells if any(str(b['playerId'])!=pid and b['buildingId']>=4 for b in h['buildings'])]
     pay=payment_solver(p,fleet,avec_bols=True)
     results = defaultdict(list)
     if d['gamestate']['name']=='statePlayerTurn' and str(p.get('hasPassed')).lower() in ('true','1'):
@@ -115,9 +117,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     voisin_allie=any(str(b['playerId'])==pid and b.get('isPartOfFed')
                                      for b in pieces)
                     voisin_allie|=any(
-                        distance(h,autre)<=1 and any(str(b['playerId'])==pid and b.get('isPartOfFed')
-                                                     for b in autre['buildings'])
-                        for autre in cells)
+                        distance(h,autre)<=1 for autre in cases_alliees)
                     pieces=[b for b in pieces if not (str(b['playerId'])==pid and b['buildingId']==2)]
                     pieces.append({'playerId':pid,'buildingId':bat,'isPartOfFed':int(voisin_allie)})
                 if construction==10:
@@ -160,7 +160,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if xy in offres_par_case:
             return offres_par_case[xy]
         offres = {}
-        for case in cells:
+        for case in cases_adverses:
             if distance(h,case)>2:
                 continue
             for piece in case['buildings']:
@@ -635,7 +635,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         xy=f"({h['q']}, {h['r']})"
         if race==2 and any(str(u['playerId'])!=pid for u in h['buildings']): continue
         if b==4 and h['planetType']!=10 and p['buildings']['5']:
-            neighbor=any(distance(z,h)<=2 and any(str(u['playerId'])!=pid and u['buildingId']>=4 for u in z['buildings']) for z in cells)
+            neighbor=any(distance(z,h)<=2 for z in cases_adverses)
             add('Amélioration','Comptoir '+xy,3 if neighbor else 6,2,construit=h,events={"comptoir":1})
             if 17 in types_visites and free(40):
                 add('Comptoir via Rébellion',xy,o=1,power=3,construit=h,events={'comptoir':1})

@@ -34,9 +34,8 @@ def payment_solver(p, fleet, avec_bols=False):
     @lru_cache(None)
     def solve(c,o,k,q,power,tokens,formers=0,garder_pierre=False):
         cout=(c,o,k,q,power,tokens,formers)
-        for chemin,avant,_ in conversions.parcours(cout,garder_pierre=garder_pierre):
-            return (chemin,avant.bols) if avec_bols else chemin
-        return None
+        temoin=conversions.temoin(cout,garder_pierre)
+        return temoin if avec_bols or temoin is None else temoin[0]
     return solve
 
 def structure_power(p, h, b):

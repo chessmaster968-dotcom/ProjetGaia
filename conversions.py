@@ -1,5 +1,7 @@
 """Conversions libres du tour normal et soldes distincts après paiement."""
-from collections import deque
+from collections import deque, namedtuple
+from functools import lru_cache
+from itertools import islice
 from dataclasses import dataclass, replace
 from puissance import Bols
 
@@ -28,14 +30,25 @@ class Reserve:
         return replace(self,**{k:min(n,plafonds.get(k,n)) for k,n in valeurs.items()})
 
 
-class Conversions:
-    def __init__(self,p,flotte):
-        self.depart=Reserve.joueur(p)
-        self.race=p['raceId']
-        self.institut=not int(p['buildings']['9'])
-        self.qic_autorise=self.race!=4 or not p['buildings']['8']
-        self.mult=2 if self.race==13 and self.institut else 1
-        self.xenos=self.race==3 and flotte
+class Conversions(namedtuple('ParametresConversions','depart race institut qic_autorise mult xenos')):
+    """Réserve et règles immuables permettant de réutiliser un paiement déjà calculé."""
+    __slots__=()
+
+    def __new__(cls,p,flotte):
+        race=p['raceId']
+        institut=not int(p['buildings']['9'])
+        return super().__new__(cls,Reserve.joueur(p),race,institut,race!=4 or not p['buildings']['8'],
+                               2 if race==13 and institut else 1,race==3 and flotte)
+
+    @lru_cache(maxsize=4096)
+    def premiers_paiements(self,cout,vers_gaia,garder_pierre):
+        return tuple(islice(self.paiements(cout,vers_gaia,garder_pierre),4))
+
+    @lru_cache(maxsize=8192)
+    def temoin(self,cout,garder_pierre):
+        for chemin,avant,_ in self.parcours(cout,garder_pierre=garder_pierre):
+            return chemin,avant.bols
+        return None
 
     def transitions(self,s):
         b=s.bols

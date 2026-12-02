@@ -1,7 +1,6 @@
 """Recherche bornée de deux actions du joueur, avec des réponses adverses."""
 from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
-from itertools import islice
 from time import monotonic
 
 from analyse import analyze, distance
@@ -27,7 +26,7 @@ def touche_alliance(carte,case,pid):
                for b in h['buildings']) for row in carte.values() for h in row.values())
 
 
-def appliquer(position, groupe, coup, limite_placement=None, journal=None):
+def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
     if groupe not in GROUPES:
         return None
     if coup['action'] and position['board']['usedActions'][coup['action']]:
@@ -56,14 +55,21 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None):
     if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
         return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
-    paiements = list(islice(moteur.paiements(coup['cout'], coup['vers_gaia'], garder_pierre=coup['pierre_gaia']), 4))
+    paiements = moteur.premiers_paiements(tuple(coup['cout']),coup['vers_gaia'],coup['pierre_gaia'])
     if not paiements:
         return None
     estimation = Evaluation.position(position,pid)
-    chemin, solde = max(paiements,key=lambda choix: (estimation.total(choix[1]),
-        choix[1].credits+2*choix[1].minerai+2*choix[1].connaissance+3*choix[1].qic, -len(choix[0])))
+    def valeur_paiement(indice):
+        chemin,solde=paiements[indice]
+        return (estimation.total(solde),
+                solde.credits+2*solde.minerai+2*solde.connaissance+3*solde.qic,-len(chemin))
+    if indice_paiement is None:
+        indice_paiement=max(range(len(paiements)),key=valeur_paiement)
+    elif not 0<=indice_paiement<len(paiements):
+        return None
+    chemin,solde=paiements[indice_paiement]
     if journal is not None:
-        journal['paiement']=list(chemin)
+        journal.update(paiement=list(chemin),indice_paiement=indice_paiement,nombre_paiements=len(paiements))
     solde = solde.changer(**coup['gains'])
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
     if coup['pierre_gaia']:

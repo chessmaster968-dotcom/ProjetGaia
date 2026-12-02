@@ -25,7 +25,7 @@ def rejouer(etat, trace, largeur):
     choix=[(g,e) for (g,_),e in effets.items() if identifiant(g,e)==trace['id']]
     assert len(choix)==1,trace
     g,e=choix[0]
-    suivant=jouer(etat,g,e,largeur)
+    suivant=jouer(etat,g,e,largeur,trace.get('indice_paiement'))
     for k in ('avant','paiement','complements','apres'):
         assert suivant['derniere_action'][k]==trace[k],(trace,k)
     return suivant
@@ -48,13 +48,16 @@ def verifier(position):
                 else:
                     assert l['suite']=='Fin de partie'
     cibles=[next((l for l in lignes if l['groupe']==g and 'plan' in l),None)
-            for g in ('Passer','Laboratoire','Alliance avec satellites')]
+            for g in ('Passer','Recherche','Laboratoire','Alliance avec satellites')]
     for l in [lignes[0],*(c for c in cibles if c)]:
         etat=rejouer(position,l['transition'],None)
         traces=[r['transition'] for r in l['reponses']]
         if 'passage_intermediaire' in l:
             passage=l['passage_intermediaire']
             traces.insert(passage['index'],passage['transition'])
+        if 'action_intermediaire' in l:
+            action=l['action_intermediaire']
+            traces.insert(action['index'],action['transition'])
         for trace in traces:
             etat=rejouer(etat,trace,LARGEUR)
         if l['transition_suite']:
@@ -76,10 +79,31 @@ def verifier(position):
     return resultat
 
 
+def verifier_navigation(position,lignes):
+    """Régression de l’export 15 : seuil de 4, action encore libre et paiement retenu."""
+    effets={}
+    analyze(position,effets)
+    g,label=next(cle for cle,e in effets.items() if cle[0]=='Recherche' and e['piste']==2)
+    ligne=next(l for l in lignes if l['groupe']==g and l['coup']==label)
+    direct=jouer(position,g,effets[g,label],indice_paiement=0)['derniere_action']
+    assert direct['paiement']==[] and direct['apres']['bols'][3]==4
+    suites=ligne['suites_comparees']
+    for gain in ('2 minerais','2 connaissances'):
+        action=next(v for v in suites if v['coup'].startswith('Puissance · Gagner '+gain+' ·'))
+        assert action['paiement']==[] and action['plan']<=ligne['plan']
+    action=ligne.get('action_intermediaire')
+    if action:
+        retenue=next(v for v in suites if v['id']==action['transition']['id'])
+        assert retenue['plan']==ligne['plan'] and retenue['paiement']==ligne['transition']['paiement']
+
+
 if __name__=='__main__':
-    for path in sys.argv[1:] or [Path(__file__).with_name('coup61.json')]:
+    navigation='--navigation' in sys.argv[1:]
+    for path in [a for a in sys.argv[1:] if a!='--navigation'] or [Path(__file__).with_name('coup61.json')]:
         donnees=json.loads(Path(path).read_text())
         r=verifier(donnees)
+        if navigation:
+            verifier_navigation(donnees,r['plans'])
         if len(sys.argv)>1:
             print(json.dumps(r,ensure_ascii=False))
         else:

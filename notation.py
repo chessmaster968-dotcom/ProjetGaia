@@ -110,8 +110,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None):
 
     @lru_cache(maxsize=384)
     def paiements(reserve, cout, gaia, nombre, garder_pierre=False):
-        conversions = Conversions(joueur, flotte)
-        conversions.depart = reserve
+        conversions = moteur._replace(depart=reserve)
         return tuple(islice(conversions.paiements(cout, gaia, garder_pierre), nombre))
 
     suites = [(label,coup) for (_,label),coup in details.items()

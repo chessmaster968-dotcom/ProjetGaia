@@ -308,13 +308,17 @@ function render(){
     contenu.append(reactions);
    }
    const passage=evaluation.passage_intermediaire;
+   const preparation=evaluation.action_intermediaire;
+   const afficherPreparation=()=>reactions.append(el('strong','Ton action → '+decrireTuiles(preparation.coup),'move-cost'));
    const afficherPassage=()=>reactions.append(el('strong','Ton passage → '+decrireTuiles(passage.coup),'move-cost'));
    for(const [i,a] of evaluation.reponses.entries()){
+    if(preparation?.index===i)afficherPreparation();
     if(passage?.index===i)afficherPassage();
     reactions.append(el('small','M'+a.manche+' · '+a.joueur+' → '+decrireTuiles(a.coup.split(' · +')[0]),'move-cost'));
    }
+   if(preparation?.index===evaluation.reponses.length)afficherPreparation();
    if(passage?.index===evaluation.reponses.length)afficherPassage();
-   if(passage&&reactions!==contenu)contenu.append(el('small','Après ton premier coup → '+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
+   if(passage&&reactions!==contenu)contenu.append(el('small',(preparation?decrireTuiles(preparation.coup.split(' · +')[0])+' → ':'Après ton premier coup → ')+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
    contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
   }
   if(evaluation?.alternative){
@@ -366,6 +370,12 @@ function render(){
    const bols=p=>p.bols.slice(1).join('/')+' · Gaia '+p.bols[0]+(p.pierre>=0?' · pierre '+p.pierre:'');
    explique.append(el('strong','Premier coup'),el('p','Paiement et choix : '+(t.paiement.join(' → ')||'Direct')),
     el('p',stock(t.avant)+' → '+stock(t.apres)),el('p','Bols I/II/III : '+bols(t.avant)+' → '+bols(t.apres)));
+   if(evaluation.suites_comparees?.length){
+    const variantes=el('details',undefined,'move-details');
+    variantes.append(el('summary','Actions comparées avant le passage'));
+    for(const v of evaluation.suites_comparees)variantes.append(el('p',decrireTuiles(v.coup.split(' · +')[0])+' · '+nombre.format(v.plan)+' PV équiv. · premier paiement : '+(v.paiement.join(' → ')||'direct')));
+    explique.append(variantes);
+   }
    if(evaluation.horizon_passage)explique.append(el('p',t.manche===6?'Comparaison à la fin de partie.':'Comparaison après ta première action de manche '+(t.manche+1)+'.'));
    if(evaluation.reponses_alternatives!==undefined)explique.append(el('p','Réponses adverses alternatives rejouées : '+evaluation.reponses_alternatives+'.'));
    if(t.complements.length)explique.append(el('p','Choix complémentaires : '+decrireTuiles(t.complements.join(' → '))));
@@ -621,7 +631,7 @@ function afficherSequences({coups=[],traites,total,error}){
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=notesParId.get(c.id)??(groupe[c.coup]??={});
-  if(c.plan!==undefined)Object.assign(n,{horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
+  if(c.plan!==undefined)Object.assign(n,{action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else {delete n.plan;n.raison_plan=c.raison}
  }
  const resultats=Object.values(notes).flatMap(Object.values);

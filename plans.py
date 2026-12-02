@@ -17,14 +17,14 @@ def activer(etat, joueur):
     return {**etat,'gamestate':{**etat['gamestate'],'active_player':joueur}}
 
 
-def jouer(etat, groupe, effet, limite_placement=None):
+def jouer(etat, groupe, effet, limite_placement=None, indice_paiement=None):
     journal={}
-    resultat=appliquer(etat,groupe,effet,limite_placement,journal)
+    resultat=appliquer(etat,groupe,effet,limite_placement,journal,indice_paiement)
     if resultat is None:
         return None
     apres,chemin=resultat
     pid=str(etat['gamestate']['active_player'])
-    return {**apres,'derniere_action':dict(id=identifiant(groupe,effet),joueur=pid,manche=etat['board']['roundNum'],paiement=journal['paiement'],
+    return {**apres,'derniere_action':dict(id=identifiant(groupe,effet),joueur=pid,manche=etat['board']['roundNum'],**journal,
             complements=list(chemin[len(journal['paiement']):]),conflits=effet['conflits'],
             avant=bilan_joueur(etat['players'][pid]),apres=bilan_joueur(apres['players'][pid]))}
 
@@ -100,7 +100,7 @@ def nouvelle_manche(etat,ordre):
     return {**debut,'players':joueurs,'passOrder':[],'playerorder':ordre}
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=()):
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
@@ -141,6 +141,9 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             break
     else:
         return {'raison':'Fin de manche non atteinte dans la recherche'}
+    if reperer_suite:
+        suite=meilleure_action(etat,pid,filtre=lambda e:not e['passe'])
+        return {'cible':suite[1]['derniere_action']['id']} if suite else {}
     depart=composantes(position,pid)
     def bilan(fin,label):
         arrivee=composantes(fin,pid)
@@ -195,6 +198,35 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 meilleur=dict(suite,plan=score,composantes=delta,reponses=reponses+suite['reponses'],
                               passage_intermediaire=dict(coup=label,index=len(reponses),
                                                          transition=cloture['derniere_action']))
+        if prolonger:
+            # Comparer la meilleure suite immédiate et les dépenses de puissance accessibles.
+            choix=[]
+            for (g,label),e in effets.items():
+                if g=='Puissance' or identifiant(g,e) in cibles_suite:
+                    fin=jouer(actif,g,e,LARGEUR)
+                    if fin:
+                        choix.append((fin,g+' · '+label))
+            vus=set()
+            essais=[]
+            for fin,label in choix:
+                trace=fin['derniere_action']
+                if trace['id'] in vus:
+                    continue
+                vus.add(trace['id'])
+                branche=simuler(actif,pid,fin,False,comparer_passage=True)
+                if 'plan' not in branche:
+                    continue
+                delta={k:v+avant_passage[k]-depart[k] for k,v in branche['composantes'].items()}
+                score=round(sum(delta.values()),2)
+                essais.append(dict(id=trace['id'],coup=label,plan=score,paiement=premier['derniere_action']['paiement']))
+                if meilleur is None or score>meilleur['plan']:
+                    passage=dict(branche['passage_intermediaire'])
+                    passage['index']+=len(reponses)
+                    meilleur=dict(branche,plan=score,composantes=delta,reponses=reponses+branche['reponses'],
+                                  passage_intermediaire=passage,
+                                  action_intermediaire=dict(coup=label,index=len(reponses),transition=trace))
+            if meilleur is not None:
+                meilleur['suites_comparees']=essais
         return meilleur or {'raison':'Passage différé non simulable'}
     suite=meilleure_action(etat,pid,filtre_suite) if filtre_suite else meilleure_action(etat,pid)
     if suite is None:
@@ -220,7 +252,7 @@ def comparer_report(position,pid,effets,lignes):
         return e['alliance'] and e['lieux']-set(e['satellites'])==sites
     resultats=[]
     for ligne,filtre in ((alliance,None),(preparation,meme_alliance)):
-        etat=jouer(activer(position,pid),ligne['groupe'],effet(ligne))
+        etat=jouer(activer(position,pid),ligne['groupe'],effet(ligne),indice_paiement=ligne['transition']['indice_paiement'])
         for j,p in ordre_adverse(activer(position,pid)):
             if statut_adverse(p)=='peut jouer':
                 choix=meilleure_action(etat,j)
@@ -258,23 +290,53 @@ def plans_complets(position,notes,signaler=None,effets=None):
         n=notes.get(g,{}).get(l,{})
         return n.get('priorite',n.get('score',0))
     cache={}
+    def comparer_paiements(g,e,passage=False,prolonger=False):
+        convenu=jouer(position,g,e)
+        if convenu is None:
+            return None,{'raison':'Premier coup non simulable'}
+        t=convenu['derniere_action']
+        indices=[t['indice_paiement']]
+        if not e['passe']:
+            indices.extend(i for i in range(t['nombre_paiements']) if i!=t['indice_paiement'])
+        meilleur=None
+        essais=[]
+        etats=[convenu]
+        etats.extend(jouer(position,g,e,indice_paiement=i) for i in indices[1:])
+        etats=[s for s in etats if s is not None]
+        cibles=()
+        if prolonger:
+            reperes=set()
+            for s in etats:
+                cible=simuler(position,pid,s,False,reperer_suite=True).get('cible')
+                if cible:
+                    reperes.add(cible)
+            cibles=tuple(sorted(reperes))
+        for apres in etats:
+            cle=(empreinte(apres),passage,prolonger,cibles)
+            if cle not in cache:
+                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles)
+            plan=cache[cle]
+            essais.extend(plan.get('suites_comparees',[]))
+            valeur=(plan.get('plan',float('-inf')),-len(apres['derniere_action']['paiement']))
+            if meilleur is None or valeur>meilleure_valeur:
+                meilleur=apres,plan
+                meilleure_valeur=valeur
+        apres,plan=meilleur
+        if essais:
+            # Une ligne par suite évaluée, avec le meilleur paiement de cette suite.
+            par_coup={}
+            for essai in essais:
+                ancien=par_coup.get(essai['id'])
+                if ancien is None or (essai['plan'],-len(essai['paiement']))>(ancien['plan'],-len(ancien['paiement'])):
+                    par_coup[essai['id']]=essai
+            plan=dict(plan,suites_comparees=list(par_coup.values()),cibles_suite=cibles)
+        return apres,plan
+
     lignes=[]
     for g,l in sorted(effets,key=priorite,reverse=True):
         e=effets[g,l]
-        apres=jouer(activer(position,pid),g,e)
-        if apres is None:
-            plan={'raison':'Premier coup non simulable'}
-        else:
-            cle=empreinte(apres)
-            if cle not in cache:
-                cache[cle]=simuler(position,pid,apres,e['passe'])
-            plan=cache[cle]
+        apres,plan=comparer_paiements(g,e)
         ligne=dict(groupe=g,coup=l,id=identifiant(g,e),transition=apres.get('derniere_action') if apres else None,**plan)
-        if apres and e['alliance'] and e['cout'][5]:
-            p=apres['players'][pid]
-            b=Bols.joueur(p)
-            modele=Evaluation.position(apres,pid)
-            ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
         lignes.append(ligne)
         if signaler and len(lignes)<len(effets):
             signaler(ligne,len(lignes),len(effets))
@@ -291,14 +353,34 @@ def plans_complets(position,notes,signaler=None,effets=None):
             e=effets[g,ligne['coup']]
             if e['passe']:
                 continue
-            apres=jouer(activer(position,pid),g,e)
-            cle=empreinte(apres)
-            if cle not in cache:
-                cache[cle]=simuler(position,pid,apres,False,comparer_passage=True)
-            suite=cache[cle]
+            apres,suite=comparer_paiements(g,e,passage=True)
+            ligne['transition']=apres['derniere_action']
             if 'plan' not in suite:
                 del ligne['plan']
             ligne.update(suite)
+            if signaler:
+                signaler(ligne,len(lignes)-1,len(lignes))
+        # Une tête de série par famille pour le tour supplémentaire, à horizon identique.
+        familles=set()
+        for ligne in sorted(lignes,key=lambda r:-r.get('plan',float('-inf'))):
+            g=ligne['groupe']
+            if 'plan' not in ligne or g in familles or g=='Passer':
+                continue
+            if len(familles)>=6:
+                break
+            familles.add(g)
+            e=effets[g,ligne['coup']]
+            apres,suite=comparer_paiements(g,e,passage=True,prolonger=True)
+            ligne.update(suite,transition=apres['derniere_action'],prolonge=True)
+            if signaler:
+                signaler(ligne,len(lignes)-1,len(lignes))
+    for ligne in lignes:
+        e=effets[ligne['groupe'],ligne['coup']]
+        if ligne['transition'] and e['alliance'] and e['cout'][5]:
+            apres=jouer(position,ligne['groupe'],e,indice_paiement=ligne['transition']['indice_paiement'])
+            b=Bols.joueur(apres['players'][pid])
+            modele=Evaluation.position(apres,pid)
+            ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
     comparer_report(position,pid,effets,lignes)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
@@ -309,13 +391,13 @@ def plans_complets(position,notes,signaler=None,effets=None):
             continue
         explores.add(r['groupe'])
         effet=effets[r['groupe'],r['coup']]
-        apres=jouer(activer(position,pid),r['groupe'],effet)
+        apres=jouer(activer(position,pid),r['groupe'],effet,indice_paiement=r['transition']['indice_paiement'])
         variantes=[]
         passage=r.get('passage_intermediaire')
         avant_suite=passage['index'] if passage else len(r['reponses'])
         for i in range(min(avant_suite,len(position['players'])-1)):
             variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
-            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage)
+            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()))
             if 'plan' in autre and 'joueur' in variante:
                 variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
                                       joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))
@@ -326,7 +408,7 @@ def plans_complets(position,notes,signaler=None,effets=None):
                 r['alternative']=pire
     if signaler and lignes:
         for ligne in lignes[:-1]:
-            if comparer_passage or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
+            if comparer_passage or 'puissance_alliance' in ligne or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
                 signaler(ligne,len(lignes)-1,len(effets))
         signaler(lignes[-1],len(lignes),len(effets))
     return lignes
