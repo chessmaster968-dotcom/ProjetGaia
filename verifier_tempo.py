@@ -20,3 +20,63 @@ assert penalite_renoncement(5,2)==3
 assert penalite_renoncement(-2,0)==0
 assert penalite_renoncement(1,2)==0
 print('Classification temporelle et pénalité incrémentale : OK')
+
+# Sur le même plateau, seules la concurrence et les tuiles disponibles changent.
+from copy import deepcopy
+import json
+from pathlib import Path
+from notation import noter
+
+position=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=position['gamestate']['active_player']
+joueur=position['players'][pid]
+joueur.update(raceId=17,terraBoard=[1,2,3],hasUsedPiAction=0,boosterId=12)
+joueur['buildings']['9']=0
+position['board'].update(roundNum=4,availBoosters=[9,3,13])
+adversaires=[p for j,p in position['players'].items() if j!=pid]
+for rival in adversaires:
+    rival['hasPassed']=1
+
+def comparer_pose():
+    source=deepcopy(position)
+    _,notes=noter(position,[])
+    assert position==source
+    pose=max(notes['Institut Moweyds'].values(),key=lambda n:n['priorite'])
+    passage=max(notes['Passer'].values(),key=lambda n:n['priorite'])
+    return pose,passage
+
+pose,passage=comparer_pose()
+assert pose['priorite']>passage['priorite']
+bilan=pose['comparaison_anneau']
+assert not bilan['prises'] and not bilan['ordre_expose'] and bilan['perte']==0
+for rival in adversaires:
+    rival.update(hasPassed=0,boosterId=1)
+adversaires[-1]['boosterId']=2
+pose,passage=comparer_pose()
+bilan=passage['comparaison_anneau']
+assert bilan['ordre_expose'] and bilan['prises'] and bilan['perte']>0
+assert passage['priorite']>pose['comparaison_anneau']['plan']
+assert bilan['repli'] not in [a['pris'] for a in bilan['prises']]
+# Un adversaire peut rendre le meilleur booster de repli et jouer avant nous.
+for rival,b in zip(adversaires,(2,6)):
+    rival.update(boosterId=b,power=[0,0,0,6])
+for j in position['players']:
+    position.setdefault('income',{})[j]=[0,0,0,0,[],[],[],0]
+joueur.update(power=[0,0,0,4],gold=0,ore=1,knowledge=0,techs=[],qic=0)
+_,passage=comparer_pose()
+bilan=passage['comparaison_anneau']
+assert bilan['ordre']>0 and bilan['ouverture']=='Gagner 7 crédits'
+assert bilan['repli'] in [a['rendu'] for a in bilan['prises']]
+adversaires[0]['hasPassed']=1
+_,passage=comparer_pose()
+assert not passage['comparaison_anneau']['ordre_expose']
+assert passage['comparaison_anneau']['ordre']==0
+position['board']['roundNum']=6
+pose,passage=comparer_pose()
+assert pose['priorite']>passage['priorite']
+assert pose['comparaison_anneau']['derniere'] and not pose['comparaison_anneau']['ordre_expose']
+joueur['hasUsedPiAction']=1
+_,notes=noter(position,[])
+assert 'Institut Moweyds' not in notes
+assert all('comparaison_anneau' not in n for n in notes['Passer'].values())
+print('Anneau avant passage : dominance, booster disputé, dernière manche et pouvoir utilisé vérifiés.')

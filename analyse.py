@@ -502,6 +502,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()),
                     gains={unites[u]:v for u,v in reward.items()},tech_utilisee=tid)
 
+    def actions_puissance():
+        for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
+            if free(index):
+                add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
+
+    if ouverture=='comparaison_passage':
+        actions_puissance()
+        actions_personnelles()
+        return results
     if ouverture:
         actions_personnelles()
         return results
@@ -685,9 +694,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         tech_choices('Technologie QIC','Acquérir',q=4,events={'action QIC':1})
     if 17 in types_visites and free(34):
         tech_choices('Technologie via Rébellion','Acquérir',q=3,events={'action QIC':1})
-    for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
-        if free(index):
-            add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
+    actions_puissance()
     if twilight:
         qic_gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
         effects = {

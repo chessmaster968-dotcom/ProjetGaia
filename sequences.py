@@ -579,5 +579,9 @@ def anticiper(position, notes):
                 supplement = bonus_anticipation(gain,base_alliance,risque,deja)
                 resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'bonus':supplement}
                 resultat['bonus'] = max(bonus,supplement)
+        comparaison=n.get('comparaison_anneau')
+        if comparaison and 'avant' in comparaison:
+            # L'alliance et le passage sont deux seconds coups mutuellement exclusifs.
+            resultat['bonus']=round(max(0,comparaison['avant']+resultat['bonus']-n['priorite']),2)
         coups.append(resultat)
     return {'coups':coups,'limite':expire(),'selection':len(selection)}
