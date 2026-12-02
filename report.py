@@ -382,15 +382,15 @@ def renoncement(position,details,notes,cibles_accessibles):
         n['score']=round(n['score']-perte,2)
 
 
-def comparer_anneau_passage(position,details,notes):
-    """Comparer au même passage, avec les échanges de boosters possibles avant le retour."""
+def comparer_initiative(position,details,notes):
+    """Valoriser la première ouverture disputée, puis comparer les plans de pose Moweyds."""
     from functools import lru_cache
     from notation import ordre_adverse, statut_adverse
 
     groupe='Institut Moweyds'
     anneaux=notes.get(groupe,{})
     passages=notes.get('Passer',{})
-    if not anneaux or not passages:
+    if not passages:
         return
     pid=str(position['gamestate']['active_player'])
     derniere=position['board']['roundNum']==6
@@ -398,6 +398,8 @@ def comparer_anneau_passage(position,details,notes):
     premier=not position.get('passOrder') and not any(
         statut_adverse(p)=='a passé' for j,p in position['players'].items() if j!=pid)
     ordre_expose=bool(actifs and premier and not derniere)
+    if not ordre_expose and not anneaux:
+        return
     # Une projection sans revenu exporté utilise seulement le revenu connu du booster.
     income=position.get('income') or {}
 
@@ -420,27 +422,65 @@ def comparer_anneau_passage(position,details,notes):
     def actions(j,booster):
         etat=ouverture(j,booster)
         choix={}
-        analyze(etat,choix,ouverture='comparaison_passage')
+        analyze(etat,choix)
         return etat,choix
 
-    @lru_cache(None)
-    def ouvertures_joueur(booster):
-        etat,choix=actions(pid,booster)
-        avant=sum(valeur(etat,pid))
-        rang=[(0,None,'Conserver ses ressources')]
-        for (famille,label),c in choix.items():
-            if c['incomplet']:
-                continue
-            essai=appliquer(etat,famille,c)
-            if essai:
-                rang.append((sum(valeur(essai[0],pid))-avant,
-                             c['action'] if famille=='Puissance' else None,label))
-        return sorted(rang,key=lambda e:-e[0])
+    def cibles(etat,c):
+        clefs={k for k in c['conflits'] if k[0] in
+               ('action','technologie avancée','niveau 5','artefact')}
+        if c['alliance']:
+            t=c['tuile']
+            board=etat['board']
+            stock=board['availFedTokens']
+            offres=sum(s.get('availFedTokenId')==t for s in
+                       (board.get('lostFleet') or {}).get('ships',[]))
+            if (stock[t] if t<len(stock) else 0)+offres==1:
+                clefs.add(('tuile Alliance',t))
+        return frozenset(clefs)
 
     @lru_cache(None)
-    def partagees(j,booster):
-        _,choix=actions(j,booster)
-        return {c['action'] for (g,_),c in choix.items() if g=='Puissance'}
+    def reponses(j,booster):
+        etat,choix=actions(j,booster)
+        menaces={}
+        for (g,l),c in choix.items():
+            prises=cibles(etat,c)
+            if prises and prises not in menaces and appliquer(etat,g,c):
+                menaces[prises]=g+' · '+l
+        return menaces
+
+    def initiative(booster):
+        etat,choix=actions(pid,booster)
+        avant=sum(valeur(etat,pid))
+        rang=[(0,frozenset(),'Conserver ses ressources')]
+        for (g,l),c in choix.items():
+            if c['passe']:
+                continue
+            essai=appliquer(etat,g,c)
+            if essai:
+                rang.append((sum(valeur(essai[0],pid))-avant,cibles(etat,c),g+' · '+l))
+        rang.sort(key=lambda e:-e[0])
+        gain,cible,label=rang[0]
+        if not cible:
+            return None
+        meilleur_ecart=0
+        resultat=None
+        # Un seul coup adverse peut retirer plusieurs cibles (action, tuile et sommet).
+        for j in actifs:
+            for b in disponibles:
+                if b==booster:
+                    continue
+                for prises,menace in reponses(j,b).items():
+                    if cible.isdisjoint(prises):
+                        continue
+                    secours,_,repli=next(e for e in rang if e[1].isdisjoint(prises))
+                    ecart=round(gain-secours,2)
+                    if ecart>meilleur_ecart:
+                        meilleur_ecart=ecart
+                        resultat=dict(coup=label,repli=repli,gain=round(gain,2),
+                                      secours=round(secours,2),ecart=ecart,bonus=round(ecart*.5,2),
+                                      rival=position['players'][j].get('name') or j,
+                                      menace=menace,booster_adverse=b)
+        return resultat
 
     choix_passage={}
     for label,n in passages.items():
@@ -451,6 +491,14 @@ def comparer_anneau_passage(position,details,notes):
     if not choix_passage:
         return
     disponibles=tuple(choix_passage)
+    if ordre_expose:
+        for b,(_,n,_) in choix_passage.items():
+            info=initiative(b)
+            if info:
+                n['initiative']=info
+                n['priorite']=round(n.get('priorite',n['score'])+info['bonus'],2)
+    if not anneaux:
+        return
     # Chaque adversaire peut continuer ou prendre une tuile et libérer la sienne.
     scenarios=[(disponibles,())]
     if not derniere:
@@ -463,32 +511,20 @@ def comparer_anneau_passage(position,details,notes):
                     suivants.append((reste+((rendu,) if rendu in BOOST else ()),prises+((j,b),)))
             scenarios+=suivants
 
-    def bilan(booster,prises):
-        perte=0
-        cible=''
-        if ordre_expose and prises:
-            rang=ouvertures_joueur(booster)
-            gain,action,label=rang[0]
-            if action and any(action in partagees(j,b) for j,b in prises):
-                repli=next(v for v,a,_ in rang if a!=action)
-                perte=gain-repli
-                cible=label.split(' · ')[0] if perte>0 else ''
-        return valeur_booster(booster)-perte,perte,cible
-
     meilleur=max(valeur_booster(b) for b in disponibles)
     pire=None
     for stock,prises in scenarios:
         if not stock:
             continue
-        options=[(b,bilan(b,prises)) for b in stock]
-        repli,(valeur_repli,ordre,cible)=max(options,key=lambda item:item[1][0])
+        options=[(b,valeur_booster(b)) for b in stock]
+        repli,valeur_repli=max(options,key=lambda item:item[1])
         if pire is None or valeur_repli<pire[0]:
-            pire=(valeur_repli,repli,ordre,cible,prises)
-    valeur_repli,repli,ordre,cible,prises=pire
+            pire=(valeur_repli,repli,prises)
+    valeur_repli,repli,prises=pire
     perte=max(0,meilleur-valeur_repli)
     commun=dict(repli=repli,prises=[dict(joueur=position['players'][j].get('name') or j,
                                          pris=b,rendu=position['players'][j]['boosterId']) for j,b in prises],
-                ordre_expose=ordre_expose,ordre=round(ordre,2),ouverture=cible,
+                ordre_expose=ordre_expose,
                 perte=round(perte,2),derniere=derniere)
     for b,(c,n,_) in choix_passage.items():
         # Conserver le niveau du meilleur booster ; les autres perdent leur écart marginal.
@@ -510,7 +546,7 @@ def comparer_anneau_passage(position,details,notes):
             # Les PV de passage sont déjà présents de part et d'autre. Les bonus
             # de suite/alliance restent sur la ligne de l'anneau, hors de ce plan.
             risque=max(0,valeur_booster(b)-valeur_repli)
-            priorite=note['priorite']+gain+potentiel-risque
+            priorite=note['priorite']-note.get('initiative',{}).get('bonus',0)+gain+potentiel-risque
             if meilleur_plan is None or priorite>meilleur_plan[0]:
                 meilleur_plan=(priorite,b,gain,potentiel)
         if meilleur_plan:

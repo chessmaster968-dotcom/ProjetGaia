@@ -334,6 +334,13 @@ function render(){
     explique.append(el('strong',r.group==='Institut Moweyds'?'Alliance simulée après cet anneau':'Alliance simulée après cette amélioration'),
      el('p',decrireTuiles(a.coup)+' · Coût : '+(a.qic?a.qic+' QIC':a.jetons+' jeton(s)')+' · Bonus supplémentaire : '+nombre.format(a.bonus)+' PV équiv.'));
    }
+   const initiative=evaluation.initiative;
+   if(initiative){
+    explique.append(el('strong','Jouer en premier à la prochaine manche'),
+     el('p','Ouverture protégée : '+decrireTuiles(initiative.coup)+' ('+nombre.format(initiative.gain)+' PV équiv.).'),
+     el('p',initiative.rival+' pourrait jouer '+decrireTuiles(initiative.menace)+' après avoir pris le booster '+initiative.booster_adverse+'. Repli : '+decrireTuiles(initiative.repli)+' ('+nombre.format(initiative.secours)+').'),
+     el('p','Écart : '+nombre.format(initiative.ecart)+' PV équiv. · 50 % retenus dans la priorité du passage : '+nombre.format(initiative.bonus)+'.'));
+   }
    const cp=evaluation.comparaison_anneau;
    if(cp){
     explique.append(el('strong','Passer maintenant ou poser l’anneau puis passer ?'));
@@ -342,9 +349,8 @@ function render(){
     if(cp.prises.length){
      explique.append(el('p','Scénario défavorable si tu attends : '+cp.prises.map(p=>p.joueur+' prend le booster '+p.pris+(p.rendu?' et rend le '+p.rendu:'')).join(' puis ')+'. Meilleur repli : booster '+cp.repli+'. Écart total estimé : '+nombre.format(cp.perte)+' PV équiv.'));
     }else if(!cp.derniere)explique.append(el('p','Aucune perte chiffrée dans les échanges de boosters examinés.'));
-    if(cp.ordre_expose)explique.append(el('p','Passer maintenant assure la première place à la prochaine manche. '+(cp.ouverture?'Ouverture menacée dans ce scénario : '+cp.ouverture+' ('+nombre.format(cp.ordre)+' PV équiv. inclus).':'Aucun surcoût d’ouverture chiffré dans le scénario retenu.')));
     if(cp.derniere)explique.append(el('p','Manche 6 : aucun nouveau booster ni ordre du tour suivant à protéger.'));
-    else explique.append(el('small','Estimation à plateau constant : revenu et PV du booster. Les actions spéciales des boosters restent hors estimation. Le risque d’ouverture chiffré porte sur les actions de puissance face aux recherches et actions personnelles disponibles.'));
+    else explique.append(el('small','Estimation à plateau constant : revenu et PV du booster. Les actions spéciales des boosters restent hors estimation.'));
    }
    const ren=evaluation.renoncement;
    if(ren){
@@ -485,7 +491,7 @@ byId('import').onchange=async e=>{
   if(!player){status.textContent=header+' — Aucun joueur actif individuel dans cet export.';return}
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=alliances-batiments-1');
+  worker=new Worker('lecteur.js?v=initiative-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;

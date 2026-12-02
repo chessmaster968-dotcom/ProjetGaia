@@ -116,7 +116,7 @@ def noter(position, diagnostics, coups_disponibles=None):
                     meilleur = (net,label)
         return meilleur
 
-    from report import comparer, tresorerie, renoncement, comparer_anneau_passage
+    from report import comparer, tresorerie, renoncement, comparer_initiative
     notes = {}
     for cle,coup in details.items():
         reference,reference_label = suite(depart,coup,reference=True)
@@ -158,7 +158,7 @@ def noter(position, diagnostics, coups_disponibles=None):
     cibles_accessibles=evaluer_urgence(position, notes)
     comparer(position,details,notes,cibles_accessibles)
     renoncement(position,details,notes,cibles_accessibles)
-    comparer_anneau_passage(position,details,notes)
+    comparer_initiative(position,details,notes)
     return coups,notes
 
 def ordre_adverse(position):

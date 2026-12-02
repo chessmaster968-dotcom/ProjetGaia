@@ -507,10 +507,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if free(index):
                 add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
 
-    if ouverture=='comparaison_passage':
-        actions_puissance()
-        actions_personnelles()
-        return results
     if ouverture:
         actions_personnelles()
         return results

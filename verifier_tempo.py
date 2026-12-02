@@ -65,18 +65,46 @@ for j in position['players']:
 joueur.update(power=[0,0,0,4],gold=0,ore=1,knowledge=0,techs=[],qic=0)
 _,passage=comparer_pose()
 bilan=passage['comparaison_anneau']
-assert bilan['ordre']>0 and bilan['ouverture']=='Gagner 7 crédits'
+initiative=passage['initiative']
+assert 'Gagner 7 crédits' in initiative['coup'] and initiative['repli']!=initiative['coup']
+assert initiative['ecart']==0.36 and initiative['bonus']==0.18
+# Le même avantage s'applique sans action d'institut Moweyds.
+joueur.update(raceId=1)
+_,notes=noter(position,[])
+assert 'Institut Moweyds' not in notes
+assert any(n.get('initiative',{}).get('bonus',0)>0 for n in notes['Passer'].values())
+joueur.update(raceId=17)
 assert bilan['repli'] in [a['rendu'] for a in bilan['prises']]
 adversaires[0]['hasPassed']=1
 _,passage=comparer_pose()
 assert not passage['comparaison_anneau']['ordre_expose']
-assert passage['comparaison_anneau']['ordre']==0
+assert 'initiative' not in passage
 position['board']['roundNum']=6
 pose,passage=comparer_pose()
 assert pose['priorite']>passage['priorite']
+assert 'initiative' not in passage
 assert pose['comparaison_anneau']['derniere'] and not pose['comparaison_anneau']['ordre_expose']
 joueur['hasUsedPiAction']=1
 _,notes=noter(position,[])
 assert 'Institut Moweyds' not in notes
 assert all('comparaison_anneau' not in n for n in notes['Passer'].values())
 print('Anneau avant passage : dominance, booster disputé, dernière manche et pouvoir utilisé vérifiés.')
+
+# Deux joueurs peuvent viser le dernier niveau de la même piste après les revenus.
+position=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=position['gamestate']['active_player']
+for j,p in position['players'].items():
+    p.update(raceId=1,techs=[],fedTiles=[{'fedTokenId':1,'isGreen':1}],knowledge=3,
+             ore=0,gold=0,qic=0,power=[0]*4,hasPassed=0,research=[0,0,0,0,4,0,0])
+    position.setdefault('income',{})[j]=[0,0,1,0,[],[],[],0]
+position['board'].update(availBoosters=[10,13,5],roundNum=5)
+_,notes=noter(position,[])
+option=next(n for l,n in notes['Passer'].items() if 'Booster 10 ' in l)
+assert 'Projet Gaia' in option['initiative']['coup']
+assert option['initiative']['bonus']==option['initiative']['ecart']/2>0
+for j,p in position['players'].items():
+    if j!=pid:
+        p['fedTiles']=[]
+_,notes=noter(position,[])
+assert all('initiative' not in n for n in notes['Passer'].values())
+print('Initiative toutes factions : sommet accessible après revenu, rival éligible et repli vérifiés.')
