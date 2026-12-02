@@ -1,7 +1,7 @@
 {
-  "version": 18,
+  "version": 19,
   "date": "2026-12-02",
-  "base_commit": "5ad9da142f3eae1f77f091a408b674d8205bdd26",
+  "base_commit": "c5d75bf8121f1d8ca4813cc59184d95c94f680dc",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1754,90 +1754,100 @@
       "domain": "Transitions et simulation",
       "title": "Transition complète de manche",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "plans.py;report.py",
+      "test": "verifier_transitions.py",
+      "status": "test_identifie",
+      "evidence": "Revenus avant la phase Gaia, conversions terraniennes, deux acquisitions Itars avec huit jetons, retour de la puissance et absence de septième manche. Ordre de passage, remise à disposition des actions et absence de double versement du booster également couverts par verifier_plans.py. Les décisions facultatives sont évaluées localement."
     },
     {
       "id": "R-194",
       "domain": "Transitions et simulation",
       "title": "Consommation des actions personnelles de booster",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "analyse.py;sequences.py;report.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu."
     },
     {
       "id": "R-195",
       "domain": "Transitions et simulation",
       "title": "Mise à jour des revenus après construction",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "actions.py;report.py",
+      "test": "verifier_transitions.py",
+      "status": "test_identifie",
+      "evidence": "Institut : charge et revenu propre à la faction (dont QIC Xenos, minerai Gleens, deux jetons Ambas/Bescods et charge six des Géants). Une charge de recherche qui passe de 2 à 3 remplace son lot sans toucher au lot de 4. Le revenu exporté reste intact."
     },
     {
       "id": "R-196",
       "domain": "Transitions et simulation",
       "title": "Décisions multiples après technologie",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "objectifs.py;analyse.py;sequences.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie",
+      "evidence": "Comportement du client BGA 260921-2211, actionGainTech : la tuile 40 donne une mine sans progression, les tuiles libres et avancées permettent de renoncer, et le sommet d’une piste fixe permet de garder son jeton Alliance. La disponibilité, le recouvrement et la piste sont revérifiés avant le rejeu."
     },
     {
       "id": "R-197",
       "domain": "Transitions et simulation",
       "title": "Réactions adverses après chaque construction",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "analyse.py;sequences.py;plans.py;index.html",
+      "test": "verifier_puissance.py",
+      "status": "test_identifie",
+      "evidence": "Les offres de charge sont calculées par voisin. La trace enregistre le choix simulé et les PV dépensés, également pour le placement bonus retenu. Test de réaction des Taklons déjà passés avec pierre-esprit et comparaison de la trace avec les bols et les PV effectivement obtenus."
     },
     {
       "id": "R-198",
       "domain": "Transitions et simulation",
       "title": "État des alliances après chaque amélioration",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "factions.py;analyse.py;sequences.py",
+      "test": "verifier_transitions.py",
+      "status": "test_identifie",
+      "evidence": "Une amélioration conserve l’appartenance à l’alliance et l’anneau. Une nouvelle structure qui relie un groupe de bâtiments à une alliance y rattache les bâtiments propres contigus ; les pièces adverses, les bâtiments isolés et l’export source sont préservés."
     },
     {
       "id": "R-199",
       "domain": "Transitions et simulation",
       "title": "Comparaison état simulé et prochain export BGA",
       "source": "base et extension",
-      "code": "sequences.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "auditer_export.py;plans.py;conversions.py",
+      "test": "verifier_transitions.py",
+      "status": "test_identifie",
+      "evidence": "Rejeu entre les exports 5 et 6, coups BGA 72 et 75 : sacrifice en bol II puis conversion de la pierre-esprit avec puissance en un QIC. Concordance de tous les champs comparés, y compris les ressources, les bols, la carte, le plateau, la phase et l’ordre de jeu. Le test détecte également un écart de score injecté. Le chemin observé est compatible avec ces états ; l’export ne fournit pas le journal intermédiaire."
     },
     {
       "id": "R-200",
       "domain": "Validation BGA",
       "title": "Comparaison exhaustive des actions légales avec serveur",
       "source": "BGA",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "auditer_export.py;analyse.py;objectifs.py",
+      "test": "verifier_transitions.py",
+      "status": "ecart",
+      "evidence": "16 exports distincts : 46 choix de booster initial ou de passage concordent. Vérification hors ligne des pistes et des technologies sélectionnables avec les fonctions du client BGA pour 48 positions joueur. La liste possibleactions contient des commandes de phase, sans énumération serveur exhaustive des cases, tracés, paiements et choix imbriqués du tour. Écart conservé."
     },
     {
       "id": "R-201",
       "domain": "Validation BGA",
       "title": "Correspondance des identifiants selon version BGA",
       "source": "BGA",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "bga.py;auditer_export.py;lecteur.js",
+      "test": "verifier_transitions.py",
+      "status": "ecart",
+      "evidence": "La phase est résolue avec le catalogue fourni par BGA. Tests avec identifiant déplacé, contradiction nom/numéro, booster inconnu et ancien export sans catalogue. Quatre modules publics 260921-2211 identifiés par empreinte et correspondance des trois actions de booster contrôlée. Une seconde version réelle de ces modules reste à confronter."
     },
     {
       "id": "R-202",
       "domain": "Validation BGA",
       "title": "Couverture des phases inconnues",
       "source": "BGA",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "bga.py;analyse.py;lecteur.js;index.html",
+      "test": "verifier_transitions.py",
+      "status": "test_identifie",
+      "evidence": "Une phase inconnue est signalée avec son nom et son numéro avant le calcul des coups. Étapes automatiques, fin de partie et incohérences de catalogue donnent des diagnostics distincts. Les phases humaines non implémentées (par exemple draft) ne produisent pas de classement."
     },
     {
       "id": "R-203",
