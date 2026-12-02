@@ -1,7 +1,7 @@
 {
-  "version": 15,
+  "version": 16,
   "date": "2026-12-02",
-  "base_commit": "fafbd1fa4a1fa172b608b09317b34ce5c6983508",
+  "base_commit": "0eae99f230ea0e93f86e8061fb4d8d2ee51b56a9",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1722,11 +1722,12 @@
     {
       "id": "R-190",
       "domain": "Transitions et simulation",
-      "title": "Anticipation exclut les coups marqués incomplets",
+      "title": "Anticipation des actions avec un choix immédiat à résoudre",
       "source": "base et extension",
-      "code": "sequences.py",
-      "test": "",
-      "status": "ecart"
+      "code": "analyse.py;sequences.py;plans.py;index.html",
+      "test": "verifier_anticipation.py",
+      "status": "test_identifie",
+      "evidence": "La sélection diversifiée retient un représentant de chaque combinaison disponible : sommet Navigation, technologie 40, tuiles Alliance 11, 12 et 13. Le test rejoue la Planète perdue dans l’anticipation du premier coup et dans les continuations du classement. Les transitions de technologie et de mine bonus sont également testées par verifier_technologies.py. La sélection des variantes reste bornée."
     },
     {
       "id": "R-191",
