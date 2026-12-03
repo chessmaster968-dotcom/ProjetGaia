@@ -1,7 +1,7 @@
 {
-  "version": 19,
-  "date": "2026-12-02",
-  "base_commit": "c5d75bf8121f1d8ca4813cc59184d95c94f680dc",
+  "version": 20,
+  "date": "2026-12-03",
+  "base_commit": "ac219fb2ea5d97840c8563c52f22c88a4226d4b4",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1855,26 +1855,29 @@
       "title": "Positions réelles de chacune des 18 factions",
       "source": "BGA",
       "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "auditer_factions.py",
+      "status": "ecart",
+      "evidence": "16 exports BGA distincts analysés, dont une sélection initiale. 15 factions présentes, 7 au trait en phase de tour. Hadsch Hallas, Bescods et Géants de l’espace sont absents des exports disponibles. Le contrôle accepte plusieurs fichiers JSON et ne substitue pas un joueur adverse au joueur actif."
     },
     {
       "id": "R-204",
       "domain": "Validation BGA",
       "title": "Cas de ressources insuffisantes",
       "source": "BGA",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "conversions.py;analyse.py;sequences.py",
+      "test": "verifier_conversions.py",
+      "status": "test_identifie",
+      "evidence": "Tests en réserve vide puis au seuil exact pour chacun des sept coûts. Un QIC ne peut financer simultanément un minerai et un crédit. Recherche légale à quatre connaissances, retirée des choix et refusée au rejeu à trois sans conversion suffisante."
     },
     {
       "id": "R-205",
       "domain": "Validation BGA",
       "title": "Cas de fin de manche et fin de partie",
       "source": "BGA",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "plans.py;evaluation.py;report.py",
+      "test": "verifier_plans.py",
+      "status": "test_identifie",
+      "evidence": "Indicateurs de passage booléens, numériques et texte, bonus unique, ordre de réouverture et fin sans septième manche. Si le dernier rival passe à la 32e réponse, le plan est terminé. Le détail du score simulé distingue piste de PV, recherche, objectifs finaux et ressources converties."
     },
     {
       "id": "R-206",
