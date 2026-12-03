@@ -1,7 +1,7 @@
 {
-  "version": 32,
+  "version": 33,
   "date": "2026-12-03",
-  "base_commit": "54c7602437c33996c661cbcae8fd7190cbd43f74",
+  "base_commit": "42c41bfdfff2769692eb7af16975d725ac80104e",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -2034,7 +2034,7 @@
       "code": "index.html",
       "test": "",
       "status": "a_verifier",
-      "evidence": "Top 10 des représentants triés par score, variantes de technologie, alliance et passage regroupées, vue complète accessible. Validation navigateur et regroupement stratégique géographique à réaliser. Aucun gain de calcul revendiqué pour cette couche d’affichage."
+      "evidence": "Top 10 des représentants triés par score, variantes de technologie, alliance et passage regroupées, vue complète accessible. Validation navigateur et regroupement stratégique géographique à réaliser. Aucun gain de calcul revendiqué pour cette couche d’affichage. V33 : diversification du top 10 non filtré, remplacement d’une famille répétée par une famille absente à écart maximal de 1 PV équivalent ; premier coup protégé. Seuil heuristique, tests navigateur en attente."
     }
   ]
 }
