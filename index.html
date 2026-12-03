@@ -52,6 +52,7 @@
 #duel-colonnes article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
 #duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
 @media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
+.plan-suite{display:block;color:#a7e9da;font-weight:650;margin-top:8px}.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
 </style>
 <main>
 <header><nav aria-label="Navigation du projet" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><a href="index.html" aria-current="page" style="color:#fff;background:#284653;padding:8px 12px;border-radius:6px">Simulateur</a><a href="coverage.html" style="color:#a7e9da;border:1px solid #57717e;padding:8px 12px;border-radius:6px">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -86,7 +87,7 @@
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
 <p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
 <p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
-<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
+<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p class="key">Les PV immédiats sont gagnés sur la piste de score. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs.</p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
@@ -290,6 +291,33 @@ const actionsMenacees={
  37:'portée du Crépuscule',38:'projet Gaia du T. F. Mars',
  39:'laboratoire du Crépuscule',40:'comptoir de la Rébellion',41:'recherche de l’Éclipse'
 };
+const facteursPlan={pv:'les points et bonus de passage',recherche:'la recherche',objectifs:'les objectifs finaux',ressources:'les ressources en réserve',puissance:'le cycle de puissance',technologies:'les revenus des technologies',revenu:'le prochain revenu',booster:'le revenu du booster'};
+function actionLisible(r){
+ const titre=presenterCoup(r.label).titre;
+ if(r.group==='Académie'){
+  const elements=titre.split(' · ');
+  const site=elements[0],tech=elements.findIndex(x=>x.startsWith('Technologie «'));
+  if(tech>=0 && elements[tech+1])return 'Construire l’académie en '+site+' et progresser en '+elements[tech+1]+' · '+elements[tech].replace(/ \(n° \d+\)$/,'');
+ }
+ return r.group==='Puissance'?titre:r.group+' · '+titre;
+}
+function syntheseDuel(resultats,selection){
+ const possibles=resultats.map(r=>!r.raison);
+ if(!possibles.some(Boolean))return 'Aucun des deux ordres n’aboutit dans les scénarios examinés.';
+ if(!possibles.every(Boolean))return 'Seul l’ordre commençant par « '+actionLisible(selection[possibles.indexOf(true)])+' » aboutit dans la simulation.';
+ const i=resultats[1].note>resultats[0].note?1:0;
+ const a=resultats[i],b=resultats[1-i];
+ const phrases=[a.note===b.note?'Les deux ordres obtiennent la même estimation.':'Entre ces deux actions, le moteur préfère commencer par « '+actionLisible(selection[i])+' ».'];
+ const gain=r=>r.traces[1].apres.pv-r.traces[0].avant.pv;
+ if(gain(a)===gain(b))phrases.push('Même variation sur la piste de score dans les deux ordres ('+gain(a)+' PV).');
+ else phrases.push('Variation sur la piste de score : '+gain(a)+' PV contre '+gain(b)+' PV.');
+ const reserves=[['qic','QIC'],['minerai','minerais'],['credits','crédits'],['connaissance','connaissances']];
+ const x=a.traces[1].apres,y=b.traces[1].apres;
+ const diff=reserves.find(([k])=>x[k]!==y[k]);
+ if(diff){const [k,nom]=diff;phrases.push('Réserve de fin de plan : '+x[k]+' contre '+y[k]+' ('+nom+').')}
+ if(a.mines.length!==b.mines.length)phrases.push('Cases accessibles pour une mine : '+a.mines.length+' contre '+b.mines.length+'.');
+ return phrases.join(' ');
+}
 function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
@@ -322,10 +350,17 @@ function render(){
   const rang=el('td',evaluation?String(rangs.get(r)):'—');
   const contenu=el('td'),score=el('td');
   const {titre,effets}=presenterCoup(r.label);
-  contenu.append(el('span',r.group,'move-family'),el('strong',titre,'move-title'),
+  const premier=plans && classement[0]===r && evaluation?.transition;
+  contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
   if(evaluation?.plan!==undefined){
-   const reactions=evaluation.reponses.length>3?el('details',undefined,'move-details'):contenu;
+   if(premier){
+    contenu.append(el('span','Suite envisagée · '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'plan-suite'));
+    const facteurs=Object.entries(evaluation.composantes||{}).filter(([k])=>facteursPlan[k]).sort((a,b)=>b[1]-a[1]);
+    const haut=facteurs[0],bas=facteurs.at(-1);
+    if(haut?.[1]>0)contenu.append(el('p','Principal avantage du plan : '+facteursPlan[haut[0]]+' ('+nombre.format(haut[1])+' PV équiv.).'+(bas[1]<0?' Le principal recul concerne '+facteursPlan[bas[0]]+' ('+nombre.format(bas[1])+' PV équiv.).':''),'plan-raison'));
+   }
+   const reactions=(premier&&evaluation.reponses.length>0)||evaluation.reponses.length>3?el('details',undefined,'move-details'):contenu;
    if(reactions!==contenu){
     reactions.append(el('summary',evaluation.reponses.length+' réponses adverses simulées'));
     contenu.append(reactions);
@@ -342,7 +377,7 @@ function render(){
    if(preparation?.index===evaluation.reponses.length)afficherPreparation();
    if(passage?.index===evaluation.reponses.length)afficherPassage();
    if(passage&&reactions!==contenu)contenu.append(el('small',(preparation?decrireTuiles(preparation.coup.split(' · +')[0])+' → ':'Après ton premier coup → ')+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
-   contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
+   if(!premier)contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
   }
   if(evaluation?.alternative){
    const a=evaluation.alternative;
@@ -536,7 +571,7 @@ function render(){
   details.append(explique);contenu.append(details);
   if(plans && evaluation?.transition && positionAlliance){
    const actif=selectionDuel.some(x=>x.group===r.group&&x.label===r.label);
-   const bouton=el('button',actif?'Retirer de la comparaison':'Comparer ce coup','duel-choix');
+   const bouton=el('button',actif?'Retirer de la comparaison':'Comparer l’ordre de deux actions','duel-choix');
    bouton.type='button';bouton.setAttribute('aria-pressed',String(actif));
    bouton.disabled=!actif && selectionDuel.length===2;
    bouton.onclick=()=>basculerDuel(r);
@@ -627,7 +662,7 @@ function basculerDuel(r){
   if(calculDuel!==w)return;
   terminer();
   if(data.error){etat.textContent='Comparaison indisponible : '+data.error;return}
-  etat.textContent='Deux actions dans la même manche, avec un tour par rival actif entre les deux. Les suites sont celles disponibles juste après le second coup.';
+  etat.textContent=syntheseDuel(data.resultats,selectionDuel)+' Les réponses adverses sont simulées entre tes deux actions.';
   const texte=(parent,tag,valeur)=>{const n=document.createElement(tag);n.textContent=valeur;parent.append(n);return n};
   const stock=s=>s.credits+' cr · '+s.minerai+' min · '+s.connaissance+' conn · '+s.qic+' QIC · '+s.pv+' PV';
   data.resultats.forEach((v,i)=>{

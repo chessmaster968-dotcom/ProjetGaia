@@ -141,4 +141,4 @@ Les notes expriment la variation en PV équivalents depuis le départ. Les deux 
 
 Pour les actions imposées, le banc choisit le meilleur résultat parmi les paiements proposés par le moteur (jusqu’à quatre par coup). Pour une dernière action libre, il examine toutes les actions générées avec leur paiement sélectionné par le moteur. Les réponses adverses sont simulées entre les tours personnels. Les résultats décrivent cette position et ces hypothèses.
 
-Dans le classement du simulateur, cliquer sur **Comparer ce coup** pour chacune des deux actions à examiner. Les deux colonnes montrent ce que donne chaque ordre dans la manche en cours, avec les paiements, les réserves et les suites accessibles. Si le premier coup ou une réponse adverse empêche le second, la colonne indique pourquoi.
+Dans le classement du simulateur, cliquer sur **Comparer l’ordre de deux actions** pour chacune des deux actions à examiner. Les deux colonnes montrent ce que donne chaque ordre dans la manche en cours, avec les paiements, les réserves et les suites accessibles. Si le premier coup ou une réponse adverse empêche le second, la colonne indique pourquoi.
