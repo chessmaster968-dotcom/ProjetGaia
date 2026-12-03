@@ -70,7 +70,7 @@
 <p>Une seule installation sur ton PC : <a style="color:#a7e9da" href="assets/import-bga.zip" download>télécharger l’extension</a>, décompresser le ZIP, puis ouvrir <code>chrome://extensions</code> ou <code>edge://extensions</code>. Active le mode développeur et clique sur « Charger l’extension non empaquetée » pour sélectionner le dossier décompressé.</p>
 <p>Depuis le plateau BGA, ouvre l’extension « Projet Gaia – Importer ma table » et clique sur « Analyser cette partie ». Tu peux aussi y coller l’adresse du plateau. Chaque clic importe une nouvelle position depuis ta session.</p></details>
 <p id="decision" role="status"></p>
-<button id="example" hidden>Revoir le coup témoin</button></section>
+</section>
 <div id="witness">
 <div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
@@ -795,11 +795,6 @@ function resetImport(){
  resetBoard();
  byId('decision').textContent='';
 }
-byId('example').onclick=()=>{
- resetImport();byId('import').value='';byId('witness').hidden=false;
- byId('position').hidden=false;byId('example').hidden=true;
- load().catch(showExampleError);
-};
 byId('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  byId('bga-status').textContent='';
@@ -808,7 +803,7 @@ byId('import').onchange=async e=>{
 async function analyserImport(file){
  resetImport();const current=version;
  importActuel=file;
- byId('witness').hidden=true;byId('position').hidden=true;byId('example').hidden=false;
+ byId('witness').hidden=true;byId('position').hidden=true;
  const status=byId('decision');
  try{
   const toutesSuites=byId('mode-suites').value==='toutes';
