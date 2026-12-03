@@ -58,6 +58,13 @@
 <header class="game-banner"><img src="assets/plateau.webp" alt="" width="960" height="616"><div class="banner-copy"><nav aria-label="Navigation du projet"><a href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></div><a class="credit" href="https://capstone-games.com/products/gaia-project">Photo · Capstone Games</a></header>
 <section class="import-panel" style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json">
+<form id="bga-form">
+<label for="bga-url">Lien de la partie BGA</label>
+<input id="bga-url" type="url" required placeholder="https://boardgamearena.com/…">
+<button id="bga-submit">Importer depuis BGA</button>
+<a href="https://github.com/chessmaster968-dotcom/ProjetGaia/tree/feat/import-bga/extension-bga">Installer l’extension Chrome ou Edge</a>
+<p id="bga-status" role="status"></p>
+</form>
 <label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
 <p id="decision" role="status"></p>
 <button id="example" hidden>Revoir le coup témoin</button></section>
@@ -772,7 +779,9 @@ byId('alliance-numero').onchange=e=>{
  if(Number.isInteger(n)&&n>=1&&n<=Number(e.target.max))calculAlliance?.postMessage({type:'trajet',index:n-1});
 };
 let worker, version=0;
+let importActuel;
 function resetImport(){
+ importActuel=undefined;
  version++;
  worker?.terminate();
  resetBoard();
@@ -785,12 +794,18 @@ byId('example').onclick=()=>{
 };
 byId('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
+ byId('bga-status').textContent='';
+ await analyserImport(file);
+};
+async function analyserImport(file){
  resetImport();const current=version;
+ importActuel=file;
  byId('witness').hidden=true;byId('position').hidden=true;byId('example').hidden=false;
  const status=byId('decision');
  try{
   const toutesSuites=byId('mode-suites').value==='toutes';
-  const source=await file.text();if(version!==current)return;
+  const source=typeof file==='string'?file:await file.text();
+  if(version!==current)return;
   const d=JSON.parse(source),state=d.gamestate;
   if(!state||!d.players||!d.board||!d.map)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
   const definition=d.gamestates?.[state.id];
@@ -865,11 +880,60 @@ byId('import').onchange=async e=>{
   };
   worker.postMessage(source);
  }catch(err){if(current===version)status.textContent=err.message}
-};
+}
 byId('mode-suites').onchange=()=>{
- const fichier=byId('import');
- if(fichier.files.length)fichier.dispatchEvent(new Event('change'));
+ if(importActuel)analyserImport(importActuel);
 };
+
+byId('bga-form').onsubmit=async event=>{
+ event.preventDefault();
+ const status=byId('bga-status');
+ const url=new URL(byId('bga-url').value);
+ if(url.protocol!=='https:' ||
+    !/(^|\.)boardgamearena\.com$/i.test(url.hostname) || !/^\d+$/.test(url.searchParams.get('table')??'')){
+  status.textContent='Colle un lien HTTPS de Board Game Arena contenant le numéro de table.';
+  return;
+ }
+ if(!document.documentElement.hasAttribute('data-gaia-bga-extension')){
+  status.textContent='Installe l’extension Chrome ou Edge, puis recharge le simulateur.';
+  return;
+ }
+ const button=byId('bga-submit');
+ button.disabled=true;
+ const current=version;
+ status.textContent='Ouverture de la table et lecture de la position…';
+ try{
+  const result=await demanderPositionBga(url.href);
+  if(current!==version){
+   status.textContent='';
+   return;
+  }
+  if(!result?.json)throw Error(result?.error||'Position BGA indisponible.');
+  byId('import').value='';
+  status.textContent='Position reçue de BGA.';
+  await analyserImport(result.json);
+ }catch(error){
+  status.textContent=current===version?error.message:'';
+ }finally{button.disabled=false}
+};
+function demanderPositionBga(url){
+ return new Promise((resolve,reject)=>{
+  const id=crypto.randomUUID();
+  const timer=setTimeout(()=>{
+   window.removeEventListener('message',recevoir);
+   reject(Error('Aucune réponse. Vérifie que l’extension est activée, puis recharge le simulateur.'));
+  },32000);
+  function recevoir(event){
+   if(event.source!==window || event.origin!==location.origin ||
+      event.data?.type!=='projet-gaia:position-bga' || event.data.id!==id)return;
+   clearTimeout(timer);
+   window.removeEventListener('message',recevoir);
+   resolve(event.data.result);
+  }
+  window.addEventListener('message',recevoir);
+  window.postMessage({type:'projet-gaia:import-bga',id,url},location.origin);
+ });
+}
 function afficherSequences({coups=[],traites,total,error}){
  const status=byId('sequences-status');
  status.hidden=false;
