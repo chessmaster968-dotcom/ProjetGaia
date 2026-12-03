@@ -1,0 +1,79 @@
+"""Comparaison exacte des tracés V38/V39, sans changer les limites du faisceau."""
+from pathlib import Path
+from time import perf_counter
+from random import Random
+import json
+import subprocess
+import sys
+import factions
+from analyse import analyze
+
+base = 'af4b9188187344cf330826c83d9d74674e3a22bc'
+source = subprocess.check_output(['git', 'show', base + ':factions.py'], text=True)
+ancien = {'__name__': 'factions_v38'}
+exec(compile(source, 'factions_v38.py', 'exec'), ancien)
+reference = ancien['chercher_routes']
+courant = factions.chercher_routes
+temps = [0., 0.]
+
+def comparer(*args):
+    debut = perf_counter()
+    a = reference(*args)
+    temps[0] += perf_counter()-debut
+    debut = perf_counter()
+    b = courant(*args)
+    temps[1] += perf_counter()-debut
+    assert a == b, (args, a, b)
+    return b
+
+rng = Random(219220)
+for i in range(120):
+    terrain = {(q,r) for q in range(5) for r in range(5)}
+    points = rng.sample(sorted(terrain), rng.randint(2,7))
+    pieces = tuple(sorted((c,rng.randint(1,4)) for c in points))
+    terrain -= set(points)
+    obstacles = set(rng.sample(sorted(terrain), rng.randint(0,5)))
+    terrain -= obstacles
+    existing = frozenset()
+    if i % 3 == 0:
+        origin = points[0]
+        voisins = sorted(c for c in terrain if (c[0]-origin[0],c[1]-origin[1]) in factions.VOISINS)
+        existing = frozenset([origin] + voisins[:1])
+        terrain -= existing
+    args = (pieces, frozenset(terrain), existing, rng.randint(5,12), rng.randint(0,5))
+    comparer(*args)
+    comparer(*args, frozenset(points))
+
+for distance, maximum in [(4,6),(5,8)]:
+    pieces = (((0,0),3),((distance,0),2),((2*distance,0),2))
+    terrain = frozenset((q,r) for q in range(-5,2*distance+6) for r in range(-5,6)
+                        if (q,r) not in dict(pieces))
+    comparer(pieces,terrain,frozenset(),7,maximum)
+print('242 comparaisons géométriques exactes, coupe comprise ; secondes V38/V39 :',temps,flush=True)
+
+# Compare également les effets COMPLETS de génération, pas seulement les tracés.
+racine = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).parent
+n = 0
+try:
+    for chemin in sorted(racine.rglob('coup*.json')):
+        d = json.loads(chemin.read_text())
+        if d['gamestate']['name'] != 'statePlayerTurn':
+            continue
+        effets = []
+        durees = []
+        for fonction in (reference,courant):
+            factions.routes_alliances.cache_clear()
+            factions.chercher_routes = fonction
+            resultat = {}
+            debut = perf_counter()
+            analyze(d,resultat)
+            durees.append(perf_counter()-debut)
+            effets.append(resultat)
+        assert effets[0] == effets[1], chemin
+        n += 1
+        print(chemin.name, 'effets',len(effets[0]), 'secondes V38/V39',durees,flush=True)
+finally:
+    factions.chercher_routes = courant
+    factions.routes_alliances.cache_clear()
+assert n > 0
+print(n,'exports BGA : effets complets égaux.')

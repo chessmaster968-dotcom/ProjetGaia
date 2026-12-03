@@ -253,10 +253,29 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     def adjacent(nodes):
         return set().union(*(neighbors[key] for key in nodes))
 
+    # La fermeture d'un ensemble ajoute uniquement les composantes de
+    # bâtiments contigus qui touchent cet ensemble. Pré-calculer ces
+    # composantes, puis la fermeture de chaque case, sans modifier la carte.
+    composantes = {}
+    for key in pieces:
+        if key in composantes:
+            continue
+        groupe = {key}
+        attente = [key]
+        while attente:
+            for voisin in neighbors[attente.pop()] & pieces.keys() - groupe:
+                groupe.add(voisin)
+                attente.append(voisin)
+        groupe = frozenset(groupe)
+        for batiment in groupe:
+            composantes[batiment] = groupe
+    fermetures = {
+        key: frozenset().union((key,), *(composantes[b] for b in voisins & pieces.keys()))
+        for key, voisins in neighbors.items()
+    }
+
     def grow_buildings(nodes):
-        while added := (adjacent(nodes) & pieces.keys()) - nodes:
-            nodes |= added
-        return frozenset(nodes)
+        return frozenset().union(*(fermetures[key] for key in nodes))
 
     if pieces and not extension_ivits:
         premier=grow_buildings({next(iter(pieces))})
@@ -290,6 +309,22 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     if cible is not None and any(not (cible | existing)<=couts.keys() for couts in distances.values()):
         return (),None
 
+    # Même borne optimiste que précédemment : union des bâtiments
+    # atteignables depuis AU MOINS une case de l'état. Un bit par bâtiment
+    # évite de refaire une boucle sur chaque bâtiment pour chaque état.
+    powers = tuple(pieces.values())
+    atteignables = []
+    for restant in range(maximum+1):
+        atteignables.append({
+            node: sum(1 << i for i, couts in enumerate(distances.values())
+                      if couts.get(node, maximum+1) <= restant)
+            for node in allowed
+        })
+
+    @lru_cache(maxsize=4096)
+    def puissance_masque(mask):
+        return sum(p for i, p in enumerate(powers) if mask & (1 << i))
+
     def explorer(budget):
         frontier = ({grow_buildings(set(existing))} if extension_ivits
                     else {grow_buildings({key}) for key in pieces})
@@ -309,11 +344,16 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         routes.append(satellites)
                 elif cost < budget:
                     restant = budget-cost
-                    if sum(pieces[key] for key, couts in distances.items()
-                           if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
+                    masques = atteignables[restant]
+                    masque = 0
+                    for node in connected:
+                        masque |= masques[node]
+                    if puissance_masque(masque) < threshold:
                         continue
-                    for target in sorted(adjacent(connected) & space - connected):
-                        following.add(grow_buildings(set(connected) | {target}))
+                    for target in adjacent(connected) & space - connected:
+                        # connected est déjà fermé : seule la nouvelle case
+                        # peut toucher une composante encore absente.
+                        following.add(connected | fermetures[target])
 
             if cible is not None and winners:
                 # Un sous-ensemble suffisant à coût inférieur exclut une liaison plus longue.

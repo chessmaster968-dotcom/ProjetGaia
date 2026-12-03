@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@v4
         with:
           repository: chessmaster968-dotcom/ProjetGaia-positions
@@ -32,7 +34,7 @@ jobs:
             args=()
             if [[ "$test" == verifier_strategie.py ]]; then
               args=(.positions/2026-11-29/coup-72.json)
-            elif [[ "$test" == verifier_passage_rapide.py ]]; then
+            elif [[ "$test" == verifier_passage_rapide.py || "$test" == verifier_geometrie_equivalence.py ]]; then
               args=(.positions)
             fi
             timeout 600s python "$test" "${args[@]}" || { echo "::error::$test : échec ou délai dépassé ($?)"; status=1; }
