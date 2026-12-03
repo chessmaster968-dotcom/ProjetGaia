@@ -135,3 +135,26 @@ for differer in (False,True):
     assert joueur['activeTinkerTokenId']==0 and joueur['remainingTinkerTokens']==[4,5,6]
     assert not analyze(futur,ignorer_alliances=True).get('Bricolage')
 assert brico['players'][jbr]['activeTinkerTokenId']==3
+
+# R-096 : le passage implicite et le passage effectivement joué donnent le même score.
+from boosters import points_passage
+temoin=deepcopy(base)
+joueur=temoin['players'][pid]
+joueur.update(boosterId=6,hasPassed=0,techs=[
+    dict(techId=21,isCovered=0,isActionUsed=0),
+    dict(techId=20,isCovered=1,isActionUsed=0)])
+temoin['board'].update(roundNum=3,availBoosters=[7])
+temoin['income'][pid]=[0,0,0,0,[],[],[],2]
+effets={}
+analyze(temoin,effets,ignorer_alliances=True)
+action=next(e for (g,_),e in effets.items() if g=='Passer')
+bonus=points_passage(temoin,pid)
+assert bonus==action['pv'] and action['pv_tech_passage']>0 and bonus>action['pv_tech_passage']
+passe,_=appliquer(temoin,'Passer',action)
+attendu=joueur['score']+bonus+2
+assert prochaine_manche(temoin,pid,7,ZERO)['players'][pid]['score']==attendu
+for marque in (1,True,'1','true'):
+    passe['players'][pid]['hasPassed']=marque
+    assert points_passage(passe,pid)>0
+    assert prochaine_manche(passe,pid,7,ZERO)['players'][pid]['score']==attendu
+print('Passage implicite ou déjà payé : même score à l’ouverture, revenus en PV inclus.')

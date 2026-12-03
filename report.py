@@ -91,8 +91,9 @@ def prochaine_manche(position,pid,booster,variation,differer_gaia=False):
     fins=revenus(reserve.bols,lots,list(jetons)+([bjetons] if bjetons else []),sum(directs))
     bols=max(fins,key=lambda b:(b.iii+3*(b.pierre==3),b.ii))
     joueur=bols.appliquer(p)
+    bonus_passage=0 if a_passe(p) else points_passage(position,pid)
     joueur.update(gold=reserve.credits,ore=reserve.minerai,knowledge=reserve.connaissance,qic=reserve.qic,
-                  score=p['score']+points_passage(position,pid)+(pv[0] if pv else 0)+dpv,
+                  score=p['score']+bonus_passage+(pv[0] if pv else 0)+dpv,
                   boosterId=booster,hasPassed=0,hasUsedAcademyAction=0,hasUsedPiAction=0,
                   techs=[{**t,'isActionUsed':0} for t in p['techs']])
     if p['raceId']==15:

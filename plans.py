@@ -5,7 +5,7 @@ from actions import identifiant, bilan_joueur, ZERO
 from evaluation import Evaluation, composantes, evaluation
 from puissance import Bols
 from analyse import analyze
-from boosters import BOOST, points_passage
+from boosters import BOOST
 from notation import ordre_adverse, statut_adverse
 from report import prochaine_manche, resoudre_gaia
 from sequences import appliquer, diversifier, diversifier_plans
@@ -116,10 +116,7 @@ def nouvelle_manche(etat,ordre):
         if not (etat.get('income') or {}).get(j) or p['boosterId'] not in BOOST:
             return None
         debut=prochaine_manche(etat,j,p['boosterId'],ZERO,differer_gaia=True)
-        joueur=debut['players'][j]
-        # Le passage simulé a déjà payé le booster rendu et les technologies.
-        joueur['score']-=points_passage(etat,j)
-        joueurs[j]=joueur
+        joueurs[j]=debut['players'][j]
     debut={**debut,'players':joueurs,'passOrder':[],'playerorder':ordre,
             'gamestate':{**debut['gamestate'],'name':'statePlayerTurn','active_player':ordre[0]}}
     for j in ordre:
@@ -195,8 +192,6 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             return {'raison':'Revenu ou booster de la prochaine manche inconnu'}
         # Neutraliser la perception commune hors booster et le changement de manche.
         reference=prochaine_manche(etat,pid,0,ZERO)
-        refjoueur=reference['players'][pid]
-        refjoueur['score']-=points_passage(etat,pid)
         neutre=composantes(reference,pid)
         cloture=composantes(etat,pid)
         # Le revenu du booster est perçu dans l'ouverture réelle uniquement.
