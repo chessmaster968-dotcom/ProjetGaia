@@ -1,7 +1,7 @@
 {
-  "version": 31,
+  "version": 32,
   "date": "2026-12-03",
-  "base_commit": "68fd3bc23021319a0dca765d1a8da0af3a0dc6a1",
+  "base_commit": "54c7602437c33996c661cbcae8fd7190cbd43f74",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -2025,6 +2025,16 @@
       "test": "verifier_alliances.py",
       "status": "test_identifie",
       "evidence": "Un représentant déterministe par bâtiments et coût ; tuiles distinctes conservées. Recherche ciblée inchangée. Tests ajoutés non exécutés. Les différences spatiales stratégiques entre tracés et la diversification finale restent à traiter."
+    },
+    {
+      "id": "R-220",
+      "domain": "Transitions et simulation",
+      "title": "Classement synthétique par décision stratégique",
+      "source": "base et extension",
+      "code": "index.html",
+      "test": "",
+      "status": "a_verifier",
+      "evidence": "Top 10 des représentants triés par score, variantes de technologie, alliance et passage regroupées, vue complète accessible. Validation navigateur et regroupement stratégique géographique à réaliser. Aucun gain de calcul revendiqué pour cette couche d’affichage."
     }
   ]
 }
