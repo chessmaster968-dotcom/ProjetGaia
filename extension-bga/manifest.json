@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Import BGA · Projet Gaia",
+  "version": "1.0.0",
+  "description": "Transmet la position de ta table Projet Gaia au simulateur.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://*.boardgamearena.com/*"],
+  "background": {"service_worker": "import-bga.js"},
+  "content_scripts": [
+    {
+      "matches": ["https://chessmaster968-dotcom.github.io/ProjetGaia/*"],
+      "js": ["simulateur.js"]
+    }
+  ]
+}
