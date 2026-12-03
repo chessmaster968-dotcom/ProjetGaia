@@ -23,7 +23,8 @@ async function attendre(id,fonction,monde,args=[]){
  for(let essai=0;essai<90;essai++){
   const tab=await chrome.tabs.get(id);
   if(tab.status==='complete'){
-   const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:monde,func:fonction,args});
+   const cadres=await chrome.scripting.executeScript({target:{tabId:id,allFrames:fonction===extraire},world:monde,func:fonction,args});
+   const r=cadres.find(r=>r.result);
    if(r?.result)return r.result;
   }
   await new Promise(resolve=>setTimeout(resolve,500));
@@ -43,8 +44,8 @@ document.querySelector('form').onsubmit=async e=>{
    try{
     const ouverte=adresse(active.url);
     if(ouverte.searchParams.get('table')===url.searchParams.get('table')){
-     const [r]=await chrome.scripting.executeScript({target:{tabId:active.id},world:'MAIN',func:extraire});
-     source=r?.result;
+     const cadres=await chrome.scripting.executeScript({target:{tabId:active.id,allFrames:true},world:'MAIN',func:extraire});
+     source=cadres.find(r=>r.result)?.result;
     }
    }catch{}
   }
