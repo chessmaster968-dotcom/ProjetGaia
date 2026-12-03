@@ -12,7 +12,8 @@ chrome.tabs.query({active:true,currentWindow:true}).then(([tab])=>{
  try{if(!champ.value)champ.value=adresse(tab.url).href}catch{}
 });
 function extraire(){
- const d=window.gameui?.gamedatas;
+ let d=window.gameui?.gamedatas;
+ if(!d){for(const f of document.querySelectorAll('iframe')){try{const candidate=f.contentWindow?.gameui?.gamedatas;if(candidate?.board && candidate.map && candidate.players && candidate.gamestate){d=candidate;break}}catch{}}}
  if(!d?.board || !d.map || !d.players || !d.gamestate)return null;
  const champs=['board','map','players','gamestate','gamestates','income','passOrder','playerorder','playerList'];
  const position=Object.fromEntries(champs.filter(k=>k in d).map(k=>[k,d[k]]));
@@ -29,7 +30,7 @@ async function attendre(id,fonction,monde,args=[]){
   }
   await new Promise(resolve=>setTimeout(resolve,500));
  }
- throw Error('Position indisponible. Vérifie que le plateau est chargé dans ta session BGA, puis réessaie.');
+ throw Error(fonction===extraire?'Extraction BGA impossible : données du plateau introuvables.':'Transfert impossible : le formulaire JSON du simulateur ne répond pas.');
 }
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();
@@ -44,8 +45,9 @@ document.querySelector('form').onsubmit=async e=>{
    try{
     const ouverte=adresse(active.url);
     if(ouverte.searchParams.get('table')===url.searchParams.get('table')){
-     const cadres=await chrome.scripting.executeScript({target:{tabId:active.id,allFrames:true},world:'MAIN',func:extraire});
-     source=cadres.find(r=>r.result)?.result;
+     const direct=await chrome.scripting.executeScript({target:{tabId:active.id},world:'MAIN',func:extraire});
+     source=direct.find(r=>r.result)?.result;
+     if(!source){const cadres=await chrome.scripting.executeScript({target:{tabId:active.id,allFrames:true},world:'MAIN',func:extraire});source=cadres.find(r=>r.result)?.result;}
     }
    }catch{}
   }
@@ -53,6 +55,7 @@ document.querySelector('form').onsubmit=async e=>{
    const partie=await chrome.tabs.create({url:url.href,active:false});
    try{source=await attendre(partie.id,extraire,'MAIN')}finally{await chrome.tabs.remove(partie.id)}
   }
+  statut.textContent='Position extraite ('+source.length+' caractères). Transfert vers le simulateur…';
   const cible=await chrome.tabs.create({url:simulateur,active:false});
   await attendre(cible.id,(json)=>{
    const input=document.querySelector('#import');
