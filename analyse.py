@@ -57,6 +57,19 @@ def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
     return max(abs(dq),abs(dr),abs(dq+dr))
 
+def regrouper_traces_alliance(routes):
+    """Un tracé déterministe par ensemble de bâtiments et coût en satellites."""
+    groupes = {}
+    for batiments, satellites in routes:
+        batiments = tuple(sorted(batiments))
+        satellites = tuple(sorted(satellites))
+        cle = (batiments, len(satellites))
+        if cle not in groupes or satellites < groupes[cle]:
+            groupes[cle] = satellites
+    return [(batiments, groupes[batiments, cout])
+            for batiments, cout in sorted(groupes)]
+
+
 def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False):
     if d['gamestate'].get('name') not in PHASES:
         d=lire_phase(d)
@@ -441,7 +454,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             famille = 'Agrandir l’alliance Ivits' if race==8 and any(
                 str(b['playerId'])==pid and b.get('isPartOfFed')
                 for h in cells for b in h['buildings']) else 'Alliance avec satellites'
-            for buildings, satellites in federations_with_satellites(d,pid,distance,diagnostics):
+            routes = regrouper_traces_alliance(
+                federations_with_satellites(d,pid,distance,diagnostics))
+            for buildings, satellites in routes:
                 structures = ' + '.join(map(str,buildings))
                 trajet = ' + '.join(map(str,satellites))
                 nombre = len(satellites)
