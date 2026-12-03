@@ -1,0 +1,51 @@
+"""Import JSON et classement dans Chromium réel, avec moteur Pyodide."""
+import json
+import sys
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def main():
+    export=Path(sys.argv[1]).resolve()
+    root=Path(__file__).resolve().parent
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            page=browser.new_page()
+            erreurs=[]
+            page.on('pageerror',lambda e: erreurs.append(str(e)))
+            page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+            page.locator('#import').set_input_files(str(export))
+            expect(page.locator('#decision')).to_contain_text('choix calculés.',timeout=180000)
+            expect(page.locator('#sequences-status')).to_contain_text('Calcul terminé.',timeout=240000)
+            expect(page.locator('#moves tr').first).to_be_visible()
+            # Vérifier le nombre de candidats et la conservation des variantes,
+            # indépendamment des éventuelles lignes de détail dans le tableau.
+            def compte():
+                import re
+                texte=page.locator('#count').inner_text()
+                m=re.search(r'(\d+) (?:décisions|variantes) affichées / (\d+) variantes',texte)
+                assert m, texte
+                return tuple(map(int,m.groups()))
+            synthese,total=compte()
+            assert 0<synthese<=min(10,total)
+            page.locator('#classement-complet').check()
+            exhaustive,total2=compte()
+            assert exhaustive==total2==total
+            page.locator('#classement-complet').uncheck()
+            assert compte()==(synthese,total)
+            assert not erreurs, erreurs
+            print(json.dumps(dict(decisions=synthese,variantes=total,chromium='OK')))
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__=='__main__':
+    main()

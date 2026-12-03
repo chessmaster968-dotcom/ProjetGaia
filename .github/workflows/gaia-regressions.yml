@@ -27,6 +27,7 @@ jobs:
         run: |
           status=0
           for test in verifier*.py; do
+            [[ "$test" == verifier_navigateur.py ]] && continue
             echo "::group::$test"
             args=()
             if [[ "$test" == verifier_strategie.py ]]; then

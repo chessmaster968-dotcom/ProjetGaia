@@ -9,7 +9,7 @@ for r in d['rules']:
     ids.add(r['id'])
     assert r['status'] in {'valide','test_identifie','code_identifie','ecart','a_verifier'}
     assert r['title'] and r['domain'] and r['source']
-    for f in r['code'].split(';')+[r['test']]:
+    for f in r['code'].split(';')+r['test'].split(';'):
         if f:
             assert (root/f).is_file(), (r['id'],f)
     if r['status']=='valide':
