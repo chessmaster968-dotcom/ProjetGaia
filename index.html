@@ -356,7 +356,24 @@ function render(){
   groupes.get(cle).push(r);
  }
  const complet=byId('classement-complet').checked;
- const visible=complet?candidats:[...groupes.values()].map(v=>v[0]).slice(0,10);
+ const representants=[...groupes.values()].map(v=>v[0]);
+ // Garantir la meilleure décision et favoriser des familles différentes,
+ // sans écarter une variante très supérieure au seuil de diversité.
+ const retenus=representants.slice(0,10);
+ if(!complet && !group && !selected && retenus.length===10){
+  const familles=new Set(retenus.map(r=>r.group));
+  for(const candidat of representants.slice(10)){
+   if(familles.has(candidat.group))continue;
+   const i=retenus.findLastIndex((r,i)=>i>0 && retenus.filter(v=>v.group===r.group).length>1);
+   if(i<0)break;
+   const ecart=(valeurAffichee(noteFor(retenus[i]))??Infinity)-(valeurAffichee(noteFor(candidat))??-Infinity);
+   if(ecart>1)continue;
+   retenus[i]=candidat;
+   familles.add(candidat.group);
+  }
+  retenus.sort(ordre);
+ }
+ const visible=complet?candidats:retenus;
  byId('count').textContent=visible.length+' décisions affichées / '+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
