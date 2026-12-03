@@ -183,3 +183,13 @@ plan=simuler(ivits,pid,premier,False)
 assert plan['reponses'][0]['coup'].startswith('Alliance sans satellite')
 assert not plan['suite'].startswith('Alliance') and ivits['board']['availFedTokens'][1]==1
 print('Dernière tuile prise par un adversaire : alliance retirée de la suite.')
+
+# R-109 : après saturation du faisceau, poursuivre au lieu de terminer.
+groupes=(((0,0),3),((4,0),2),((8,0),2))
+zone=frozenset((q,r) for q in range(-5,14) for r in range(-5,6)
+               if (q,r) not in dict(groupes))
+traces,limite=routes_alliances(groupes,zone,frozenset(),7,6)
+assert traces and all(len(sat)==6 for _,sat in traces)
+assert all(set(bat)==set(dict(groupes)) for bat,_ in traces)
+assert limite is not None and limite<6
+print('Recherche sélective après saturation : alliance à trois groupes retrouvée.')
