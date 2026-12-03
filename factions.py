@@ -193,7 +193,7 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
             return
     if limite is not None and diagnostics is not None:
         diagnostics.append(f'Alliances : recherche complète jusqu’à {limite} satellite(s). '
-                           'Les trajets plus longs peuvent manquer.')
+                           'Au-delà, recherche sélective : certains trajets peuvent manquer.')
     for buildings, satellites in routes:
         yield list(buildings), list(satellites)
 
@@ -307,21 +307,37 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                     routes = winners.setdefault(frozenset(buildings), [])
                     if not routes or len(routes[0]) == cost:
                         routes.append(satellites)
-                elif cost < budget and (cible is not None or len(following) <= limite_frontiere):
+                elif cost < budget:
                     restant = budget-cost
                     if sum(pieces[key] for key, couts in distances.items()
                            if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
                         continue
                     for target in sorted(adjacent(connected) & space - connected):
                         following.add(grow_buildings(set(connected) | {target}))
-                        if cible is None and len(following) > limite_frontiere:
-                            break
+
             if cible is not None and winners:
                 # Un sous-ensemble suffisant à coût inférieur exclut une liaison plus longue.
                 break
             if cible is None and len(following) > limite_frontiere:
-                limite = cost
-                break
+                if limite is None:
+                    limite = cost
+                # Conserver en priorité un représentant de chaque groupe de bâtiments,
+                # puis compléter le faisceau avec les états les plus puissants.
+                def rang(nodes):
+                    batiments = nodes & pieces.keys()
+                    return (-sum(pieces[k] for k in batiments), tuple(sorted(nodes)))
+                tries = sorted(following, key=rang)
+                groupes = set()
+                divers = []
+                autres = []
+                for nodes in tries:
+                    groupe = frozenset(nodes & pieces.keys())
+                    if groupe not in groupes:
+                        groupes.add(groupe)
+                        divers.append(nodes)
+                    else:
+                        autres.append(nodes)
+                following = set((divers + autres)[:limite_frontiere])
             frontier = following
         return winners,limite
 
