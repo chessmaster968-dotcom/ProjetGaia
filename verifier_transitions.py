@@ -107,3 +107,36 @@ assert comparer(d,apres,['1 minerai → 1 crédit'])=={}
 apres['players'][pid]['score']+=1
 assert list(comparer(d,apres,['1 minerai → 1 crédit']))==[f'joueurs.{pid}.score']
 print('Revenus, fédérations, choix Gaia, import de phases et comparaison d’exports vérifiés.')
+
+# R-160 : une case libre devenue occupée exige un nouveau calcul du coup.
+from objectifs import compteurs
+d=deepcopy(source)
+p=d['players'][pid]
+p.update(raceId=2,gold=10,ore=6,qic=4,knowledge=0,power=[0,3,0,0],techs=[])
+p['buildings']['9']=0
+d['map']={'0':{'0':case(0,[(1,9,0)])},'1':{'0':case(1,[])}}
+site=d['map']['1']['0']
+site.update(planetType=8,tileNum=2)
+def mine_gaia():
+    choix={}
+    analyze(d,choix,ignorer_alliances=True)
+    return next(e for (g,_),e in choix.items() if g=='Mine ordinaire' and e['construction']==((1,0),4))
+libre=mine_gaia()
+site['buildings']=[dict(playerId=2,buildingId=5,isPartOfFed=0)]
+assert appliquer(d,'Mine ordinaire',libre) is None
+partage=mine_gaia()
+assert partage['cout'][:4]==(2,1,0,0) and partage['gains']=={'connaissance':2} and partage['charge']==1
+suite,_=appliquer(d,'Mine ordinaire',partage)
+assert [b['buildingId'] for b in suite['map']['1']['0']['buildings']]==[5,4]
+assert suite['players'][pid]['knowledge']==2
+avant=compteurs(d,pid)[0]
+apres=compteurs(suite,pid)[0]
+assert [apres[i]-avant[i] for i in (2,3,4,5)]==[1,0,0,1]
+choix={}
+analyze(suite,choix,ignorer_alliances=True)
+assert all(e['amelioration']!=((1,0),5) for e in choix.values())
+assert appliquer(suite,'Amélioration',{**partage,'construction':((1,0),5)}) is None
+site['buildings']=[]
+assert appliquer(d,'Mine ordinaire',partage) is None
+site['buildings']=[dict(playerId=2,buildingId=2,isPartOfFed=0)]
+assert appliquer(d,'Mine ordinaire',partage) is None

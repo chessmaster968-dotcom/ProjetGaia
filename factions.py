@@ -28,6 +28,12 @@ def conversions_gaia_terraniens(joueur):
                            ('connaissance',savoir),('qic',qic)) if n}
 
 
+def cohabitation_possible(race, pid, case):
+    pieces=case['buildings']
+    return race==2 and bool(pieces) and all(
+        str(b['playerId'])!=str(pid) and b['buildingId']>=4 for b in pieces)
+
+
 def terraforming(p, planet):
     race=p['raceId']
     if planet in (8,11):

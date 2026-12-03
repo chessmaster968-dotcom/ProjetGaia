@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance
-from factions import poser_anneau, etendre_alliance
+from factions import cohabitation_possible, poser_anneau, etendre_alliance
 from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -152,7 +152,14 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             return None
         if batiment==4 and (ancien not in (0,2) or ancien==2 and case['planetType']!=8):
             return None
+        if batiment==4 and not perdue:
+            # Une colonisation libre et une cohabitation ont des coûts et bonus différents.
+            partage=cohabitation_possible(joueur['raceId'],pid,case)
+            if partage!=bool(coup.get('cohabitation')) or (ancien==0 and pieces and not partage):
+                return None
         if batiment!=4:
+            if joueur['raceId']==2 and any(str(b['playerId'])!=pid and b['buildingId']>=4 for b in pieces):
+                return None
             sources={5:(6,) if groupe=='Institut Firaks' else (4,),
                      6:(5,),7:(5 if joueur['raceId']==12 else 6,),
                      8:(5 if joueur['raceId']==12 else 6,),9:(6 if joueur['raceId']==12 else 5,)}
@@ -161,8 +168,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if ancien==2:
             apres['numAvailGaiaformers']+=1
         if piece is None:
-            if pieces and joueur['raceId'] != 2:
-                return None
             piece={'playerId':int(pid),'buildingId':batiment,'isPartOfFed':0}
             pieces.append(piece)
         else:

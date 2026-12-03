@@ -51,7 +51,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -417,6 +417,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
                     'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
                     'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
+                if nature==4 and construit and cohabitation_possible(race,pid,construit):
+                    projections[group,label]['cohabitation']=True
             results[group].append((label,cost,' → '.join(path) or 'direct'))
             return
     def free(index):
@@ -580,7 +582,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         modes=[('Mine bonus',0,extra_mine.get('extraMineDist',0),extra_mine.get('extraMineSteps',0),0,0)]
     for h in cells:
         pt=h['planetType']; pieces=h['buildings']; xy=f"({h['q']}, {h['r']})"
-        shared=race==2 and pieces and all(str(b['playerId'])!=pid and b['buildingId']>=4 for b in pieces)
+        shared=cohabitation_possible(race,pid,h)
         gaiaformed=any(str(b['playerId'])==pid and b['buildingId']==2 for b in pieces) and pt==8
         if (pt not in range(1,13) or pt==9 or pt==10 and not shared
                 or pieces and not (shared or gaiaformed) or not p['buildings']['4']): continue
@@ -599,6 +601,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 else: qic+=2 if race in (15,16,18) else 1
             name=PLANETS[pt] if pt<9 else {10:'Perdue',11:'Astéroïde',12:'Proto'}[pt]
             label=f'{name} {xy}'
+            if shared:
+                label+=' · cohabitation (mine non améliorable)'
             if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
                 label+=' · +2 connaissances'
                 if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
