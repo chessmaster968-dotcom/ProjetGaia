@@ -1,7 +1,7 @@
 {
-  "version": 30,
+  "version": 31,
   "date": "2026-12-03",
-  "base_commit": "5c9bebd4306d69ad153c66022bf07184020c8101",
+  "base_commit": "68fd3bc23021319a0dca765d1a8da0af3a0dc6a1",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -2006,6 +2006,25 @@
       "test": "verifier_boosters.py",
       "status": "test_identifie",
       "evidence": "Transition de la manche 3 à la manche 4 avec phase Gaia immédiate ou différée. La tuile précédente sort du jeu même si son action reste disponible."
+    },
+    {
+      "id": "R-218",
+      "domain": "Transitions et simulation",
+      "title": "Anticipation du financement des grandes alliances par conversion de minerais",
+      "source": "base et extension",
+      "code": "conversions.py;factions.py;evaluation.py",
+      "test": "",
+      "status": "a_verifier"
+    },
+    {
+      "id": "R-219",
+      "domain": "Alliances",
+      "title": "Regroupement automatique des tracés équivalents avant simulation",
+      "source": "base et extension",
+      "code": "analyse.py",
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Un représentant déterministe par bâtiments et coût ; tuiles distinctes conservées. Recherche ciblée inchangée. Tests ajoutés non exécutés. Les différences spatiales stratégiques entre tracés et la diversification finale restent à traiter."
     }
   ]
 }
