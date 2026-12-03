@@ -16,3 +16,18 @@ for scenario in ('passés','moteur'):
 assert not comparer(position,ensuite,'prise')['possible']
 assert comparer(position,d_abord,'prise')['possible']
 print('Coup 116 : deux ordres, paiements et contestation vérifiés.')
+
+# L’interface compare des lignes du classement, y compris les actions incompatibles.
+from comparer_coups import comparer as comparer_selection, generer
+effets=generer(position)
+minerai=next(k for k,e in effets.items() if k[0]=='Puissance' and e['action']==2)
+academie=next(k for k,e in effets.items() if k[0]=='Académie' and e['construction']==((4,-2),8)
+             and e['tech']==3 and e['piste']==2)
+premier,inverse=comparer_selection(position,[minerai,academie])
+assert premier['note']==5.7 and inverse['note']==5.015
+assert [len(r['mines']) for r in (premier,inverse)]==[17,7]
+assert premier['traces'][1]['apres']['qic']==1 and inverse['traces'][1]['apres']['qic']==0
+assert premier['couts']==['4 puissance','6 cr, 6 min']
+assert len(premier['rivaux'])==2 and premier['suites_detail']
+passer=next(k for k in effets if k[0]=='Passer')
+assert 'raison' in comparer_selection(position,[passer,minerai])[0]

@@ -12,8 +12,8 @@ async function initialiser() {
       if(base.includes('unpkg.com'))throw Error('Téléchargement de Python impossible : '+error.message);
     }
   }
-  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga'].map(async name => {
-    const response = await fetch(name + '.py?v=fin-manche-205');
+  await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
+    const response = await fetch(name + '.py?v=comparaison-1');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -23,6 +23,17 @@ async function initialiser() {
 onmessage = async ({data}) => {
   try {
     const py = await (runtime ||= initialiser());
+    if(data?.type==='duel'){
+      py.globals.set('duel_json',JSON.stringify(data));
+      const sortie=py.runPython(`
+import json
+from comparer_coups import comparer
+demande=json.loads(duel_json)
+json.dumps(comparer(demande['position'],demande['selection']))
+`);
+      postMessage({resultats:JSON.parse(sortie)});
+      return;
+    }
     if(data?.type==='alliance-cible'){
       py.globals.set('requete',JSON.stringify(data));
       py.runPython(`

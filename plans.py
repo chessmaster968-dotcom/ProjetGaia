@@ -29,6 +29,21 @@ def jouer(etat, groupe, effet, limite_placement=None, indice_paiement=None):
             avant=bilan_joueur(etat['players'][pid]),apres=bilan_joueur(apres['players'][pid]))}
 
 
+def paiements(option):
+    if option is None:
+        return
+    actif,groupe,effet=option
+    premier=jouer(actif,groupe,effet)
+    if premier:
+        yield premier
+        trace=premier['derniere_action']
+        for i in range(trace['nombre_paiements']):
+            if i!=trace['indice_paiement']:
+                variante=jouer(actif,groupe,effet,indice_paiement=i)
+                if variante is not None:
+                    yield variante
+
+
 def empreinte(etat):
     champs=('players','map','board','passOrder','income','playerorder','gamestate')
     return sha256(json.dumps([etat.get(k) for k in champs],sort_keys=True).encode()).hexdigest()

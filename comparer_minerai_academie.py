@@ -4,7 +4,7 @@ from pathlib import Path
 
 from analyse import analyze
 from evaluation import composantes, evaluation
-from plans import activer, jouer, meilleure_action
+from plans import activer, jouer, meilleure_action, paiements
 from notation import ordre_adverse, statut_adverse
 
 
@@ -24,19 +24,6 @@ def choix(etat,joueur,action):
             raise ValueError(f'Action inconnue : {action}')
         if correspond:
             return actif,groupe,effet
-
-
-def paiements(option):
-    if option is None:
-        return
-    actif,groupe,effet=option
-    premier=jouer(actif,groupe,effet)
-    if premier:
-        yield premier
-        trace=premier['derniere_action']
-        for i in range(trace['nombre_paiements']):
-            if i!=trace['indice_paiement']:
-                yield jouer(actif,groupe,effet,indice_paiement=i)
 
 
 def reponses(apres,pid,scenario):

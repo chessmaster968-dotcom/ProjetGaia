@@ -46,6 +46,12 @@
 .rank-table th:last-child{width:120px}
 @media(max-width:760px){.rank-table th:last-child{width:91px}.anticipation-value{font-size:.68rem}}
 #alliance-sites{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}#alliance-sites label{white-space:nowrap}#alliance-sites input{width:auto}#alliance-numero{width:7em}.liaison{pointer-events:none}
+#duel{background:#10232f;border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0}
+#duel h3,#duel h4{margin:0 0 8px}#duel p{margin:6px 0}
+#duel-colonnes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#duel-colonnes article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
+#duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
+@media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
 </style>
 <main>
 <header><nav aria-label="Navigation du projet" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><a href="index.html" aria-current="page" style="color:#fff;background:#284653;padding:8px 12px;border-radius:6px">Simulateur</a><a href="coverage.html" style="color:#a7e9da;border:1px solid #57717e;padding:8px 12px;border-radius:6px">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
@@ -78,7 +84,9 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
+<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
+<p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
+<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Note finale</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
@@ -106,6 +114,7 @@ function parseMoves(source){
  }
 }
 function resetBoard(){
+ viderDuel();
  preparerAlliance(null);
  rows.length=0;rings.clear();notes={};notesParId.clear();
  showMapTarget('');
@@ -525,6 +534,14 @@ function render(){
    explique.append(paiements);
   }
   details.append(explique);contenu.append(details);
+  if(plans && evaluation?.transition && positionAlliance){
+   const actif=selectionDuel.some(x=>x.group===r.group&&x.label===r.label);
+   const bouton=el('button',actif?'Retirer de la comparaison':'Comparer ce coup','duel-choix');
+   bouton.type='button';bouton.setAttribute('aria-pressed',String(actif));
+   bouton.disabled=!actif && selectionDuel.length===2;
+   bouton.onclick=()=>basculerDuel(r);
+   contenu.append(bouton);
+  }
   if(positionAlliance && ['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(r.group)){
    const bouton=el('button','Comparer les tracés','target');
    bouton.onclick=()=>{
@@ -585,6 +602,58 @@ const phaseLabels={statePlayerTurn:'Choisir une action principale',stateConvert:
  stateResearchAdv:'Choisir une piste de recherche',statePlaceLost:'Placer la planète perdue',
  stateExtraMineBuild:'Construire la mine bonus ou renoncer'};
 let positionAlliance=null, calculAlliance=null, trajetAlliance=null;
+let selectionDuel=[],calculDuel=null;
+function viderDuel(){
+ calculDuel?.terminate();calculDuel=null;selectionDuel=[];
+ byId('duel').hidden=true;byId('duel-colonnes').replaceChildren();byId('duel-etat').textContent='';
+}
+byId('duel-effacer').onclick=()=>{viderDuel();render()};
+function basculerDuel(r){
+ calculDuel?.terminate();calculDuel=null;
+ const i=selectionDuel.findIndex(x=>x.group===r.group&&x.label===r.label);
+ if(i>=0)selectionDuel.splice(i,1);else if(selectionDuel.length<2)selectionDuel.push(r);
+ const panneau=byId('duel'),zone=byId('duel-colonnes'),etat=byId('duel-etat');
+ panneau.hidden=!selectionDuel.length;zone.replaceChildren();
+ const titre=x=>x.group+' · '+presenterCoup(x.label).titre;
+ etat.textContent=selectionDuel.length?'Premier choix : '+titre(selectionDuel[0])+'. Sélectionne un deuxième coup.':'';
+ render();
+ if(selectionDuel.length!==2)return;
+ etat.textContent='Calcul des deux ordres avec les réponses adverses…';
+ panneau.scrollIntoView({block:'start'});
+ const w=new Worker('lecteur.js?v=comparaison-1');calculDuel=w;
+ function terminer(){w.terminate();calculDuel=null}
+ w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
+ w.onmessage=({data})=>{
+  if(calculDuel!==w)return;
+  terminer();
+  if(data.error){etat.textContent='Comparaison indisponible : '+data.error;return}
+  etat.textContent='Deux actions dans la même manche, avec un tour par rival actif entre les deux. Les suites sont celles disponibles juste après le second coup.';
+  const texte=(parent,tag,valeur)=>{const n=document.createElement(tag);n.textContent=valeur;parent.append(n);return n};
+  const stock=s=>s.credits+' cr · '+s.minerai+' min · '+s.connaissance+' conn · '+s.qic+' QIC · '+s.pv+' PV';
+  data.resultats.forEach((v,i)=>{
+   const a=selectionDuel[i],b=selectionDuel[1-i],col=document.createElement('article');
+   zone.append(col);texte(col,'h4',titre(a)+' → '+titre(b));
+   const n=notes[a.group]?.[a.label];
+   if(n?.suite_plan)texte(col,'p','Suite retenue au classement après le premier coup : '+decrireTuiles(n.suite_plan));
+   if(v.raison){texte(col,'p',v.raison);return}
+   texte(col,'strong',new Intl.NumberFormat('fr-FR',{signDisplay:'exceptZero',maximumFractionDigits:2}).format(v.note)+' PV équiv. pour cet ordre');
+   v.traces.forEach((t,j)=>{
+    texte(col,'p',(j+1)+'. '+(j?b.group:a.group)+' · Coût : '+v.couts[j]+' · '+(t.paiement.join(' → ')||'Paiement direct'));
+    texte(col,'p',stock(t.apres)+' · Bols I/II/III '+t.apres.bols.slice(1).join('/')+' · Gaia '+t.apres.bols[0]+(t.apres.pierre>=0?' · pierre '+t.apres.pierre:''));
+    if(!j&&v.rivaux.length){
+     const details=document.createElement('details');col.append(details);texte(details,'summary','Réponses adverses');
+     for(const [nom,coup] of v.rivaux)texte(details,'p',nom+' · '+decrireTuiles(coup));
+    }
+   });
+   texte(col,'p',v.nombre+' suites disponibles · '+v.mines.length+' cases de mine accessibles');
+   const d=document.createElement('details');col.append(d);
+   texte(d,'summary',(data.resultats[1-i].raison?'Suites accessibles':'Suites propres à cet ordre')+' ('+v.suites_detail.length+')');
+   const liste=document.createElement('ul');d.append(liste);
+   for(const l of v.suites_detail)texte(liste,'li',decrireTuiles(l));
+  });
+ };
+ w.postMessage({type:'duel',position:positionAlliance,selection:selectionDuel.map(x=>[x.group,x.label])});
+}
 function peindreTrajet(){
  for(const n of byId('map').querySelectorAll('.liaison'))n.remove();
  if(!trajetAlliance)return;
@@ -624,7 +693,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=fin-manche-205');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=comparaison-1');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -687,7 +756,7 @@ byId('import').onchange=async e=>{
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=fin-manche-205');
+  worker=new Worker('lecteur.js?v=comparaison-1');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
