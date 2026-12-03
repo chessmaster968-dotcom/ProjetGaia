@@ -72,7 +72,11 @@ analyze(position,choix)
 g,label=next(cle for cle,e in choix.items() if cle[0]=='Recherche' and e['piste']==2)
 assert choix[g,label]['choix_immediats']==('planète perdue',)
 avant=deepcopy(position)
+from time import monotonic
+debut=monotonic()
 plan=anticiper(position,{g:{label:{'score':0}}})
+print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
+      'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
 meilleure_action(position,pid,alternatives=reponses)

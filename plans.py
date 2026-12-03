@@ -232,7 +232,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         # Même échéance que le passage immédiat, avec le booster encore disponible.
         actif=activer(etat,pid)
         effets={}
-        analyze(actif,effets)
+        analyze(actif,effets,passage_seul=not prolonger)
         avant_passage=composantes(actif,pid)
         meilleur=None
         for (g,label),e in effets.items():
@@ -316,7 +316,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
                 etat=choix[1]
         etat=activer(etat,pid)
         actions={}
-        analyze(etat,actions)
+        analyze(etat,actions,passage_seul=True)
         variantes=[]
         for (g,l),e in actions.items():
             if not e['passe']:

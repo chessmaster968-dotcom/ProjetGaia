@@ -63,7 +63,7 @@ def regrouper_traces_alliance(routes):
                    for batiments, satellites in routes})
 
 
-def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False):
+def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False, passage_seul=False):
     if d['gamestate'].get('name') not in PHASES:
         d=lire_phase(d)
     pid = str(d['gamestate']['active_player'])
@@ -462,7 +462,18 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         ajouter_alliances()
         return results
 
+    def ajouter_passages():
+        if board['roundNum']==6:
+            add('Passer','Dernière manche',events={'passage':1})
+        else:
+            for boost in board['availBoosters']:
+                add('Passer','Prendre '+description_booster(int(boost),p,fleet),events={'passage':1},booster_suivant=int(boost))
+
     phase=d['gamestate']['name']
+    if passage_seul:
+        if phase=='statePlayerTurn':
+            ajouter_passages()
+        return results
     if phase=='stateConvert':
         moteur=Conversions(p,fleet)
         group='Fin de tour'
@@ -772,11 +783,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     events=events if art in (1,2) else None, afficher_pv=True,artefact=art if art in (1,2) else None,artefact_id=art,
                     gains={8:{'connaissance':3,('qic' if qic_income(p) else 'minerai'):1},
                            9:{'credits':3,'minerai':3},10:{'credits':5,'minerai':2}}.get(art))
-    if board['roundNum']==6:
-        add('Passer','Dernière manche',events={'passage':1})
-        return results
-    for boost in board['availBoosters']:
-        add('Passer','Prendre '+description_booster(int(boost),p,fleet),events={'passage':1},booster_suivant=int(boost))
+    ajouter_passages()
     return results
 
 if __name__=='__main__':
