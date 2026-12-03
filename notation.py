@@ -107,7 +107,7 @@ def noter_planete_perdue(position, details):
                           compteur=[a['compteurs'][pid], b['compteurs'][pid]],
                           points=[a['pv'][pid], b['pv'][pid]])
                      for a,b in zip(objectifs, objectifs_fin(etat))]
-        notes[label] = dict(score=round(valeur-base+gain-reference, 2), pv=effet['pv'],
+        notes[label] = dict(score=round(valeur-base+gain-reference, 2), pv=effet['pv'], detail_pv=effet.get('detail_pv',{}),
                             perdue=dict(manche=effet['bonus_manche'], objectifs=evolution,
                                         alliance=suite, gain=round(gain-reference, 2)))
     return {'Planète perdue': notes}
@@ -248,7 +248,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None):
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
                 credits_retenus = apres.credits
-                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'pv_fin':coup['pv_fin'], 'correction_distance':coup.get('correction_distance',0), 'projection_distance':coup.get('projection_distance'),
+                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'detail_pv':coup.get('detail_pv',{}), 'pv_fin':coup['pv_fin'], 'correction_distance':coup.get('correction_distance',0), 'projection_distance':coup.get('projection_distance'),
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'ressources_reference':round(estimation.ressources_reference(apres)-estimation.ressources_reference(depart),2),
                            'correction_ressources':round(estimation.correction_ressources(depart,apres),2),

@@ -242,3 +242,22 @@ for tid,attendu in [(6,[5,0,1,0,[2]]),(7,[4,1,0,0,[1,2]]),(8,[1,1,1,0,[1,2]])]:
         assert futur['power'][3]==sum(attendu[4])
 assert base['income'][pid][:5]==[5,1,1,0,[1,2]]
 print('Trois technologies de revenu recouvertes : réserves et perception suivante vérifiées.')
+
+# R-158 : un laboratoire déclenche la manche, la tuile acquise et la recherche.
+d=deepcopy(position)
+p=d['players'][pid]
+p.update(gold=15,ore=8)
+p['research'][6]=2
+d['board']['roundBonus'][d['board']['roundNum']]=13
+for avec_bonus_recherche, attendu in [(True,13),(False,11)]:
+    p['techs']=[{'techId':22,'isCovered':0,'isActionUsed':0}] if avec_bonus_recherche else []
+    actions={}
+    analyze(d,actions,ignorer_alliances=True)
+    coup=next(e for (g,_),e in actions.items() if g=='Laboratoire' and e['tech']==3 and e['piste']==6)
+    sources={'Manche':4,'Technologie 3':7}
+    if avec_bonus_recherche:
+        sources['Technologie 22']=2
+    assert coup['detail_pv']==sources and coup['pv']==attendu
+    suite,_=appliquer(d,'Laboratoire',coup)
+    assert suite['players'][pid]['score']-p['score']==attendu
+    assert suite['players'][pid]['research'][6]==3 and coup['recherche']==4

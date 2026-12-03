@@ -276,7 +276,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     ressources[res]=ressources.get(res,0)+n
                 nouveaux_jetons+=2 if tuile_alliance in (3,17) else 0
                 nouveaux_jetons_iii+=int(tuile_alliance==17)
-            vp=bonus_manche(board,events)
+            manche=bonus_manche(board,events)
+            detail_pv={"Manche":manche}
+            if pv_action:
+                detail_pv["Action"]=pv_action
             def gain_tech(unite, quantite):
                 if unite=='qic' and not accepte_qic:
                     unite='minerai'
@@ -307,7 +310,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     post['laboratoires']+=events.get('laboratoire',0)-int(ancien==6)
                 post['instituts et académies']+=events.get('académie ou institut',0)
                 immediate=gains_technologie(tech,'acquisition',post)
-                vp+=immediate.get('PV',0)
+                if immediate.get('PV'):
+                    detail_pv[f'Technologie {tech}']=immediate['PV']
                 for unit,n in immediate.items():
                     if unit!='PV':
                         label+=f' · +{n} {unit}'
@@ -322,20 +326,28 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             for tile in active & EFFETS.keys():
                 for event,times in events.items():
                     gain=gains_technologie(tile,event,metrics,times).get('PV',0)
-                    vp+=gain
+                    if gain:
+                        source=f'Technologie {tile}'
+                        detail_pv[source]=detail_pv.get(source,0)+gain
                     if event=='passage':
                         pv_tech_passage+=gain
-            vp+=7*(tech==3)
-            vp+=3*events.get('mine Gaia',0)*(4 in active)
+            if tech==3:
+                detail_pv['Technologie 3']=7
+            if 4 in active and events.get('mine Gaia'):
+                detail_pv['Technologie 4']=3*events['mine Gaia']
             bonus=0
             if events.get('passage'):
                 tuile=BOOSTERS.get(booster)
                 bonus=tuile.taux*compteurs_booster[tuile.compteur] if tuile and tuile.compteur else 0
-                label+=f' · passage : +{vp+bonus} PV (dont {bonus} du booster {booster} rendu)'
+                detail_pv['Booster']=bonus
+            detail_pv={source:n for source,n in detail_pv.items() if n}
+            pv_total=sum(detail_pv.values())
+            if events.get('passage'):
+                label+=f' · passage : +{pv_total} PV (dont {bonus} du booster {booster} rendu)'
             elif afficher_pv or pv_action or events.get('action QIC'):
-                label+=f' · {pv_action+vp:+d} PV ({pv_action} pour l’action, {vp} de bonus)'
+                label+=f' · {pv_total:+d} PV ({pv_action} pour l’action, {pv_total-pv_action} de bonus)'
             else:
-                label+=f' · +{vp} PV (manche et technologies)'
+                label+=f' · +{pv_total} PV (manche et technologies)'
             charge+=charge_recherche(p,track)
             if gaia_itars or charge or nouveaux_jetons or nouveaux_jetons_iii or pierre_gaia or group in ('Explorer','Projet Gaia'):
                 if gaia_itars:
@@ -392,8 +404,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     choix_immediats.append(f'tuile Alliance {tuile_alliance}')
                 projections[group,label]={'acces_mine':acces_mine, 'bols':tuple(fins or ()), 'offres':offres,'charge_adverse':charge_adverse,
                     'cout':(c,o,k,q,power,tokens,formers), 'vers_gaia':group=='Projet Gaia',
-                    'pv':vp+pv_action+bonus,
-                    'bonus_manche':bonus_manche(board,events),
+                    'pv':pv_total,'detail_pv':detail_pv,
+                    'bonus_manche':manche,
                     'bonus_suivant':bonus_manche({**board,'roundNum':board['roundNum']+1},events),
                     'booster_suivant':booster_suivant,'pv_tech_passage':pv_tech_passage,'pv_fin':pv_fin,'correction_distance':correction_distance,'projection_distance':projection_distance,'recherche':4*int(bool(track) and p['research'][track]>=2),
                     'charge':charge,'jetons_i':nouveaux_jetons,'jetons_iii':nouveaux_jetons_iii,

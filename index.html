@@ -426,6 +426,10 @@ function render(){
   const details=el('details',undefined,'move-details');
   details.append(el('summary',plans?'Détail du plan':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
+  if(evaluation?.detail_pv && Object.keys(evaluation.detail_pv).length>1){
+   const sources=Object.entries(evaluation.detail_pv).map(([source,pv])=>decrireTuiles(source)+' ('+nombre.format(pv)+' PV)');
+   explique.append(el('p','PV immédiats du premier coup · '+sources.join(' + ')+' = '+nombre.format(evaluation.pv)+' PV'));
+  }
   if(evaluation?.perdue){
    const pose=evaluation.perdue;
    contenu.append(el('small','Bonus de manche à la pose : '+pose.manche+' PV.','move-cost'));
@@ -681,7 +685,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=score-157');calculDuel=w;
+ const w=new Worker('lecteur.js?v=score-158');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -754,7 +758,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=score-157');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=score-158');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -825,7 +829,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=score-157');
+  worker=new Worker('lecteur.js?v=score-158');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
