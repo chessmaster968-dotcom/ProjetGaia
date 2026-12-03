@@ -1,0 +1,22 @@
+body{background:radial-gradient(ellipse at 70% 0%,#1d3342 0,transparent 55rem),#0b1721}
+main{max-width:1440px}
+.game-banner{position:relative;isolation:isolate;overflow:hidden;padding:0;border:1px solid #47606b;border-radius:16px;background:#10202b;margin:0 0 16px}
+.game-banner img{position:absolute;z-index:-2;right:0;top:0;width:66%;height:100%;object-fit:cover;object-position:center 55%}
+.game-banner::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0e202d 16%,rgba(14,32,45,.98) 33%,rgba(14,32,45,.72) 48%,transparent 78%)}
+.banner-copy{padding:18px 30px 22px;max-width:60%}
+.game-banner nav{display:flex;flex-wrap:wrap;gap:18px;margin:0 0 14px}
+.game-banner nav a{padding:3px 0;color:#d4e4e6;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;text-decoration:none;font-weight:650;font-size:.88rem}
+.game-banner nav a[aria-current],.game-banner nav a:hover{color:#ffda90;border-bottom-color:#edb962}
+.game-banner h1{font:500 clamp(36px,4vw,60px)/1.07 Georgia,serif;letter-spacing:-.03em;color:#fffbef;margin:0}
+.game-banner p{color:#d5e6e9;margin:6px 0 0}
+.game-banner .credit{position:absolute;right:8px;bottom:7px;background:#10202be6;color:#e3e9e9;font-size:11px;padding:2px 6px;border-radius:3px}
+:focus-visible{outline:3px solid #ffd783;outline-offset:3px}
+@media(min-width:950px){
+ .import-panel{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px;align-items:center}
+ .import-panel label{margin:0}.import-panel label[for="mode-suites"]{grid-column:2;grid-row:1}
+ .import-panel input,.import-panel select{grid-row:2}.import-panel #decision{grid-column:1/-1;margin:0}
+ .import-panel button{justify-self:start}
+}
+input[type=file]::file-selector-button{border:1px solid #7899a4;border-radius:6px;background:#243f4e;color:white;font:inherit;padding:8px 12px;margin-right:10px;cursor:pointer}
+.rank-table tbody tr:first-child{box-shadow:inset 3px 0 #e9bd73}
+@media(max-width:700px){.banner-copy{max-width:92%;padding:16px}.game-banner img{width:100%;opacity:.45}.game-banner .credit{position:static;float:right}}

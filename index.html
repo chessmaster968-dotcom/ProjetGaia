@@ -53,10 +53,10 @@
 #duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
 @media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
 .plan-suite{display:block;color:#a7e9da;font-weight:650;margin-top:8px}.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
-</style>
+</style><link rel="stylesheet" href="assets/interface.css">
 <main>
-<header><nav aria-label="Navigation du projet" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><a href="index.html" aria-current="page" style="color:#fff;background:#284653;padding:8px 12px;border-radius:6px">Simulateur</a><a href="coverage.html" style="color:#a7e9da;border:1px solid #57717e;padding:8px 12px;border-radius:6px">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></header>
-<section style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
+<header class="game-banner"><img src="assets/plateau.webp" alt="" width="960" height="616"><div class="banner-copy"><nav aria-label="Navigation du projet"><a href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a></nav><h1>Projet Gaia</h1><p id="position">Chargement de la position…</p></div><a class="credit" href="https://capstone-games.com/products/gaia-project">Photo · Capstone Games</a></header>
+<section class="import-panel" style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json">
 <label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
 <p id="decision" role="status"></p>
