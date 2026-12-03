@@ -124,3 +124,19 @@ Le détail d’un plan indique les charges passives offertes et la réaction sim
 `python auditer_export.py avant.json` compare les boosters initiaux ou les options de passage aux choix observables dans l’export. Avec `--apres apres.json`, le script compare les champs de jeu après le rejeu des décisions indiquées. Donner les conversions dans leur ordre avec une option `--conversion` par étape et, le cas échéant, l’identifiant du coup avec `--action` et l’indice `--paiement`. Le rapport signale aussi les changements de joueur actif, de phase et d’ordre de jeu. Les compteurs visuels, les horloges et les notifications sont exclus.
 
 `python auditer_export.py export.json --client dossier` contrôle les quatre modules publics BGA de la version 260921-2211 (actions, bonusTiles, factions et research). Node.js exécute localement les calculs du client de référence pour les pistes accessibles et les technologies sélectionnables de chaque joueur. Le contrôle vérifie aussi la correspondance des trois actions de booster. La liste BGA `possibleactions` décrit les commandes de la phase. Une comparaison exhaustive de toutes les cibles et de tous les paiements d’un tour nécessite une référence plus détaillée.
+
+## Banc de décisions · minerai et académie
+
+Le témoin `positions_temoin/briconautes_116.json` reprend les données de jeu de l’export 13 (Briconautes, manche 4, coup BGA 116), avec les joueurs renumérotés. La première mesure utilise le moteur `0081e2d`. Lancer `python comparer_minerai_academie.py` pour les traces et `python verifier_duel.py` pour les contrôles de régression.
+
+Le duel fixe l’académie 8 en (4, −2), la technologie 3 et Navigation. L’action publique coûte 4 puissances et rapporte 2 minerais. Le joueur commence avec 5 minerais et 1 QIC. Avec les réponses adverses du mode rapide, le classement des plans imposés est le suivant.
+
+| Plan | Note après deux actions | Meilleure troisième action examinée | Note après trois actions |
+|---|---:|---|---:|
+| Minerai puis académie | +5,70 | Bricolage en (8, −6) | +10,46 |
+| Académie puis minerai | +5,015 | — | — |
+| Académie puis Bricolage en (8, −6) | +9,50 | Artefact du Crépuscule, mine virtuelle sur astéroïde | +11,70 |
+
+Les notes expriment la variation en PV équivalents depuis le départ. Les deux ordres du duel donnent 9 PV immédiats. Minerai d’abord conserve le QIC et laisse 17 cases de mine accessibles, contre 7 dans l’ordre inverse, grâce au Bricolage et aux actions de vaisseau. Ce comptage porte sur l’état après le deuxième coup, avant une nouvelle réponse adverse. En forçant la prise légale de la case de puissance par un rival, la suite académie puis minerai devient indisponible. Lorsque les deux rivaux sont considérés comme déjà passés, les deux ordres valent respectivement +5,87 et +5,18.
+
+Pour les actions imposées, le banc choisit le meilleur résultat parmi les paiements proposés par le moteur (jusqu’à quatre par coup). Pour une dernière action libre, il examine toutes les actions générées avec leur paiement sélectionné par le moteur. Les réponses adverses sont simulées entre les tours personnels. Les résultats décrivent cette position et ces hypothèses.
