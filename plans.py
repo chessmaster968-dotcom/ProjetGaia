@@ -3,6 +3,7 @@ import json
 from hashlib import sha256
 from actions import identifiant, bilan_joueur, ZERO
 from evaluation import Evaluation, composantes, evaluation
+from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
 from boosters import BOOST
@@ -170,8 +171,9 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         suite=meilleure_action(etat,pid,filtre=lambda e:not e['passe'])
         return {'cible':suite[1]['derniere_action']['id']} if suite else {}
     depart=composantes(position,pid)
-    def bilan(fin,label):
-        arrivee=composantes(fin,pid)
+    def bilan(fin,label,arrivee=None):
+        if arrivee is None:
+            arrivee=composantes(fin,pid)
         delta={k:arrivee[k]-v for k,v in depart.items()}
         return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
                     transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
@@ -179,9 +181,18 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
 
     if terminal:
         if etat['board']['roundNum']==6:
-            resultat=bilan(etat,'Fin de partie')
-            final=composantes(etat,pid)
-            resultat['decompte_final']={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
+            objectifs=objectifs_fin(etat)
+            final=composantes(etat,pid,objectifs_arretes=objectifs)
+            resultat=bilan(etat,'Fin de partie',final)
+            decompte={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
+            decompte['detail_objectifs']=[]
+            for obj in objectifs:
+                valeur=obj['compteurs'][pid]
+                valeurs=list(obj['compteurs'].values())
+                decompte['detail_objectifs'].append(dict(
+                    objectif=obj['objectif'], compteur=valeur, pv=obj['pv'][pid],
+                    rang=1+sum(v>valeur for v in valeurs), ex_aequo=valeurs.count(valeur)>1))
+            resultat['decompte_final']=decompte
             return resultat
         ordre=list(dict.fromkeys(str(j) for j in etat['passOrder']))
         presents={j for j,p in etat['players'].items() if statut_adverse(p)!='hors jeu'}

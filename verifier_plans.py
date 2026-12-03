@@ -118,3 +118,20 @@ assert len(plan['reponses'])==32 and plan['suite']=='Fin de partie'
 f=plan['decompte_final']
 assert f['pv']==p['score']+passe['pv'] and f['recherche']==4*sum(max(0,n-2) for n in p['research'][1:])
 assert f['objectifs']==sum(o['pv'][pid] for o in objectifs_fin(fin))
+# R-156 : le dernier satellite adverse rompt une égalité après notre passage.
+sat=deepcopy(fin)
+sat['board']['endGameBonus']=[6,8]
+hexes=[h for row in sat['map'].values() for h in row.values()]
+for h in hexes:
+    h['buildings']=[b for b in h['buildings'] if b['buildingId'] not in (1,3)]
+def dernier_satellite(etat,j):
+    sortie=deepcopy(etat)
+    cible=next(h for row in sortie['map'].values() for h in row.values() if not h['buildings'])
+    cible['buildings'].append(dict(playerId=int(j),buildingId=1))
+    sortie['players'][j]['hasPassed']=1
+    return 0,sortie,'Dernier satellite adverse et passage'
+with patch('plans.meilleure_action',dernier_satellite):
+    score=simuler(d,pid,sat,True)['decompte_final']
+detail=score['detail_objectifs']
+assert detail[0]['compteur']==0 and detail[0]['rang']==2 and detail[0]['ex_aequo']
+assert detail[0]['pv']==9 and score['objectifs']==sum(o['pv'] for o in detail)

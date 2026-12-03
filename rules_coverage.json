@@ -1,7 +1,7 @@
 {
-  "version": 23,
+  "version": 24,
   "date": "2026-12-03",
-  "base_commit": "b79591dcaffb0da1737393ff47edfdc19c99a28b",
+  "base_commit": "9af34f04e5b1e3af63c9cc36e73bf8f62cd20943",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1422,9 +1422,9 @@
       "domain": "Objectifs et score",
       "title": "Décompte final complet",
       "source": "base et extension",
-      "code": "evaluation.py;objectifs.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "plans.py;evaluation.py;objectifs.py",
+      "test": "verifier_plans.py",
+      "status": "test_identifie"
     },
     {
       "id": "R-157",

@@ -167,13 +167,13 @@ class Evaluation:
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
 
 
-def valeur(position, pid):
+def valeur(position, pid, objectifs_arretes=None):
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
     objectifs=0
-    for obj in objectifs_fin(position):
-        if obj['id']==8:
+    for obj in objectifs_fin(position) if objectifs_arretes is None else objectifs_arretes:
+        if obj['id']==8 and objectifs_arretes is None:
             scenarios=scenarios_distance(position,obj['compteurs'])
             objectifs+=valeur_distance(scenarios,pid)
         else:
@@ -194,8 +194,8 @@ def valeur(position, pid):
             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
 
 
-def composantes(etat,pid):
-    pv,recherche,objectifs,ressources,cycle,technologies=valeur(etat,pid)
+def composantes(etat,pid,objectifs_arretes=None):
+    pv,recherche,objectifs,ressources,cycle,technologies=valeur(etat,pid,objectifs_arretes)
     p=etat['players'][pid]
     revenu=booster=0
     if etat['board']['roundNum']<6:
