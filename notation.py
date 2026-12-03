@@ -68,12 +68,59 @@ def preparer_academie(position, details):
     return resultat
 
 
+def noter_planete_perdue(position, details):
+    from sequences import appliquer
+    from evaluation import evaluation
+    from objectifs import objectifs_fin
+
+    pid = str(position['gamestate']['active_player'])
+    def meilleure_alliance(etat, valeur):
+        choix = {}
+        analyze(etat, choix, alliances_seules=True)
+        gain, suite = 0, None
+        for (groupe, label), effet in choix.items():
+            resultat = appliquer(etat, groupe, effet)
+            if resultat:
+                delta = evaluation(resultat[0], pid) - valeur
+                if delta > gain:
+                    gain = delta
+                    suite = dict(coup=label, satellites=len(effet['satellites']),
+                                 manche=effet['bonus_manche'])
+        return gain, suite
+
+    def rang(obj):
+        valeurs = obj['compteurs']
+        return 1 + sum(n > valeurs[pid] for n in valeurs.values())
+
+    base = evaluation(position, pid)
+    reference, _ = meilleure_alliance(position, base)
+    objectifs = objectifs_fin(position)
+    notes = {}
+    for (groupe, label), effet in details.items():
+        resultat = appliquer(position, groupe, effet)
+        if resultat is None:
+            continue
+        etat = resultat[0]
+        valeur = evaluation(etat, pid)
+        gain, suite = meilleure_alliance(etat, valeur)
+        evolution = [dict(nom=b['objectif'], avant=rang(a), apres=rang(b),
+                          compteur=[a['compteurs'][pid], b['compteurs'][pid]],
+                          points=[a['pv'][pid], b['pv'][pid]])
+                     for a,b in zip(objectifs, objectifs_fin(etat))]
+        notes[label] = dict(score=round(valeur-base+gain-reference, 2), pv=effet['pv'],
+                            perdue=dict(manche=effet['bonus_manche'], objectifs=evolution,
+                                        alliance=suite, gain=round(gain-reference, 2)))
+    return {'Planète perdue': notes}
+
+
 def noter(position, diagnostics, coups_disponibles=None, details=None):
     if details is None:
         details = {}
     coups = analyze(position, details, diagnostics)
     if coups_disponibles is not None:
         coups_disponibles(coups)
+    if position['gamestate']['name']=='statePlaceLost':
+        return coups, noter_planete_perdue(position, details)
     potentiel=preparer_academie(position,details)
     if potentiel and position['gamestate']['name'] in ('stateSetupPlacePI','stateSetupPlaceMine'):
         placements={}
