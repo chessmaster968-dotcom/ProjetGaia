@@ -1,7 +1,7 @@
 {
-  "version": 29,
+  "version": 30,
   "date": "2026-12-03",
-  "base_commit": "ac5c691e78bcc794701bca41edc9be4700da538f",
+  "base_commit": "5c9bebd4306d69ad153c66022bf07184020c8101",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1041,8 +1041,9 @@
       "title": "Interactions entre alliances adjacentes",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_alliances.py",
+      "status": "test_identifie",
+      "evidence": "Scénarios ajoutés : rattachement transitif entre réseaux, voisin satellite, exclusion adverse, immutabilité et interdiction de nouvelle alliance adjacente. Tests non exécutés ; confirmation du texte officiel et contrôle des transitions de stock encore nécessaires."
     },
     {
       "id": "R-115",
