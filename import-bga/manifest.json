@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Projet Gaia – Importer ma table",
+  "version": "1.0.0",
+  "description": "Ouvre le simulateur avec la position visible dans ta partie BGA.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://*.boardgamearena.com/*", "https://chessmaster968-dotcom.github.io/*"],
+  "action": {"default_popup": "popup.html"}
+}

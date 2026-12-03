@@ -1,0 +1,54 @@
+const simulateur='https://chessmaster968-dotcom.github.io/ProjetGaia/';
+const champ=document.querySelector('#url');
+const statut=document.querySelector('#status');
+function adresse(texte){
+ const url=new URL(texte);
+ if(url.protocol!=='https:' || !/(^|\.)boardgamearena\.com$/.test(url.hostname)
+    || !/\/gaiaproject\/?$/.test(url.pathname) || !/^\d+$/.test(url.searchParams.get('table')||''))
+   throw Error('Ouvre la partie, puis copie l’adresse du plateau de Projet Gaia.');
+ return url;
+}
+chrome.tabs.query({active:true,currentWindow:true}).then(([tab])=>{
+ try{if(!champ.value)champ.value=adresse(tab.url).href}catch{}
+});
+function extraire(){
+ const d=window.gameui?.gamedatas;
+ if(!d?.board || !d.map || !d.players || !d.gamestate)return null;
+ const champs=['board','map','players','gamestate','gamestates','income','passOrder','playerorder','playerList'];
+ const position=Object.fromEntries(champs.filter(k=>k in d).map(k=>[k,d[k]]));
+ position.notifications={move_nbr:d.notifications?.move_nbr};
+ return JSON.stringify(position);
+}
+async function attendre(id,fonction,monde,args=[]){
+ for(let essai=0;essai<90;essai++){
+  const tab=await chrome.tabs.get(id);
+  if(tab.status==='complete'){
+   const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:monde,func:fonction,args});
+   if(r?.result)return r.result;
+  }
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ throw Error('Position indisponible. Vérifie que le plateau est chargé dans ta session BGA, puis réessaie.');
+}
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();
+ const bouton=e.target.querySelector('button');bouton.disabled=true;
+ try{
+  const url=adresse(champ.value);
+  // Une page fraîche contient l’état serveur du dernier coup enregistré.
+  const partie=await chrome.tabs.create({url:url.href,active:false});
+  statut.textContent='Lecture du plateau… Garde cette fenêtre ouverte.';
+  let source;
+  try{source=await attendre(partie.id,extraire,'MAIN')}finally{await chrome.tabs.remove(partie.id)}
+  const cible=await chrome.tabs.create({url:simulateur,active:false});
+  await attendre(cible.id,(json)=>{
+   const input=document.querySelector('#import');
+   if(!input?.onchange)return false;
+   const transfert=new DataTransfer();
+   transfert.items.add(new File([json],'position-bga.json',{type:'application/json'}));
+   input.files=transfert.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+   return true;
+  },'MAIN',[source]);
+  await chrome.tabs.update(cible.id,{active:true});
+ }catch(err){statut.textContent=err.message}finally{bouton.disabled=false}
+};

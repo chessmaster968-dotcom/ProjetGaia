@@ -59,6 +59,9 @@
 <section class="import-panel" style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
 <input id="import" type="file" accept=".json,application/json">
 <label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
+<details style="grid-column:1/-1"><summary>Importer depuis l’adresse de ma partie BGA (Chrome ou Edge)</summary>
+<p>Une seule installation sur ton PC : <a style="color:#a7e9da" href="assets/import-bga.zip" download>télécharger l’extension</a>, décompresser le ZIP, puis ouvrir <code>chrome://extensions</code> ou <code>edge://extensions</code>. Active le mode développeur et clique sur « Charger l’extension non empaquetée » pour sélectionner le dossier décompressé.</p>
+<p>Depuis le plateau BGA, ouvre l’extension « Projet Gaia – Importer ma table » et clique sur « Analyser cette partie ». Tu peux aussi y coller l’adresse du plateau. Chaque clic importe une nouvelle position depuis ta session.</p></details>
 <p id="decision" role="status"></p>
 <button id="example" hidden>Revoir le coup témoin</button></section>
 <div id="witness">
