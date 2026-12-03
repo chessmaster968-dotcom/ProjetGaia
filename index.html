@@ -97,7 +97,7 @@
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
 <p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
 <p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
-<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p class="key">Les PV immédiats sont gagnés sur la piste de score. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs.</p><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
+<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p class="key">Les PV immédiats sont gagnés sur la piste de score. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs.</p><label><input type="checkbox" id="classement-complet"> Afficher toutes les variantes</label><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
@@ -328,6 +328,14 @@ function syntheseDuel(resultats,selection){
  if(a.mines.length!==b.mines.length)phrases.push('Cases accessibles pour une mine : '+a.mines.length+' contre '+b.mines.length+'.');
  return phrases.join(' ');
 }
+function signatureDecision(r){
+ const prefix=r.label.split(' · technologie ')[0];
+ if(r.group==='Passer'||r.group==='Booster initial')return r.group;
+ if(/Alliance sans satellite|Alliance avec satellites|Agrandir l.alliance Ivits/.test(r.group))
+  return JSON.stringify([r.group,r.label.split(' · satellites ')[0].split(' · tuile ')[0]]);
+ if(prefix!==r.label)return JSON.stringify([r.group,prefix]);
+ return JSON.stringify([r.group,r.label]);
+}
 function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
@@ -340,9 +348,16 @@ function render(){
  const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct')));
  const keys=new Set(filtered.map(r=>r.key));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
- const visible=filtered.filter(r=>!selected||r.key===selected);
- visible.sort(ordre);
- byId('count').textContent=visible.length+' choix'+(selected?' · case ('+selected+')':'');
+ const candidats=filtered.filter(r=>!selected||r.key===selected).sort(ordre);
+ const groupes=new Map();
+ for(const r of candidats){
+  const cle=signatureDecision(r);
+  if(!groupes.has(cle))groupes.set(cle,[]);
+  groupes.get(cle).push(r);
+ }
+ const complet=byId('classement-complet').checked;
+ const visible=complet?candidats:[...groupes.values()].map(v=>v[0]).slice(0,10);
+ byId('count').textContent=visible.length+' décisions affichées / '+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
@@ -352,7 +367,7 @@ function render(){
   if(classe)node.className=classe;
   return node;
  }
- const classement=compares.slice().sort(ordre);
+ const classement=complet?compares.slice().sort(ordre):visible;
  const rangs=new Map(classement.map((r,i)=>[r,i+1]));
  for(const r of visible){
   // Conserver le <details> du coup pendant les mises à jour successives du classement.
@@ -373,6 +388,16 @@ function render(){
   const premier=plans && classement[0]===r && evaluation?.transition;
   contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  const variantes=groupes.get(signatureDecision(r))||[];
+  if(!complet && variantes.length>1){
+   const detail=panneau('variantes');
+   detail.append(el('summary', (variantes.length-1)+' autres variantes de cette décision'));
+   for(const v of variantes.slice(1)){
+    const ligne=el('p',decrireTuiles(v.label)+' · '+nombre.format(valeurAffichee(noteFor(v))??0));
+    detail.append(ligne);
+   }
+   contenu.append(detail);
+  }
   if(evaluation?.plan!==undefined){
    if(premier){
     contenu.append(el('span','Suite envisagée · '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'plan-suite'));
@@ -966,6 +991,7 @@ function afficherSequences({coups=[],traites,total,error}){
  render();
 }
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
+byId('classement-complet').onchange=render;
 for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
 byId('clear').onclick=()=>{selected='';highlighted='';render()};
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
