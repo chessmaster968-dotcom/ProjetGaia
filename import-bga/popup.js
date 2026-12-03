@@ -4,7 +4,7 @@ const statut=document.querySelector('#status');
 function adresse(texte){
  const url=new URL(texte);
  if(url.protocol!=='https:' || !/(^|\.)boardgamearena\.com$/.test(url.hostname)
-    || !/\/gaiaproject\/?$/.test(url.pathname) || !/^\d+$/.test(url.searchParams.get('table')||''))
+    || !/\/(gaiaproject|tableview|gamepanel|table)\/?$/.test(url.pathname) || !/^\d+$/.test(url.searchParams.get('table')||''))
    throw Error('Ouvre la partie, puis copie l’adresse du plateau de Projet Gaia.');
  return url;
 }
@@ -36,10 +36,22 @@ document.querySelector('form').onsubmit=async e=>{
  try{
   const url=adresse(champ.value);
   // Une page fraîche contient l’état serveur du dernier coup enregistré.
-  const partie=await chrome.tabs.create({url:url.href,active:false});
   statut.textContent='Lecture du plateau… Garde cette fenêtre ouverte.';
   let source;
-  try{source=await attendre(partie.id,extraire,'MAIN')}finally{await chrome.tabs.remove(partie.id)}
+  const [active]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(active?.url){
+   try{
+    const ouverte=adresse(active.url);
+    if(ouverte.searchParams.get('table')===url.searchParams.get('table')){
+     const [r]=await chrome.scripting.executeScript({target:{tabId:active.id},world:'MAIN',func:extraire});
+     source=r?.result;
+    }
+   }catch{}
+  }
+  if(!source){
+   const partie=await chrome.tabs.create({url:url.href,active:false});
+   try{source=await attendre(partie.id,extraire,'MAIN')}finally{await chrome.tabs.remove(partie.id)}
+  }
   const cible=await chrome.tabs.create({url:simulateur,active:false});
   await attendre(cible.id,(json)=>{
    const input=document.querySelector('#import');
