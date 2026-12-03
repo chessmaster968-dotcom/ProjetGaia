@@ -191,6 +191,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 valeurs=list(obj['compteurs'].values())
                 decompte['detail_objectifs'].append(dict(
                     objectif=obj['objectif'], compteur=valeur, pv=obj['pv'][pid],
+                    neutre=obj['compteurs'].get('neutre'),
                     rang=1+sum(v>valeur for v in valeurs), ex_aequo=valeurs.count(valeur)>1))
             resultat['decompte_final']=decompte
             return resultat

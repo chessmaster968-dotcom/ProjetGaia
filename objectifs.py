@@ -240,7 +240,8 @@ def objectifs_fin(d):
     for i in board['endGameBonus']:
         values={pid:v[i] for pid,v in stats.items()}
         if len(stats)==2:
-            values['neutre']=6 if i==3 and board.get('config',{}).get('lostFleet') else NEUTRAL[i]
+            flotte=str(board.get('config',{}).get('lostFleet')).lower() in ('true','1')
+            values['neutre']=6 if i==3 and flotte else NEUTRAL[i]
         finals.append({'id':i,'objectif':FIN[i],'compteurs':values,'pv':classement(values,i)})
     return finals
 
