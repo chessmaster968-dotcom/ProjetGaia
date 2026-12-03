@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
-    const response = await fetch(name + '.py?v=gaia-160');
+    const response = await fetch(name + '.py?v=gaia-161');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -76,23 +76,28 @@ resultats.extend(sat for _,sat in routes)
     }
     postMessage({type:'progression', message:'Recherche des coups légaux…'});
     py.globals.set('export_bga', data);
-    py.globals.set('signaler_coups', texte=>postMessage({type:'coups', moves:JSON.parse(texte)}));
+    py.globals.set('signaler_coups', texte=>postMessage({type:'coups', ...JSON.parse(texte)}));
     const result = py.runPython(`
 import json
 from notation import noter, ordre_adverse, statut_adverse
 from boosters import description
 from objectifs import synthese
-from actions import identifiant
+from actions import identifiant, decision_strategique
 from bga import lire_phase
 position = lire_phase(json.loads(export_bga))
 p = position['players'][str(position['gamestate']['active_player'])]
 diagnostics = []
 effets = {}
-moves, notes = noter(position, diagnostics, lambda coups: signaler_coups(json.dumps(coups)), effets)
+def decisions():
+    resultat = {}
+    for (g,l),e in effets.items():
+        resultat.setdefault(g,{})[l]=decision_strategique(g,l,e)
+    return resultat
+moves, notes = noter(position, diagnostics, lambda coups: signaler_coups(json.dumps({'moves':coups,'decisions':decisions()})), effets)
 for (g,l),e in effets.items():
     if l in notes.get(g,{}):
         notes[g][l]['id']=identifiant(g,e)
-json.dumps({'adversaires': [(a.get('name') or j,statut_adverse(a)) for j,a in ordre_adverse(position)], 'moves': moves, 'notes': notes, 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
+json.dumps({'adversaires': [(a.get('name') or j,statut_adverse(a)) for j,a in ordre_adverse(position)], 'moves': moves, 'decisions': decisions(), 'notes': notes, 'diagnostics': diagnostics, 'score': synthese(position) if int(p['raceId'])>0 else None, 'booster': description(int(p.get('boosterId') or 0), p,
            bool(position['board'].get('config', {}).get('lostFleet')))})
 `);
     postMessage(JSON.parse(result));

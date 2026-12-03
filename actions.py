@@ -42,6 +42,30 @@ def identifiant(groupe, e):
     return sha256(json.dumps(parametres,sort_keys=True).encode()).hexdigest()[:32]
 
 
+def decision_strategique(groupe, label, e):
+    """Regroupement d'affichage uniquement, jamais une preuve de dominance."""
+    lieux=set(e.get('lieux', ()))
+    satellites=set(e.get('satellites', ()))
+    cases=lieux | satellites
+    for xy in (e.get('cible'), e.get('anneau')):
+        if xy is not None:
+            cases.add(tuple(xy))
+    if e.get('construction'):
+        cases.add(tuple(e['construction'][0]))
+    if e.get('passe') or groupe=='Booster initial':
+        cle=[groupe, 'booster']
+    elif e.get('alliance'):
+        cle=[groupe, 'tracé', sorted(lieux-satellites), sorted(satellites)]
+    elif e.get('tech') is not None:
+        cle=[groupe, 'technologie', e.get('action'), e.get('construction'),
+             e.get('cible'), sorted(lieux), sorted(satellites), e.get('artefact'),
+             e.get('vaisseau'), e.get('anneau'), e.get('tech_utilisee'),
+             e.get('tuile'), bool(e.get('cohabitation'))]
+    else:
+        cle=[groupe, 'choix', label]
+    return {'signature':cle, 'cases':sorted(cases), 'satellites':sorted(satellites)}
+
+
 def bilan_joueur(p):
     return dict(credits=p['gold'],minerai=p['ore'],connaissance=p['knowledge'],qic=p['qic'],
                 pv=p['score'],bols=list(p['power']),pierre=Bols.joueur(p).pierre)

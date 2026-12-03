@@ -62,3 +62,22 @@ if len(sys.argv)>1:
     assert all(len(satellites)==8 for _,satellites in routes)
     assert len({satellites for _,satellites in routes})==3
     print('Export 72 : trois tracés distincts de huit satellites, tous conservés.')
+
+# V35 : signature d'affichage, indépendante du libellé et des variantes de tuile.
+from actions import decision_strategique
+s=lambda g,l,e: decision_strategique(g,l,e)['signature']
+a={'lieux':frozenset({(0,0),(3,0),(1,0),(2,0)}),'satellites':((1,0),(2,0)),'alliance':True,'tuile':2}
+b={**a,'lieux':frozenset({(0,0),(3,0),(1,-1),(2,-1)}),'satellites':((1,-1),(2,-1))}
+assert s('Alliance','A',a)!=s('Alliance','A',b)
+assert s('Alliance','A',a)==s('Alliance','B',{**a,'tuile':3,'satellites':tuple(reversed(a['satellites']))})
+assert decision_strategique('Alliance','A',a)['cases']==[(0,0),(1,0),(2,0),(3,0)]
+t={'tech':4,'construction':((0,0),6),'lieux':frozenset({(0,0)}),'action':39}
+assert s('Laboratoire','A',t)==s('Laboratoire','B',{**t,'tech':5,'piste':2,'cover':3})
+assert s('Laboratoire','A',t)!=s('Laboratoire','A',{**t,'construction':((1,0),6),'lieux':frozenset({(1,0)})})
+assert s('Laboratoire','A',t)!=s('Laboratoire','A',{**t,'action':40})
+assert s('Passer','A',{'passe':True,'booster_suivant':1})==s('Passer','B',{'passe':True,'booster_suivant':2})
+assert s('Puissance','A',{})!=s('Puissance','B',{})
+assert decision_strategique('Projet Gaia','A',{'cible':(-1,4)})['cases']==[(-1,4)]
+assert decision_strategique('Institut Moweyds','A',{'anneau':(2,-1)})['cases']==[(2,-1)]
+json.dumps(decision_strategique('Alliance','A',a))
+print('Signature de présentation : 11 contrôles OK.')

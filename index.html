@@ -107,7 +107,6 @@ const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
 let notes={}, modePlans=false;
-const notesParId=new Map();
 let selected='', highlighted='', zoom=1;
 function svgElement(tag,attrs){
  const el=document.createElementNS(svgNS,tag);
@@ -127,7 +126,7 @@ function parseMoves(source){
 function resetBoard(){
  viderDuel();
  preparerAlliance(null);
- rows.length=0;rings.clear();notes={};notesParId.clear();
+ rows.length=0;rings.clear();notes={};
  showMapTarget('');
  byId('urgence-info').hidden=true;
  byId('sequences-status').hidden=true;
@@ -178,17 +177,20 @@ function presenterCoup(label){
  }
  return {titre:parties.slice(0,fin).join(' · '),effets:parties.slice(fin)};
 }
-function appendMove(group,label,cost,prep,number,balances){
+function appendMove(group,label,cost,prep,number,balances,decision){
  const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
- rows.push({group,label,cost,prep,number,balances,panneaux:new Map(),key:match?match[1]+','+match[2]:''});
+ const ancien=match?match[1]+','+match[2]:'';
+ const cases=decision?decision.cases.map(x=>x.join(',')):(ancien?[ancien]:[]);
+ const key=cases.includes(ancien)?ancien:(cases[0]||'');
+ rows.push({group,label,cost,prep,number,balances,panneaux:new Map(),key,cases,decision});
 }
-function afficherCoups(d,moves){
+function afficherCoups(d,moves,decisions={}){
  rows.length=0;
  const filtre=byId('family'), famille=filtre.value;
  filtre.options.length=1;
  for(const [group,choices] of Object.entries(moves)){
   filtre.add(new Option(group,group));
-  for(const [label,cost,prep] of choices)appendMove(group,label,cost,prep);
+  for(const [label,cost,prep] of choices)appendMove(group,label,cost,prep,undefined,undefined,decisions[group]?.[label]);
  }
  filtre.value=famille;
  byId('map').replaceChildren();drawMap(d);render();
@@ -217,7 +219,7 @@ function drawMap(data){
  if(positionAlliance!==data)preparerAlliance(data);
  const el=byId('map'),cells=Object.values(data.map).flatMap(Object.values);
  const grid=new Map(cells.map(h=>[h.q+','+h.r,h]));
- const targets=new Set(rows.map(r=>r.key));
+ const targets=new Set(rows.flatMap(r=>r.cases));
  const players=data.playerList?.map(String)||Object.keys(data.players);
  const palette=new Map(players.map((id,i)=>{
   const color=data.players[id]?.color;
@@ -329,12 +331,8 @@ function syntheseDuel(resultats,selection){
  return phrases.join(' ');
 }
 function signatureDecision(r){
- const prefix=r.label.split(' · technologie ')[0];
- if(r.group==='Passer'||r.group==='Booster initial')return r.group;
- if(/Alliance sans satellite|Alliance avec satellites|Agrandir l.alliance Ivits/.test(r.group))
-  return JSON.stringify([r.group,r.label.split(' · satellites ')[0].split(' · tuile ')[0]]);
- if(prefix!==r.label)return JSON.stringify([r.group,prefix]);
- return JSON.stringify([r.group,r.label]);
+ // La signature est fournie par le moteur ; sans métadonnées, ne rien regrouper.
+ return JSON.stringify(r.decision?.signature??[r.group,'choix',r.label]);
 }
 function render(){
  showMapTarget(highlighted);
@@ -346,9 +344,9 @@ function render(){
  const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
  const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct')));
- const keys=new Set(filtered.map(r=>r.key));
+ const keys=new Set(filtered.flatMap(r=>r.cases));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
- const candidats=filtered.filter(r=>!selected||r.key===selected).sort(ordre);
+ const candidats=filtered.filter(r=>!selected||r.cases.includes(selected)).sort(ordre);
  const groupes=new Map();
  for(const r of candidats){
   const cle=signatureDecision(r);
@@ -374,7 +372,7 @@ function render(){
   retenus.sort(ordre);
  }
  const visible=complet?candidats:retenus;
- byId('count').textContent=visible.length+' décisions affichées / '+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
+ byId('count').textContent=visible.length+(complet?' variantes affichées / ':' décisions affichées / ')+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
@@ -410,7 +408,7 @@ function render(){
    const detail=panneau('variantes');
    detail.append(el('summary', (variantes.length-1)+' autres variantes de cette décision'));
    for(const v of variantes.slice(1)){
-    const ligne=el('p',decrireTuiles(v.label)+' · '+nombre.format(valeurAffichee(noteFor(v))??0));
+    const ligne=el('p',decrireTuiles(v.label)+' · '+v.cost+' · '+(valeurAffichee(noteFor(v))===undefined?'non classé':nombre.format(valeurAffichee(noteFor(v)))));
     detail.append(ligne);
    }
    contenu.append(detail);
@@ -672,7 +670,7 @@ function render(){
    };
    contenu.append(bouton);
   }
-  if(r.key){
+  if(r.key&&rings.has(r.key)){
    const target=el('button','Voir sur la carte','target');target.type='button';
    target.setAttribute('aria-pressed',String(highlighted===r.key));
    target.onclick=()=>{
@@ -737,7 +735,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-160');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-161');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -810,7 +808,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-160');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-161');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -876,7 +874,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-160');
+  worker=new Worker('lecteur.js?v=gaia-161');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -892,7 +890,7 @@ async function analyserImport(file){
    if(data.type==='progression'){status.textContent=header+' — '+data.message;return}
    if(data.type==='coups'){
     modePlans=state.name==='statePlayerTurn';
-    afficherCoups(d,data.moves);
+    afficherCoups(d,data.moves,data.decisions);
     status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';return
    }
    if(data.type==='sequences'){afficherSequences(data);return}
@@ -903,9 +901,6 @@ async function analyserImport(file){
    }
    byId('resources').textContent+=' · '+data.booster;
    notes=data.notes||{};
-   for(const groupe of Object.values(notes))for(const n of Object.values(groupe)){
-    if(n.id)notesParId.set(n.id,n);
-   }
    if(state.name==='statePlayerTurn'&&rows.length){
     byId('sequences-status').hidden=false;
     byId('sequences-status').textContent='Calcul des plans et des réponses adverses…';
@@ -925,7 +920,7 @@ async function analyserImport(file){
     const info=byId('urgence-info');info.hidden=false;
     info.textContent='Analyse adverse disponible au choix de l’action principale.';
    }
-   if(rows.length)render();else afficherCoups(d,data.moves);
+   if(rows.length)render();else afficherCoups(d,data.moves,data.decisions);
    const count=rows.length;
    status.textContent=header+' — '+count+' choix calculés.'+(data.diagnostics?.length?' '+data.diagnostics.join(' '):'');
    }catch(err){
@@ -995,7 +990,7 @@ function afficherSequences({coups=[],traites,total,error}){
  if(error){status.textContent='Calcul interrompu · '+error;return}
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
-  const n=notesParId.get(c.id)??(groupe[c.coup]??={});
+  const n=groupe[c.coup]??={};
   if(c.plan!==undefined)Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,decompte_final:c.decompte_final,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else {delete n.plan;n.raison_plan=c.raison}
  }
