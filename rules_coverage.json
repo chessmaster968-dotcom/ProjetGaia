@@ -1,7 +1,7 @@
 {
-  "version": 28,
+  "version": 29,
   "date": "2026-12-03",
-  "base_commit": "333b41f3624dcf0abad86da5a1b750ab13c56b42",
+  "base_commit": "ac5c691e78bcc794701bca41edc9be4700da538f",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -993,7 +993,7 @@
       "code": "factions.py",
       "test": "verifier_alliances.py",
       "status": "ecart",
-      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond. Classement automatique toujours borné. Recherche exhaustive désormais disponible sur sélection explicite (R-216)."
+      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond. Classement automatique toujours borné. Recherche exhaustive désormais disponible sur sélection explicite (R-216). Version 29 : après saturation de la frontière générale, poursuite sélective à 2 000 états, priorité à la diversité des groupes puis à leur puissance. Scénario de régression à trois groupes ajouté, non exécuté dans cette session. Exhaustivité et performances non garanties."
     },
     {
       "id": "R-110",
