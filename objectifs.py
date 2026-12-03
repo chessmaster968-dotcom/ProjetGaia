@@ -159,7 +159,9 @@ def prendre_avancee(d,pid,tile,cover,track,alliances,*,pierre_en_premier=None):
     for unit,n in gains_technologie(tile,'acquisition',metrics).items():
         if unit=='minerais': after['ore']=min(15,after['ore']+n)
         else: after['score']+=n
-    return out
+    from actions import actualiser_revenu
+    effet = dict(tech=tile, cover=cover, piste=track, construction=None)
+    return actualiser_revenu(d, out, str(pid), effet)
 
 def classement(values,objectif=None):
     prizes=[18,12,6,0]

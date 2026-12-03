@@ -215,3 +215,30 @@ assert pistes_tuile(2)=={2} and pistes_tuile(41)==set(range(7))
 sans=next(e for e in options.values() if e['tech']==1 and not e['piste'])
 suite,_=appliquer(d,'Technologie',sans)
 assert suite['players'][pid]['fedTiles']==p['fedTiles'] and suite['players'][pid]['research']==p['research']
+
+# R-097 : même revenu après recouvrement par les deux chemins d’acquisition.
+from objectifs import prendre_avancee
+from report import prochaine_manche
+from actions import ZERO
+base=deepcopy(phase)
+base['board']['advTechs'][0]=13
+p=base['players'][pid]
+p.update(raceId=1, research=[0,4,0,0,0,0,0],fedTiles=[{'fedTokenId':4,'isGreen':1}],
+         techs=[dict(techId=t,isActionUsed=0,isCovered=0) for t in (6,7,8)],
+         gold=1,ore=1,knowledge=1,power=[0,0,6,0],boosterId=0)
+base['income']={pid:[5,1,1,0,[1,2],[],[],0]}
+effets={}
+analyze(base,effets)
+for tid,attendu in [(6,[5,0,1,0,[2]]),(7,[4,1,0,0,[1,2]]),(8,[1,1,1,0,[1,2]])]:
+    groupe,effet=next((g,e) for (g,_),e in effets.items() if e['tech']==13 and e['cover']==tid and not e['piste'])
+    simule,_=appliquer(base,groupe,effet)
+    acquis=prendre_avancee(base,pid,13,tid,0,[0])
+    for etat in (acquis,simule):
+        assert etat['income'][pid][:5]==attendu
+        j=etat['players'][pid]
+        assert [j[k] for k in ('gold','ore','knowledge')]==[1,1,1]
+        futur=prochaine_manche(etat,pid,0,ZERO)['players'][pid]
+        assert [futur[k]-1 for k in ('gold','ore','knowledge')]==attendu[:3]
+        assert futur['power'][3]==sum(attendu[4])
+assert base['income'][pid][:5]==[5,1,1,0,[1,2]]
+print('Trois technologies de revenu recouvertes : réserves et perception suivante vérifiées.')

@@ -1,7 +1,7 @@
 {
-  "version": 22,
+  "version": 23,
   "date": "2026-12-03",
-  "base_commit": "357a4b6c29b5e4695896c1f8126c6b7aeb7539bf",
+  "base_commit": "b79591dcaffb0da1737393ff47edfdc19c99a28b",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -881,9 +881,10 @@
       "domain": "Technologies",
       "title": "Interactions de recouvrement et revenus futurs",
       "source": "base et extension",
-      "code": "objectifs.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "objectifs.py;actions.py;sequences.py;report.py",
+      "test": "verifier_technologies.py",
+      "status": "test_identifie",
+      "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante."
     },
     {
       "id": "R-098",
