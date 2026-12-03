@@ -217,3 +217,13 @@ adj['map']['0']['0']['buildings'][0]['isPartOfFed']=1
 adj['players'][pid].update(raceId=1,techs=[])
 assert not list(federation_without_satellites(adj,pid,distance))
 print('R-114 : rattachement transitif, satellite, adversaire et exclusion vérifiés.')
+
+# Regroupement automatique : mêmes bâtiments et coût, indépendamment de l'ordre.
+from analyse import regrouper_traces_alliance
+bat=[(0,0),(3,0)]
+a=[(1,0),(2,0)]
+b=[(1,-1),(2,-1)]
+assert regrouper_traces_alliance([(bat,a),(bat[::-1],b),(bat,a[::-1])])==[(tuple(bat),tuple(b))]
+assert len(regrouper_traces_alliance([(bat,a),(bat,a+[(2,1)]),(bat+[(4,0)],a)]))==3
+assert len(regrouper_traces_alliance(exact))==1
+print('Regroupement automatique des tracés équivalents vérifié.')
