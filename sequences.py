@@ -9,7 +9,7 @@ from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
 from puissance import reactions
 from objectifs import technologies
-from notation import ordre_adverse, statut_adverse
+from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys()
 MANCHE_FINALE = 6
@@ -300,8 +300,33 @@ def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
     etat={**position,'board':temporaire,'gamestate':{**position['gamestate'],'name':phase}}
     choix={}
     analyze(etat,choix)
-    meilleur=float('-inf') if perdue else evaluation(position,pid)
-    resultat=None if perdue else (position,('Renoncer à la mine bonus',))
+    if perdue:
+        # L’alliance départage les cases. Seule la pose est jouée ici.
+        if limite and len(choix)>limite:
+            # Dans les réponses secondaires bornées, retenir aussi les sites de jonction.
+            voisins=[h for ligne in etat['map'].values() for h in ligne.values()
+                     if any(str(b['playerId'])==pid and b['buildingId']>=3
+                            and not b.get('isPartOfFed') for b in h['buildings'])]
+            def priorite_pose(item):
+                effet=item[1]
+                q,r=effet['construction'][0]
+                case=etat['map'][str(q)][str(r)]
+                contacts=sum(distance(case,h)==1 for h in voisins)
+                return (effet['pv']+effet['pv_fin']+effet.get('correction_distance',0)
+                        -effet['cout'][3],contacts)
+            choix=dict(sorted(choix.items(),key=priorite_pose,reverse=True)[:limite])
+        notes=noter_planete_perdue(etat,choix)['Planète perdue']
+        if not notes:
+            return None
+        label=max(notes,key=lambda nom:notes[nom]['score'])
+        famille='Planète perdue'
+        trace={} if journal is not None else None
+        fin,conversions=appliquer(etat,famille,choix[famille,label],journal=trace)
+        if trace and trace.get('charges_passives'):
+            journal.setdefault('charges_passives',[]).extend(trace['charges_passives'])
+        return {**fin,'gamestate':position['gamestate']},(famille+' : '+label,)+tuple(conversions)
+    meilleur=evaluation(position,pid)
+    resultat=(position,('Renoncer à la mine bonus',))
     reactions_retenues=[]
     placements=choix.items()
     if limite:

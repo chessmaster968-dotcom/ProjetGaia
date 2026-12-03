@@ -32,3 +32,26 @@ assert pont['perdue']['alliance']['satellites'] == 0
 assert pont['score'] > case(4)['score']
 assert not carte['1']['0']['buildings']
 print('Cinq poses classées, bonus de secteur, alliance sans satellite et position initiale vérifiés.')
+
+# À gains immédiats identiques, seule l’alliance départage les cases.
+from analyse import analyze
+from sequences import appliquer
+position['map'] = dict(reversed(carte.items()))
+carte['1']['0']['tileNum'] = 1
+_, notes = noter(position, [])
+poses = notes['Planète perdue']
+assert case(1)['score'] > case(4)['score']
+assert case(1)['perdue']['manche'] == case(4)['perdue']['manche']
+position['gamestate']['name'] = 'statePlayerTurn'
+joueur['research'][2] = 4
+joueur['knowledge'] = 4
+joueur['fedTiles'] = [dict(tileId=1,isGreen=1)]
+effets = {}
+analyze(position, effets)
+groupe, label = next(k for k,e in effets.items() if k[0]=='Recherche' and e['piste']==2)
+for limite in (1, None):
+    fin, chemin = appliquer(position,groupe,effets[groupe,label],limite)
+    assert fin['map']['1']['0']['planetType']==10 and fin['players'][pid]['research'][2]==5
+    assert len(fin['players'][pid]['fedTiles'])==1 and fin['board']['availFedTokens']==board['availFedTokens']
+    assert not fin['map']['1']['0']['buildings'][0]['isPartOfFed']
+print('Navigation 4 → 5 : même case avec les deux limites, alliance encore à jouer.')
