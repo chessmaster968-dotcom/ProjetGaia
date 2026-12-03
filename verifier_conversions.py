@@ -68,3 +68,37 @@ assert fin(30,15,0,12,Bols(0,0,0,0),7,True)==16
 assert fin(30,15,0,0,Bols(0,0,0,3),13,True)==16
 assert fin(0,0,0,0,Bols(0,0,0,3),13,True)==2
 assert fin(30,15,15,50,Bols(0,0,0,12))==20
+
+# R-204 : les sept composantes du coût, au seuil et en dessous, sans autre réserve.
+from copy import deepcopy
+for i in range(7):
+    joueur=deepcopy(temoin['players']['1'])
+    joueur.update(raceId=1,gold=0,ore=0,knowledge=0,qic=0,power=[0]*4,
+                  numAvailGaiaformers=0,race5brainstonePos=-1)
+    cout=tuple(int(j==i) for j in range(7))
+    assert not list(Conversions(joueur,True).paiements(cout))
+    if i in (4,5):
+        joueur['power'][3 if i==4 else 1]=1
+    else:
+        joueur[('gold','ore','knowledge','qic',None,None,'numAvailGaiaformers')[i]]=1
+    assert next(Conversions(joueur,True).paiements(cout))[0]==()
+
+# Un seul QIC peut donner un minerai ou un crédit, pas les deux simultanément.
+from sequences import appliquer
+position=deepcopy(temoin)
+position['gamestate']['name']='statePlayerTurn'
+p=position['players']['1']
+p.update(raceId=1,gold=0,ore=0,knowledge=0,qic=2,power=[0]*4)
+cout=(1,1,0,0,0,0,0)
+assert Conversions(p,True).temoin(cout,False)
+p['qic']=1
+assert not Conversions(p,True).temoin(cout,False)
+# Un coup autrefois payable est revérifié au moment de la simulation.
+p['knowledge']=4
+choix={}
+analyze(position,choix,ignorer_alliances=True)
+rech=next(e for (g,_),e in choix.items() if g=='Recherche')
+assert appliquer(position,'Recherche',rech)
+p['knowledge']=3
+assert not appliquer(position,'Recherche',rech)
+assert not analyze(position,ignorer_alliances=True).get('Recherche')

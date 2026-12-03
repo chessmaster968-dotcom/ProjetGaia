@@ -3,7 +3,7 @@ import json
 import sys
 from functools import lru_cache
 from itertools import product
-from factions import NAMES
+from factions import a_passe, NAMES
 from pathlib import Path
 
 PISTES = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
@@ -196,7 +196,7 @@ def distribution_distance(position, pid):
                 k = ip[b] + academie[a]
                 maxima[k] = max(maxima[k], abs(q-x), abs(r-y), abs(q-x+r-y))
     manche = position['board']['roundNum']
-    actif = str(joueur.get('hasPassed')).lower() not in ('1', 'true')
+    actif = not a_passe(joueur)
     horizon = min(1, (6-manche)/2 + (0.25 if actif else 0))
     chances = [1] + [horizon*t for t in (.8, .5, .25, .12, .05)] + [0]
     options = {}

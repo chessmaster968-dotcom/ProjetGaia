@@ -8,6 +8,10 @@ NAMES = ('','Terraniens','Lantides','Xenos','Gleens','Taklons','Ambas','Hadsch H
          'Darkaniens','Moweyds','Géants de l’espace')
 HOME = (0,1,1,4,4,5,5,2,2,3,3,6,6,7,7,11,11,12,12)
 
+def a_passe(p):
+    return str(p.get('hasPassed')).lower() in ('true','1')
+
+
 def institute(p):
     return int(p['buildings']['9']) == 0
 

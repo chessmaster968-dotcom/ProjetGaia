@@ -4,7 +4,7 @@ from functools import lru_cache
 from objectifs import REVENUS_TECH, scenarios_distance, valeur_distance, objectifs_fin, compteurs, EFFETS, gains_technologie
 from conversions import Reserve
 from boosters import BOOST, points_booster, points_passage
-from factions import qic_income
+from factions import a_passe, qic_income
 
 
 
@@ -182,9 +182,9 @@ def valeur(position, pid):
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
     passage=0
-    if not joueur.get('hasPassed') and manche==6:
+    if not a_passe(joueur) and manche==6:
         passage=points_passage(position,pid)
-    elif not joueur.get('hasPassed'):
+    elif not a_passe(joueur):
         tuiles=[t['techId'] for t in joueur['techs'] if not t.get('isCovered')
                 and EFFETS.get(t['techId'],('',))[0]=='passage']
         if tuiles:
@@ -199,7 +199,7 @@ def composantes(etat,pid):
     p=etat['players'][pid]
     revenu=booster=0
     if etat['board']['roundNum']<6:
-        if not p.get('hasPassed'):
+        if not a_passe(p):
             pv+=points_booster(etat,pid)
         elif p['boosterId'] in BOOST:
             cr,o,k,q,charge,jetons=BOOST[p['boosterId']]

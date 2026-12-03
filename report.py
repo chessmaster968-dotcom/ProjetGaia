@@ -4,7 +4,7 @@ from actions import variation_revenu, ZERO
 from analyse import analyze
 from boosters import BOOST, BOOSTERS, points_passage
 from conversions import Reserve
-from factions import qic_income
+from factions import a_passe, qic_income
 from objectifs import compteurs, EFFETS, gains_technologie
 from puissance import Bols, revenus
 from sequences import appliquer, valeur
@@ -169,7 +169,7 @@ def comparer(position,details,notes,cibles_accessibles):
             continue
         cible_exposee = (any(c in cibles_accessibles for c in coup['conflits'])
                          or (coup['conflits'] and any(
-                             str(j.get('hasPassed')).lower() in ('1','true')
+                             a_passe(j)
                              for ident,j in position['players'].items() if ident!=pid)))
         if cible_exposee or note.get('menaces') or (coup['piste'] and p['research'][coup['piste']]==4):
             info['limite']='Une cible disputée ou un sommet de recherche peut être pris avant ton retour.'

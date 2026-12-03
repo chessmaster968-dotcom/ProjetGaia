@@ -3,7 +3,7 @@ from dataclasses import replace
 from functools import lru_cache
 from itertools import islice
 
-from factions import poser_anneau, terraforming
+from factions import a_passe, poser_anneau, terraforming
 from evaluation import Evaluation
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
@@ -245,7 +245,7 @@ def ordre_adverse(position):
 
 
 def statut_adverse(p):
-    if str(p.get('hasPassed')).lower() in ('1','true'):
+    if a_passe(p):
         return 'a passé'
     if any(str(p.get(k)).lower() in ('1','true') for k in ('eliminated','zombie')):
         return 'hors jeu'

@@ -154,7 +154,8 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         if not terminal:
             break
     else:
-        return {'raison':'Fin de manche non atteinte dans la recherche'}
+        if any(statut_adverse(etat['players'][j])=='peut jouer' for j in autres):
+            return {'raison':'Fin de manche non atteinte dans la recherche'}
     if reperer_suite:
         suite=meilleure_action(etat,pid,filtre=lambda e:not e['passe'])
         return {'cible':suite[1]['derniere_action']['id']} if suite else {}
@@ -168,9 +169,12 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
 
     if terminal:
         if etat['board']['roundNum']==6:
-            return bilan(etat,'Fin de partie')
+            resultat=bilan(etat,'Fin de partie')
+            final=composantes(etat,pid)
+            resultat['decompte_final']={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
+            return resultat
         ordre=list(dict.fromkeys(str(j) for j in etat['passOrder']))
-        presents={j for j,p in etat['players'].items() if statut_adverse(p)!='hors jeu' or p.get('hasPassed')}
+        presents={j for j,p in etat['players'].items() if statut_adverse(p)!='hors jeu'}
         if set(ordre)!=presents:
             return {'raison':'Ordre de passage incomplet'}
         ouverture=nouvelle_manche(etat,ordre)

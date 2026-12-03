@@ -5,6 +5,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
+from factions import a_passe
 from actions import identifiant
 from analyse import analyze, ACTIONS_PERSONNELLES
 from bga import lire_phase
@@ -83,7 +84,7 @@ def verifier_choix(position):
     elif phase=='statePlayerTurn':
         famille='Passer'
         attendus=[0] if position['board']['roundNum']==6 else position['board']['availBoosters']
-        if str(position['players'][str(etat['active_player'])].get('hasPassed')).lower() in ('true','1'):
+        if a_passe(position['players'][str(etat['active_player'])]):
             attendus=[]
         commande='actionPass'
     else:

@@ -88,3 +88,33 @@ _,mesure,variantes=explorer(brico,True,lambda e:e['passe'])
 assert {s['derniere_action']['tuile_bricolage'] for _,s,_ in variantes}=={1,2}
 assert mesure['essayees']==mesure['generees']==mesure['simulees']==len(variantes)
 print('Suites rapides et élargies, comptage, filtre et choix des Briconautes vérifiés.')
+
+# R-205 : valeurs texte de BGA et dernier passage à la limite du nombre de réponses.
+from copy import deepcopy
+from evaluation import composantes
+from objectifs import objectifs_fin
+d=deepcopy(position)
+d['board']['roundNum']=6
+p=d['players'][pid]
+p['boosterId']=7
+p['hasPassed']=0
+attendu=composantes(d,pid)
+assert points_passage(d,pid)>0
+for faux in ('0','false',False):
+    p['hasPassed']=faux
+    assert composantes(d,pid)==attendu
+choix={}
+analyze(d,choix,ignorer_alliances=True)
+passe=next(e for (g,_),e in choix.items() if g=='Passer')
+fin=jouer(d,'Passer',passe)
+rival=autres[0]
+fin['players']={j:{**p,'hasPassed':int(j!=rival)} for j,p in fin['players'].items()}
+def tour_final(etat,j):
+    n=etat.get('tours',0)+1
+    return 0,{**etat,'tours':n,'players':{**etat['players'],j:{**etat['players'][j],'hasPassed':n==32}}},'Réponse'
+with patch('plans.meilleure_action',tour_final):
+    plan=simuler(d,pid,fin,True)
+assert len(plan['reponses'])==32 and plan['suite']=='Fin de partie'
+f=plan['decompte_final']
+assert f['pv']==p['score']+passe['pv'] and f['recherche']==4*sum(max(0,n-2) for n in p['research'][1:])
+assert f['objectifs']==sum(o['pv'][pid] for o in objectifs_fin(fin))

@@ -51,7 +51,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -80,7 +80,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     cases_adverses=[h for h in cells if any(str(b['playerId'])!=pid and b['buildingId']>=4 for b in h['buildings'])]
     pay=payment_solver(p,fleet,avec_bols=True)
     results = defaultdict(list)
-    if d['gamestate']['name']=='statePlayerTurn' and str(p.get('hasPassed')).lower() in ('true','1'):
+    if d['gamestate']['name']=='statePlayerTurn' and a_passe(p):
         return results
     metrics=compteurs(d,pid)[1]
     booster=int(p.get('boosterId') or 0)

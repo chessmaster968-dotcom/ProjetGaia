@@ -404,6 +404,11 @@ function render(){
    const dl=el('dl');
    for(const [k,v] of Object.entries(evaluation.composantes))dl.append(el('dt',noms[k]||k),el('dd',nombre.format(v)));
    explique.append(el('strong','Variation sur le plan complet'),dl,el('p','Réserve finale : '+stock(evaluation.fin)+' · '+bols(evaluation.fin)));
+   if(evaluation.decompte_final){
+    const f=evaluation.decompte_final,total=f.pv+f.recherche+f.objectifs+f.ressources;
+    explique.append(el('strong','Score final simulé · '+total+' PV'),
+     el('p',f.pv+' PV sur la piste, '+f.recherche+' de recherche, '+f.objectifs+' d’objectifs finaux et '+f.ressources+' de ressources.'));
+   }
    if(evaluation.couverture_suite){
     const c=evaluation.couverture_suite;
     explique.append(el('p','Dernière action personnelle : '+c.essayees+' / '+c.generees+' variantes générées examinées, '+c.simulees+' simulées.'));
@@ -619,7 +624,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=transitions-bga-1');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=fin-manche-205');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -682,7 +687,7 @@ byId('import').onchange=async e=>{
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=transitions-bga-1');
+  worker=new Worker('lecteur.js?v=fin-manche-205');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -753,7 +758,7 @@ function afficherSequences({coups=[],traites,total,error}){
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=notesParId.get(c.id)??(groupe[c.coup]??={});
-  if(c.plan!==undefined)Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
+  if(c.plan!==undefined)Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,decompte_final:c.decompte_final,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
   else {delete n.plan;n.raison_plan=c.raison}
  }
  const resultats=Object.values(notes).flatMap(Object.values);
