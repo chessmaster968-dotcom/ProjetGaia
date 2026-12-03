@@ -193,3 +193,27 @@ assert traces and all(len(sat)==6 for _,sat in traces)
 assert all(set(bat)==set(dict(groupes)) for bat,_ in traces)
 assert limite is not None and limite<6
 print('Recherche sélective après saturation : alliance à trois groupes retrouvée.')
+
+# R-114 : rattachement transitif, deux réseaux existants, adversaire et immutabilité.
+from factions import etendre_alliance, federation_without_satellites
+carte={str(q):{'0':case(q,0,4)} for q in range(7)}
+for q in (0,4):
+    carte[str(q)]['0']['buildings'][0]['isPartOfFed']=1
+carte['5']['0']['buildings'][0]['playerId']=999
+avant=deepcopy(carte)
+apres=etendre_alliance(carte,(1,0),pid)
+assert all(apres[str(q)]['0']['buildings'][0]['isPartOfFed'] for q in range(5))
+assert not apres['5']['0']['buildings'][0]['isPartOfFed']
+assert not apres['6']['0']['buildings'][0]['isPartOfFed']
+assert carte==avant
+assert etendre_alliance(carte,(6,0),pid)==carte
+# Un satellite existant déclenche également le rattachement.
+carte['0']['0']['buildings'][0]['buildingId']=1
+assert etendre_alliance(carte,(1,0),pid)['1']['0']['buildings'][0]['isPartOfFed']
+# Un groupe adjacent à une ancienne alliance ne constitue pas une nouvelle alliance.
+adj=deepcopy(d)
+adj['map']={str(q):{'0':case(q,0,bat)} for q,bat in enumerate([9,7,8,4])}
+adj['map']['0']['0']['buildings'][0]['isPartOfFed']=1
+adj['players'][pid].update(raceId=1,techs=[])
+assert not list(federation_without_satellites(adj,pid,distance))
+print('R-114 : rattachement transitif, satellite, adversaire et exclusion vérifiés.')
