@@ -15,6 +15,19 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+def conversions_gaia_terraniens(joueur):
+    """Gains nets distincts, y compris le retour en bol II sans conversion."""
+    budget=int(joueur['power'][0]) if institute(joueur) else 0
+    for qic in range(budget//4+1):
+        reste=budget-4*qic
+        for savoir in range(min(15-joueur['knowledge'],reste//4)+1):
+            disponible=reste-4*savoir
+            for minerai in range(min(15-joueur['ore'],disponible//3)+1):
+                for credits in range(min(30-joueur['gold'],disponible-3*minerai)+1):
+                    yield {u:n for u,n in (('credits',credits),('minerai',minerai),
+                           ('connaissance',savoir),('qic',qic)) if n}
+
+
 def terraforming(p, planet):
     race=p['raceId']
     if planet in (8,11):

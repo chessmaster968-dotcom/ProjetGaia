@@ -51,7 +51,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -507,13 +507,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         bols=Bols.joueur(p)
         pool=bols.gaia
         retour=replace(bols,gaia=0,ii=bols.ii+pool)
-        for q in range(pool//4+1 if pi else 1):
-            for k in range((pool-4*q)//4+1 if pi else 1):
-                for o in range((pool-4*q-4*k)//3+1 if pi else 1):
-                    for c in range(pool-4*q-4*k-3*o+1 if pi else 1):
-                        add('Phase Gaia',f'{pool} jetons en II · {c} crédits, {o} minerais, {k} connaissances, {q} QIC',
-                            gains={u:n for u,n in [('credits',c),('minerai',o),('connaissance',k),('qic',q)] if n},
-                            fins=[retour])
+        for gains in conversions_gaia_terraniens(p):
+            label=(f"{pool} jetons en II · {gains.get('credits',0)} crédits, "
+                   f"{gains.get('minerai',0)} minerais, {gains.get('connaissance',0)} connaissances, "
+                   f"{gains.get('qic',0)} QIC")
+            add('Phase Gaia',label,gains=gains,fins=[retour])
         return results
     if phase=='stateResearchAdv':
         for track in pistes(d,pid):

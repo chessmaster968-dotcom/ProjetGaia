@@ -4,11 +4,11 @@ from actions import variation_revenu, ZERO
 from analyse import analyze
 from boosters import BOOST, BOOSTERS, points_passage
 from conversions import Reserve
-from factions import a_passe, qic_income
+from factions import a_passe, conversions_gaia_terraniens, institute, qic_income
 from objectifs import compteurs, EFFETS, gains_technologie
 from puissance import Bols, revenus
 from sequences import appliquer, valeur
-from evaluation import evaluation
+from evaluation import Evaluation, evaluation
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
@@ -28,23 +28,18 @@ def resoudre_gaia(position,pid):
         retour=replace(bols,gaia=0,i=bols.i+(0 if terriens else bols.gaia),
                        ii=bols.ii+(bols.gaia if terriens else 0),pierre=1 if bols.pierre==0 else bols.pierre)
         fin={**etat,'gamestate':initial,'players':{**etat['players'],pid:retour.appliquer(p)}}
-        if p['buildings']['9'] or not bols.gaia or p['raceId'] not in (1,14):
+        if not institute(p) or not bols.gaia or p['raceId'] not in (1,14):
             return fin
         if terriens:
-            offres={}
-            analyze({**etat,'gamestate':{**etat['gamestate'],'name':'stateGaiaRace1'}},offres)
-            reserve=Reserve.joueur(p)
-            gagnant=fin
-            meilleur=evaluation(fin,pid)
-            for effet in offres.values():
-                solde=reserve.changer(**effet['gains'])
-                joueur={**fin['players'][pid],'gold':solde.credits,'ore':solde.minerai,
-                        'knowledge':solde.connaissance,'qic':solde.qic}
-                candidat={**fin,'players':{**fin['players'],pid:joueur}}
-                note=evaluation(candidat,pid)
-                if note>meilleur:
-                    gagnant,meilleur=candidat,note
-            return gagnant
+            rendu=fin['players'][pid]
+            reserve=Reserve.joueur(rendu)
+            estimation=Evaluation.position(fin,pid)
+            soldes=(reserve.changer(**gains) for gains in conversions_gaia_terraniens(p))
+            # Seule la réserve varie entre ces choix, la carte et les objectifs sont fixes.
+            solde=max(soldes,key=estimation.total)
+            joueur={**rendu,'gold':solde.credits,'ore':solde.minerai,
+                    'knowledge':solde.connaissance,'qic':solde.qic}
+            return {**fin,'players':{**fin['players'],pid:joueur}}
         if bols.gaia<4:
             return fin
         paye=replace(bols,gaia=bols.gaia-4).appliquer(p)

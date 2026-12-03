@@ -230,3 +230,23 @@ for stock in (0,1):
     assert bool(options)==bool(stock)
     if stock:
         assert options[0]['cout'][:2]==(0,0) and options[0]['cout'][6]==1
+
+# R-159 : à proximité des plafonds, chaque option indique le gain réel.
+from report import resoudre_gaia
+d,p=position(1)
+d['gamestate']['name']='stateGaiaRace1'
+p.update(power=[4,2,1,3],gold=29,ore=14,knowledge=15,qic=0)
+for institut_restant in (0,'0',1,'1'):
+    p['buildings']['9']=institut_restant
+    offres={}
+    analyze(d,offres)
+    attendus=[{}]
+    if int(institut_restant)==0:
+        attendus.extend([{'credits':1},{'minerai':1},{'credits':1,'minerai':1},{'qic':1}])
+    gains=[c['gains'] for c in offres.values()]
+    assert len(gains)==len(attendus) and all(a in gains for a in attendus)
+    assert all(c['bols'][0].appliquer(p)['power']==[0,2,5,3] for c in offres.values())
+    j=resoudre_gaia(d,'1')['players']['1']
+    assert j['power']==[0,2,5,3] and p['power']==[4,2,1,3]
+    assert (j['gold'],j['ore'],j['knowledge'],j['qic']) in (
+        [(30,15,15,0),(29,14,15,1)] if int(institut_restant)==0 else [(29,14,15,0)])
