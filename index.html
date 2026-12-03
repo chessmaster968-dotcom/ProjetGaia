@@ -180,7 +180,7 @@ function presenterCoup(label){
 }
 function appendMove(group,label,cost,prep,number,balances){
  const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
- rows.push({group,label,cost,prep,number,balances,key:match?match[1]+','+match[2]:''});
+ rows.push({group,label,cost,prep,number,balances,panneaux:new Map(),key:match?match[1]+','+match[2]:''});
 }
 function afficherCoups(d,moves){
  rows.length=0;
@@ -355,6 +355,16 @@ function render(){
  const classement=compares.slice().sort(ordre);
  const rangs=new Map(classement.map((r,i)=>[r,i+1]));
  for(const r of visible){
+  // Conserver le <details> du coup pendant les mises à jour successives du classement.
+  function panneau(nom,classe='move-details'){
+   let node=r.panneaux.get(nom);
+   if(node)node.replaceChildren();
+   else{
+    node=el('details',undefined,classe);
+    r.panneaux.set(nom,node);
+   }
+   return node;
+  }
   const evaluation=noteFor(r);
   const item=el('tr',undefined,'move');
   const rang=el('td',evaluation?String(rangs.get(r)):'—');
@@ -370,7 +380,7 @@ function render(){
     const haut=facteurs[0],bas=facteurs.at(-1);
     if(haut?.[1]>0)contenu.append(el('p','Principal avantage du plan : '+facteursPlan[haut[0]]+' ('+nombre.format(haut[1])+' PV équiv.).'+(bas[1]<0?' Le principal recul concerne '+facteursPlan[bas[0]]+' ('+nombre.format(bas[1])+' PV équiv.).':''),'plan-raison'));
    }
-   const reactions=(premier&&evaluation.reponses.length>0)||evaluation.reponses.length>3?el('details',undefined,'move-details'):contenu;
+   const reactions=(premier&&evaluation.reponses.length>0)||evaluation.reponses.length>3?panneau('reactions'):contenu;
    if(reactions!==contenu){
     reactions.append(el('summary',evaluation.reponses.length+' réponses adverses simulées'));
     contenu.append(reactions);
@@ -399,14 +409,14 @@ function render(){
    contenu.append(el('small','Après l’alliance · bols I/II/III '+bols.join('/')+' · seuil 4 : '+date(acces[0])+' · seuil 6 : '+date(acces[1])+' (revenus actuels seuls).','move-cost'));
   }
   if(evaluation?.comparaison_report){
-   const b=evaluation.comparaison_report,detail=el('details',undefined,'move-details');
+   const b=evaluation.comparaison_report,detail=panneau('report');
    detail.append(el('summary','Comparer l’alliance sur trois actions'),
     el('p','Alliance maintenant → booster '+b.maintenant.booster+' → '+decrireTuiles(b.maintenant.suite)+' · '+nombre.format(b.maintenant.score)+' PV équiv.'),
     el('p',b.preparation+' → booster '+b.report.booster+' → '+decrireTuiles(b.report.suite)+' · '+nombre.format(b.report.score)+' PV équiv.'));
    contenu.append(detail);
   }
   if(evaluation?.mine){
-   const mine=evaluation.mine, guide=el('details',undefined,'move-details');
+   const mine=evaluation.mine, guide=panneau('mine');
    guide.append(el('summary','Comment construire cette mine ?'));
    if(mine.acces.length)guide.append(el('p','Tu disposes de '+mine.qic_depart+' QIC. '+mine.acces.join(' ')));
    const etapes=el('ol');
@@ -423,7 +433,7 @@ function render(){
    if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else score.append(el('span','—','score-unit'));
-  const details=el('details',undefined,'move-details');
+  const details=panneau('plan');
   details.append(el('summary',plans?'Détail du plan':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
   if(evaluation?.detail_pv && Object.keys(evaluation.detail_pv).length>1){
@@ -463,7 +473,7 @@ function render(){
    }
    afficherCharges(t);
    if(evaluation.suites_comparees?.length){
-    const variantes=el('details',undefined,'move-details');
+    const variantes=panneau('variantes');
     variantes.append(el('summary','Actions comparées avant le passage'));
     for(const v of evaluation.suites_comparees)variantes.append(el('p',decrireTuiles(v.coup.split(' · +')[0])+' · '+nombre.format(v.plan)+' PV équiv. · premier paiement : '+(v.paiement.join(' → ')||'direct')));
     explique.append(variantes);
@@ -546,7 +556,7 @@ function render(){
    explique.append(el('p','Paiement retenu : '+evaluation.paiement),el('p',evaluation.bols));
    const risques=evaluation.menaces||[];
    if(risques.length){
-    const reponses=el('details',undefined,'move-details');
+    const reponses=panneau('menaces');
     reponses.append(el('summary','Si tu attends · '+risques.map(m=>m.joueur).join(', ')));
     for(const m of risques){
      const cible=m.nature==='action'?(actionsMenacees[m.cible]||'action partagée '+m.cible):m.nature+' '+m.cible;
@@ -593,7 +603,7 @@ function render(){
    explique.append(description);
   }
   if(r.balances){
-   const paiements=el('details');
+   const paiements=panneau('paiements','');
    paiements.append(el('summary','Comparer les paiements'));
    for(const balance of r.balances.split(' / / '))paiements.append(el('p',balance));
    explique.append(paiements);
