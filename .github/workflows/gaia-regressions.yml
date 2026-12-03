@@ -56,7 +56,7 @@ jobs:
           git worktree add --detach /tmp/gaia-base 5a95dedb1b16723086b76cb9a922d067a01d0f9f
           python mesurer_regressions.py --base /tmp/gaia-base --positions .positions
   navigateur:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
