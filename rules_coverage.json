@@ -1,7 +1,7 @@
 {
-  "version": 20,
+  "version": 21,
   "date": "2026-12-03",
-  "base_commit": "ac219fb2ea5d97840c8563c52f22c88a4226d4b4",
+  "base_commit": "4d90b02d0639c9b75ec593f1fd44f81484b58e5a",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -1247,8 +1247,9 @@
       "title": "Exploration et objectif de territoire",
       "source": "extension",
       "code": "analyse.py;objectifs.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_puissance.py",
+      "status": "test_identifie",
+      "evidence": "Exploration du T. F. Mars rejouée pour cinq factions : compteurs territoriaux et carte identiques, actions du vaisseau débloquées."
     },
     {
       "id": "R-138",
@@ -1301,8 +1302,9 @@
       "title": "Revenu individuel de chaque booster",
       "source": "base et extension",
       "code": "boosters.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "Transition de revenu sur chacun des 14 boosters. Trois connaissances deviennent quatre avec le booster 3 et permettent une recherche directe."
     },
     {
       "id": "R-144",
@@ -1310,8 +1312,9 @@
       "title": "Disponibilité après échange",
       "source": "base et extension",
       "code": "boosters.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "test": "verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "Échange rejoué en manches 3 et 6, contrôle de la réserve commune, du booster rendu et du joueur passé."
     },
     {
       "id": "R-145",
@@ -1988,6 +1991,16 @@
       "test": "verifier_alliances.py",
       "status": "test_identifie",
       "evidence": "Recherche à la demande, budget réel et stock de tuiles, obstacles, groupes adjacents, sous-ensemble suffisant, agrandissement Ivits. 12 870 variantes sur une carte témoin. Export 14 : huit tracés de cinq satellites vérifiés, sélection, annulation et relance dans Chromium."
+    },
+    {
+      "id": "R-217",
+      "domain": "Transitions et simulation",
+      "title": "Expiration du bricolage à la fin de la manche",
+      "source": "extension",
+      "code": "report.py;plans.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "Transition de la manche 3 à la manche 4 avec phase Gaia immédiate ou différée. La tuile précédente sort du jeu même si son action reste disponible."
     }
   ]
 }

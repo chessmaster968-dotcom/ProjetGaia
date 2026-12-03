@@ -95,6 +95,10 @@ def prochaine_manche(position,pid,booster,variation,differer_gaia=False):
                   score=p['score']+points_passage(position,pid)+(pv[0] if pv else 0)+dpv,
                   boosterId=booster,hasPassed=0,hasUsedAcademyAction=0,hasUsedPiAction=0,
                   techs=[{**t,'isActionUsed':0} for t in p['techs']])
+    if p['raceId']==15:
+        joueur['activeTinkerTokenId']=0
+        if 'remainingTinkerTokens' in p:
+            joueur['remainingTinkerTokens']=[t for t in p['remainingTinkerTokens'] if t!=p.get('activeTinkerTokenId')]
     en_gaia=p.get('numGaiaformersInGaiaArea',0)
     if en_gaia:
         joueur.update(numAvailGaiaformers=p['numAvailGaiaformers']+en_gaia,numGaiaformersInGaiaArea=0)

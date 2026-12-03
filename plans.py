@@ -119,8 +119,6 @@ def nouvelle_manche(etat,ordre):
         joueur=debut['players'][j]
         # Le passage simulé a déjà payé le booster rendu et les technologies.
         joueur['score']-=points_passage(etat,j)
-        if p['raceId']==15:
-            joueur['activeTinkerTokenId']=0
         joueurs[j]=joueur
     debut={**debut,'players':joueurs,'passOrder':[],'playerorder':ordre,
             'gamestate':{**debut['gamestate'],'name':'statePlayerTurn','active_player':ordre[0]}}

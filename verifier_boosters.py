@@ -102,3 +102,36 @@ suite,_=appliquer(d,'Booster Projet Gaia',effet)
 assert suite['board']['usedActions'][15] and not appliquer(suite,'Booster Projet Gaia',effet)
 p['boosterId']=2
 assert appliquer(d,'Booster Projet Gaia',effet) is None
+
+# Revenu propre de chaque booster, isolé du revenu du plateau.
+from report import prochaine_manche
+from actions import ZERO
+base=json.loads(Path(__file__).with_name('coup61.json').read_text())
+j=base['players'][pid]
+j.update(raceId=1, gold=0, ore=0, knowledge=3, qic=0, power=[0,0,6,0], boosterId=0)
+base['income']={pid:[0,0,0,0,[],[],[]]}
+attendus=[
+    (2,0,0,0,0,0),(0,0,0,0,2,0),(0,1,1,0,0,0),(0,1,0,0,0,2),
+    (2,0,0,1,0,0),(0,1,0,0,0,0),(0,1,0,0,0,0),(0,0,1,0,0,0),
+    (0,0,0,0,4,0),(4,0,0,0,0,0),(0,1,0,0,0,0),(0,1,0,0,0,0),
+    (3,0,0,0,0,0),(0,0,0,0,2,0)]
+for numero, attendu in enumerate(attendus,1):
+    futur=prochaine_manche(base,pid,numero,ZERO)
+    j2=futur['players'][pid]
+    assert (j2['gold'],j2['ore'],j2['knowledge']-3,j2['qic'],j2['power'][3],j2['power'][1])==attendu,numero
+    if numero==3:
+        assert any(prep=='direct' for _,_,prep in analyze(futur,ignorer_alliances=True)['Recherche'])
+assert j['knowledge']==3
+print('Revenus des 14 boosters et recherche payable au premier tour vérifiés.')
+
+# Une tuile réservée expire même si son action personnelle est encore libre.
+brico=json.loads((Path(__file__).parent/'positions_temoin/briconautes_116.json').read_text())
+jbr=str(brico['gamestate']['active_player'])
+brico['board']['roundNum']=3
+brico['players'][jbr].update(activeTinkerTokenId=3,remainingTinkerTokens=[3,4,5,6],hasUsedPiAction=0)
+for differer in (False,True):
+    futur=prochaine_manche(brico,jbr,3,ZERO,differer_gaia=differer)
+    joueur=futur['players'][jbr]
+    assert joueur['activeTinkerTokenId']==0 and joueur['remainingTinkerTokens']==[4,5,6]
+    assert not analyze(futur,ignorer_alliances=True).get('Bricolage')
+assert brico['players'][jbr]['activeTinkerTokenId']==3
