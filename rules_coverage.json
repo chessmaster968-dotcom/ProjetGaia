@@ -1,7 +1,7 @@
 {
-  "version": 33,
+  "version": 34,
   "date": "2026-12-03",
-  "base_commit": "42c41bfdfff2769692eb7af16975d725ac80104e",
+  "base_commit": "846da3bee24d45f11d3cf8c1b62bad2607d357ce",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Les preuves d’exécution sont consignées par entrée. Une ligne peut regrouper plusieurs sous-règles.",
@@ -2019,22 +2019,22 @@
     {
       "id": "R-219",
       "domain": "Alliances",
-      "title": "Regroupement automatique des tracés équivalents avant simulation",
+      "title": "Élimination des seuls doublons géographiques exacts avant simulation",
       "source": "base et extension",
-      "code": "analyse.py",
-      "test": "verifier_alliances.py",
+      "code": "analyse.py;sequences.py;factions.py",
+      "test": "verifier_alliances.py;verifier_strategie.py",
       "status": "test_identifie",
-      "evidence": "Un représentant déterministe par bâtiments et coût ; tuiles distinctes conservées. Recherche ciblée inchangée. Tests ajoutés non exécutés. Les différences spatiales stratégiques entre tracés et la diversification finale restent à traiter."
+      "evidence": "V34 : le regroupement V31 par bâtiments et coût supprimait des tracés de même longueur occupant des cases différentes. Remplacé par une clé canonique bâtiments + coordonnées des satellites. Test isolé Python 3.13 : 12 870 tracés ciblés synthétiques conservés (contre 1), permutations dédoublonnées ; géométrie extraite de l’export réel 72, budget fixé à 8, 3 tracés générés et conservés contre 1 auparavant, recherche sans coupe à ce budget. La suite intégrée, le paiement et le classement complet n’ont pas été exécutés. La génération automatique reste bornée par factions.py."
     },
     {
       "id": "R-220",
       "domain": "Transitions et simulation",
       "title": "Classement synthétique par décision stratégique",
       "source": "base et extension",
-      "code": "index.html",
-      "test": "",
+      "code": "index.html;sequences.py",
+      "test": "verifier_strategie.py",
       "status": "a_verifier",
-      "evidence": "Top 10 des représentants triés par score, variantes de technologie, alliance et passage regroupées, vue complète accessible. Validation navigateur et regroupement stratégique géographique à réaliser. Aucun gain de calcul revendiqué pour cette couche d’affichage. V33 : diversification du top 10 non filtré, remplacement d’une famille répétée par une famille absente à écart maximal de 1 PV équivalent ; premier coup protégé. Seuil heuristique, tests navigateur en attente."
+      "evidence": "Top 10 des représentants triés par score, variantes de technologie, alliance et passage regroupées, vue complète accessible. Validation navigateur et regroupement stratégique géographique à réaliser. Aucun gain de calcul revendiqué pour cette couche d’affichage. V33 : diversification du top 10 non filtré, remplacement d’une famille répétée par une famille absente à écart maximal de 1 PV équivalent ; premier coup protégé. Seuil heuristique, tests navigateur en attente. V34 : clé stricte commune aux deux sélections de sequences.py, incluant la totalité de l’effet projeté, donc booster, coûts, gains, choix immédiats, coordonnées, bols et conflits. Test isolé : 14 différences préservées et ordre des dictionnaires neutralisé. Tests intégrés, signature structurée de présentation et navigateur non validés."
     }
   ]
 }

@@ -218,12 +218,12 @@ adj['players'][pid].update(raceId=1,techs=[])
 assert not list(federation_without_satellites(adj,pid,distance))
 print('R-114 : rattachement transitif, satellite, adversaire et exclusion vérifiés.')
 
-# Regroupement automatique : mêmes bâtiments et coût, indépendamment de l'ordre.
+# Regroupement automatique : uniquement les tracés géographiquement identiques.
 from analyse import regrouper_traces_alliance
 bat=[(0,0),(3,0)]
 a=[(1,0),(2,0)]
 b=[(1,-1),(2,-1)]
-assert regrouper_traces_alliance([(bat,a),(bat[::-1],b),(bat,a[::-1])])==[(tuple(bat),tuple(b))]
+assert regrouper_traces_alliance([(bat,a),(bat[::-1],b),(bat,a[::-1])])==[(tuple(bat),tuple(b)),(tuple(bat),tuple(a))]
 assert len(regrouper_traces_alliance([(bat,a),(bat,a+[(2,1)]),(bat+[(4,0)],a)]))==3
-assert len(regrouper_traces_alliance(exact))==1
-print('Regroupement automatique des tracés équivalents vérifié.')
+assert len(regrouper_traces_alliance(exact))==12870
+print('Doublons exacts supprimés, tracés de même coût conservés.')

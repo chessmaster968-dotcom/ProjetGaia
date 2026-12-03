@@ -430,9 +430,7 @@ def chercher(position, notes):
         effet=effets.get((groupe,label))
         if not effet or effet['passe']:
             continue
-        signature=(groupe,effet['anneau'],effet['vaisseau'],effet['construction'],effet['cible'],
-                   effet['artefact'],effet['action'],effet['tech_utilisee'],effet['piste'],
-                   effet['tech'],effet['cover'],effet['tuile'],effet['lieux'])
+        signature=signature_action(groupe,effet)
         if signature in signatures:
             continue
         applique=appliquer(position,groupe,effet)
@@ -479,10 +477,20 @@ ANTICIPATION_BUDGET = 12
 ANTICIPATION_SUITE_MAX = 12
 
 
+def figer_signature(valeur):
+    """Clé immuable de l'effet complet, indépendante de l'ordre des dictionnaires."""
+    if isinstance(valeur, dict):
+        return ('dict', frozenset((k, figer_signature(v)) for k, v in valeur.items()))
+    if isinstance(valeur, (list, tuple)):
+        return (type(valeur).__name__, tuple(figer_signature(v) for v in valeur))
+    if isinstance(valeur, (set, frozenset)):
+        return (type(valeur).__name__, frozenset(figer_signature(v) for v in valeur))
+    return (type(valeur).__name__, valeur)
+
+
 def signature_action(groupe, e):
-    return (groupe, e['anneau'], e['vaisseau'], e['construction'], e['cible'],
-            e['artefact'], e['action'], e['tech_utilisee'], e['piste'],
-            e['tech'], e['cover'], e['tuile'], e['lieux'])
+    """Équivalence stricte pour une position donnée, jamais une famille d'affichage."""
+    return groupe, figer_signature(e)
 
 
 def bonus_anticipation(gain, reference, risque, deja_compte):

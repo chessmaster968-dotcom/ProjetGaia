@@ -58,16 +58,9 @@ def distance(a,b):
     return max(abs(dq),abs(dr),abs(dq+dr))
 
 def regrouper_traces_alliance(routes):
-    """Un tracé déterministe par ensemble de bâtiments et coût en satellites."""
-    groupes = {}
-    for batiments, satellites in routes:
-        batiments = tuple(sorted(batiments))
-        satellites = tuple(sorted(satellites))
-        cle = (batiments, len(satellites))
-        if cle not in groupes or satellites < groupes[cle]:
-            groupes[cle] = satellites
-    return [(batiments, groupes[batiments, cout])
-            for batiments, cout in sorted(groupes)]
+    """Éliminer uniquement les doublons exacts, pas les tracés de même coût."""
+    return sorted({(tuple(sorted(batiments)), tuple(sorted(satellites)))
+                   for batiments, satellites in routes})
 
 
 def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False):
