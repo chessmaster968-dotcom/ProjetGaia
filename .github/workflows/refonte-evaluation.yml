@@ -151,3 +151,16 @@ jobs:
           python-version: '3.12'
       - name: Comparaison complète à froid et à chaud
         run: timeout 360s python verifier_anticipation.py --cache
+  comparaison-paiements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 360s python comparer_paiements_anticipation.py "${{ matrix.position }}" --stress
