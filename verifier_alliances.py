@@ -152,6 +152,24 @@ print('Diagnostic Ivits station :',json.dumps({
 force=simuler(ivits,pid,premier,False,filtre_suite=lambda e:e['alliance'])
 print('Ivits alliance forcée',json.dumps(force,ensure_ascii=False,default=str),flush=True)
 assert force['suite'].startswith('Alliance avec satellites') and force['transition_suite']['apres']['qic']==0
+# Même horizon : passage immédiat vs alliance puis passage, et ouverture.
+# Ne pas assimiler un horizon non simulable à un score nul.
+horizons=[]
+for (g,l),e in actions(premier).items():
+    if not (e['passe'] or e['alliance']):
+        continue
+    for indice in range(1):
+        fin=jouer(premier,g,e,indice_paiement=indice)
+        if fin is None:
+            continue
+        comparaison=simuler(premier,pid,fin,e['passe'],
+                            comparer_passage=not e['passe'])
+        horizons.append(dict(groupe=g,coup=l,plan=comparaison.get('plan'),
+                             raison=comparaison.get('raison'),
+                             composantes=comparaison.get('composantes'),
+                             suite=comparaison.get('suite')))
+print('Ivits horizons communs',json.dumps(horizons,ensure_ascii=False,default=str),flush=True)
+
 assert plan['suite'].startswith('Alliance avec satellites') and plan['transition_suite']['apres']['qic']==0
 assert premier['players'][pid]['qic']==1 and plan['transition_suite']['avant']['qic']==1
 pilote['qic']=0
