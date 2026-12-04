@@ -74,7 +74,7 @@
 <details id="save-test-settings"><summary>Authentification GitHub (envoi privé)</summary>
 <label for="save-test-token">Jeton GitHub limité au dépôt ProjetGaia-positions (Contents: lecture et écriture)</label>
 <input id="save-test-token" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton temporaire">
-<p>Le jeton est conservé dans le stockage de session de cet onglet, y compris après actualisation. Il est accessible aux scripts de même origine ; utilise « Oublier le jeton GitHub » pour le supprimer explicitement. Il n’est pas enregistré dans le stockage permanent. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
+<label style="display:block"><input id="remember-test-token" type="checkbox"> Mémoriser mon jeton sur cet appareil</label><p>Sans cette option, le jeton reste limité à cet onglet. Avec cette option, il est conservé dans le navigateur entre les onglets et redémarrages, accessible aux scripts de même origine. À utiliser uniquement sur un appareil de confiance avec un jeton limité au dépôt de positions. « Oublier le jeton GitHub » supprime les deux mémorisations. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
 <button type="button" id="forget-test-token" hidden>Oublier le jeton GitHub</button>
 <p id="save-test-status" role="status" aria-live="polite" style="font-weight:600;overflow-wrap:anywhere;margin:8px 0"></p>
 </div>
@@ -881,14 +881,23 @@ function retourEnregistrementTest(etat,message){
  bouton.setAttribute('aria-busy',String(etat==='busy'));
 }
 const cleJetonTest='projet-gaia:positions:token:v1';
+const cleJetonAppareil='projet-gaia:positions:device-token:v1';
 let jetonTestSession='';
 let generationJetonTest=0;
 try{jetonTestSession=sessionStorage.getItem(cleJetonTest)||'';}catch{}
+let jetonAppareil='';
+try{jetonAppareil=localStorage.getItem(cleJetonAppareil)||'';}catch{}
+if(jetonAppareil)jetonTestSession=jetonAppareil;
+byId('remember-test-token').checked=!!jetonAppareil;
 byId('forget-test-token').hidden=!jetonTestSession;
+window.addEventListener('storage',e=>{if(e.key!==cleJetonAppareil&&e.key!==null)return;generationJetonTest++;jetonAppareil=e.key===null?'':(e.newValue||'');jetonTestSession=jetonAppareil;try{sessionStorage.removeItem(cleJetonTest);}catch{}byId('remember-test-token').checked=!!jetonAppareil;byId('forget-test-token').hidden=!jetonAppareil;});
+byId('remember-test-token').onchange=()=>{if(!byId('remember-test-token').checked){generationJetonTest++;try{localStorage.removeItem(cleJetonAppareil);}catch{}jetonAppareil='';}};
 function oublierJetonTest(){
  generationJetonTest++;
  jetonTestSession='';
  try{sessionStorage.removeItem(cleJetonTest);}catch{}
+ try{localStorage.removeItem(cleJetonAppareil);}catch{}
+ jetonAppareil='';byId('remember-test-token').checked=false;
  byId('save-test-token').value='';
  byId('forget-test-token').hidden=true;
 }
@@ -922,6 +931,9 @@ byId('save-test-position').onclick=async()=>{
   if(generation===generationJetonTest){
    jetonTestSession=token;
    try{sessionStorage.setItem(cleJetonTest,token);}catch{}
+   if(byId('remember-test-token').checked){
+    try{localStorage.setItem(cleJetonAppareil,token);jetonAppareil=token;}catch{byId('remember-test-token').checked=false;}
+   }else{try{localStorage.removeItem(cleJetonAppareil);}catch{}jetonAppareil='';}
    byId('forget-test-token').hidden=false;
    byId('save-test-settings').open=false;
   }
