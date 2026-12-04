@@ -75,18 +75,20 @@ avant=deepcopy(position)
 from time import monotonic
 from factions import routes_alliances
 cache_avant=routes_alliances.cache_info()
+diagnostic={}
 debut=monotonic()
 # Diagnostic optionnel : profil réel du test de référence, sans modifier son budget.
 if '--profil' in sys.argv:
     import cProfile
     import pstats
     profil=cProfile.Profile()
-    plan=profil.runcall(anticiper,position,{g:{label:{'score':0}}})
+    plan=profil.runcall(anticiper,position,{g:{label:{'score':0}}},diagnostic=diagnostic)
     pstats.Stats(profil).strip_dirs().sort_stats('cumulative').print_stats(30)
 else:
-    plan=anticiper(position,{g:{label:{'score':0}}})
+    plan=anticiper(position,{g:{label:{'score':0}}},diagnostic=diagnostic)
 print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
+print('Transitions initiales',diagnostic,flush=True)
 cache_apres=routes_alliances.cache_info()
 print('Cache alliances : hits',cache_apres.hits-cache_avant.hits,'misses',cache_apres.misses-cache_avant.misses,'taille',cache_apres.currsize,'capacité',cache_apres.maxsize,flush=True)
 if '--cache' in sys.argv:
@@ -102,7 +104,8 @@ if '--cache' in sys.argv:
         for nom in ('froid','chaud','chaud_2'):
             avant_cache=routes_alliances.cache_info()
             t=perf_counter()
-            resultat=anticiper(position,{g:{label:{'score':0}}})
+            diagnostic={}
+            resultat=anticiper(position,{g:{label:{'score':0}}},diagnostic=diagnostic)
             duree=perf_counter()-t
             apres_cache=routes_alliances.cache_info()
             assert any(c['coup']==label and c.get('suite') for c in resultat['coups'])
@@ -114,7 +117,7 @@ if '--cache' in sys.argv:
             print('Benchmark cache',nom,round(duree,3),'s',
                   'hits',apres_cache.hits-avant_cache.hits,
                   'misses',apres_cache.misses-avant_cache.misses,
-                  'taille',apres_cache.currsize,flush=True)
+                  'taille',apres_cache.currsize,'transitions',diagnostic,flush=True)
     finally:
         sequences.monotonic=horloge
     sys.exit(0)
