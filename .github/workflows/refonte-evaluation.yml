@@ -86,4 +86,4 @@ jobs:
         run: python verifier_composantes_evaluation.py
       - name: Comparaison des présélections
         if: always()
-        run: python comparer_preselection.py
+        run: python comparer_preselection.py --stress
