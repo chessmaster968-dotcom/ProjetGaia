@@ -57,7 +57,8 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
 
     def transitions(self,s):
         # Les transitions dépendent uniquement de la réserve et des règles immuables.
-        yield from self.transitions_cache(s)
+        # Normaliser la réserve initiale : seule la réserve courante compte.
+        yield from self._replace(depart=s).transitions_cache(s)
 
     @lru_cache(maxsize=16384)
     def transitions_cache(self,s):
