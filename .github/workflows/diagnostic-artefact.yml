@@ -60,3 +60,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: timeout 1500s python comparer_politiques_plans.py "${{ matrix.position }}" --candidat reconstruction --largeur 6 --passages --detail-public
+  passage-horizon-commun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 1500s python comparer_politiques_plans.py positions_temoin/briconautes_116.json --candidat reconstruction --largeur 6 --passages --horizon-commun --detail-public
