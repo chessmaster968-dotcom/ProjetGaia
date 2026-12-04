@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE
 from factions import cohabitation_possible, poser_anneau, etendre_alliance
 from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
@@ -25,10 +25,22 @@ def stock(joueur):
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
     if groupe not in GROUPES:
         return None
-    if coup['action'] and position['board']['usedActions'][coup['action']]:
+    action=coup['action']
+    board_depart=position['board']
+    utilisees=board_depart['usedActions']
+    if action and (not 0<action<len(utilisees) or utilisees[action]):
         return None
     pid = str(position['gamestate']['active_player'])
     joueur = position['players'][pid]
+    fleet=bool(board_depart.get('config',{}).get('lostFleet'))
+    if action in ACTIONS_QIC_BASE and fleet:
+        return None  # Les trois cases de base sont recouvertes par l'extension.
+    if action in ACTIONS_VAISSEAUX:
+        type_vaisseau=ACTIONS_VAISSEAUX[action]
+        ships=(board_depart.get('lostFleet') or {}).get('ships',[])
+        if not fleet or not any(v['type']==type_vaisseau and pid in map(str,v['playerIds'])
+                                for v in ships):
+            return None
     if statut_adverse(joueur)=='a passé':
         return None
     if coup.get('artefact'):

@@ -37,6 +37,11 @@ ACTIONS_PARTAGEES = {
     'Technologie via Rébellion':34, 'Échange via Rébellion':33,
     'Technologie QIC':10, 'Alliance via QIC':7,
 }
+# Identifiants BGA des douze actions de La Flotte perdue.
+# La navette personnelle sur le vaisseau est obligatoire (livret p. 10, action 6).
+ACTIONS_VAISSEAUX = {30:18,31:16,32:15,33:17,34:17,35:16,
+                      36:15,37:18,38:16,39:18,40:17,41:15}
+ACTIONS_QIC_BASE = frozenset((6,7,10))
 ACTIONS_PERSONNELLES = {
     'Booster terraformation':13, 'Booster portée':14, 'Booster Projet Gaia':15,
     'Exploration Gleens':16, 'Exploration des Géants':17, 'Bricolage':45,
@@ -73,7 +78,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if not 1 <= race < len(NAMES): raise ValueError('Faction inconnue')
     pi=institute(p)
     fleet=bool(board.get('config',{}).get('lostFleet'))
-    ships=(board.get('lostFleet') or {}).get('ships',[])
+    ships=(board.get('lostFleet') or {}).get('ships',[]) if fleet else []
     visited=[x for x in ships if pid in map(str,x['playerIds'])]
     twilight=next((x for x in visited if x['type']==18),{})
     cells = [h for row in d['map'].values() for h in row.values()]

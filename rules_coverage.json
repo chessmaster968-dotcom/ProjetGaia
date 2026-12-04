@@ -1061,8 +1061,9 @@
       "title": "Douze cases d’action des vaisseaux et occupation",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_actions_vaisseaux.py",
+      "status": "test_identifie",
+      "evidence": "\nV46 candidate : R-116/122/123. Livret officiel La Flotte perdue p. 10, action 6 : navette personnelle sur le vaisseau et case encore disponible ; les trois actions QIC du plateau de base sont recouvertes. Avant correction, analyze vérifiait la navette mais appliquer ne vérifiait que usedActions ; une offre réutilisée avec un autre joueur ou un état sans accès pouvait donc être acceptée. Correctif : table des douze actions BGA et du vaisseau correspondant, garde de rejeu avant paiement, vérification de l'extension et rejet des actions QIC de base si extension ; génération ignore les vaisseaux résiduels d'un export sans extension. Nouveau test intégré : véritables transitions positives et rejet pour accès manquant, occupation, extension désactivée sur les 12 actions ; rejet des 3 actions QIC de base avec extension. Tests non encore exécutés, ne pas fusionner avant validation. Aucun changement de coût, score, tracé, budget ou suppression de variante légale. R-219/R-220 et anticipation Planète perdue ouverts."
     },
     {
       "id": "R-117",
@@ -1117,8 +1118,9 @@
       "title": "Accès individuel au vaisseau",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_actions_vaisseaux.py",
+      "status": "test_identifie",
+      "evidence": "\nV46 candidate : R-116/122/123. Livret officiel La Flotte perdue p. 10, action 6 : navette personnelle sur le vaisseau et case encore disponible ; les trois actions QIC du plateau de base sont recouvertes. Avant correction, analyze vérifiait la navette mais appliquer ne vérifiait que usedActions ; une offre réutilisée avec un autre joueur ou un état sans accès pouvait donc être acceptée. Correctif : table des douze actions BGA et du vaisseau correspondant, garde de rejeu avant paiement, vérification de l'extension et rejet des actions QIC de base si extension ; génération ignore les vaisseaux résiduels d'un export sans extension. Nouveau test intégré : véritables transitions positives et rejet pour accès manquant, occupation, extension désactivée sur les 12 actions ; rejet des 3 actions QIC de base avec extension. Tests non encore exécutés, ne pas fusionner avant validation. Aucun changement de coût, score, tracé, budget ou suppression de variante légale. R-219/R-220 et anticipation Planète perdue ouverts."
     },
     {
       "id": "R-123",
@@ -1126,8 +1128,9 @@
       "title": "Action partagée consommée",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_actions_vaisseaux.py",
+      "status": "test_identifie",
+      "evidence": "\nV46 candidate : R-116/122/123. Livret officiel La Flotte perdue p. 10, action 6 : navette personnelle sur le vaisseau et case encore disponible ; les trois actions QIC du plateau de base sont recouvertes. Avant correction, analyze vérifiait la navette mais appliquer ne vérifiait que usedActions ; une offre réutilisée avec un autre joueur ou un état sans accès pouvait donc être acceptée. Correctif : table des douze actions BGA et du vaisseau correspondant, garde de rejeu avant paiement, vérification de l'extension et rejet des actions QIC de base si extension ; génération ignore les vaisseaux résiduels d'un export sans extension. Nouveau test intégré : véritables transitions positives et rejet pour accès manquant, occupation, extension désactivée sur les 12 actions ; rejet des 3 actions QIC de base avec extension. Tests non encore exécutés, ne pas fusionner avant validation. Aucun changement de coût, score, tracé, budget ou suppression de variante légale. R-219/R-220 et anticipation Planète perdue ouverts."
     },
     {
       "id": "R-124",
