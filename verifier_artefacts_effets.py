@@ -1,0 +1,131 @@
+"""Rejeu des effets individuels des artefacts du Crépuscule."""
+from copy import deepcopy
+import json
+from pathlib import Path
+
+from analyse import analyze
+from objectifs import compteurs
+from report import prochaine_manche, ZERO
+from sequences import appliquer
+
+SOURCE = json.loads(Path(__file__).with_name('coup61.json').read_text())
+PID = str(SOURCE['gamestate']['active_player'])
+AUTRE = next(k for k in SOURCE['players'] if k != PID)
+
+
+def position(artefact):
+    d = deepcopy(SOURCE)
+    d['gamestate']['name'] = 'statePlayerTurn'
+    d['board']['config']['lostFleet'] = True
+    d['board']['roundNum'] = 1
+    d['board']['roundBonus'][1] = 1  # Indépendant de la construction d'une mine.
+    d['map'] = {str(q): {'0': {'q':q,'r':0,'planetType':typ,'tileNum':secteur,
+                             'buildings':[{'playerId':int(PID),'buildingId':4,'isPartOfFed':0}]}}
+                for q,typ,secteur in ((0,1,1),(1,3,200),(2,8,201),(3,3,200))}
+    p = d['players'][PID]
+    p.update(raceId=1, power=[0,1,2,3], gold=0, ore=0, knowledge=0, qic=0,
+             research=[0,2,3,4,5,0,1], fedTiles=[{'fedTokenId':4,'isGreen':0}],
+             artifacts=[], techs=[], hasPassed=0, boosterId=0)
+    d['income'] = {PID:[0,0,0,0,[],[],[],0]}
+    twilight(d).update(playerIds=[int(PID)],availArtifacts=[artefact])
+    return d,p
+
+
+def twilight(d):
+    return next(s for s in d['board']['lostFleet']['ships'] if s['type']==18)
+
+
+def options(d, art):
+    effets = {}
+    analyze(d,effets,ignorer_alliances=True)
+    return [e for (g,_),e in effets.items() if g=='Artefact' and e['artefact']==art]
+
+
+# Delta indépendant : PV, crédits, minerais, connaissances, QIC.
+ATTENDUS = {1:(7,0,0,0,0),2:(7,0,0,0,0),3:(15,0,0,0,0),4:(3,0,0,0,0),
+            5:(9,0,0,0,0),6:(6,0,0,0,0),7:(6,0,0,0,0),8:(0,0,0,3,1),
+            9:(0,3,3,0,0),10:(0,5,2,0,0),11:(7,0,2,0,0),
+            12:(0,0,0,0,0),13:(0,0,0,0,0)}
+for art, delta in ATTENDUS.items():
+    d,p = position(art)
+    avant = deepcopy(d)
+    e, = options(d,art)
+    assert e['cout']==(0,0,0,0,0,6,0)
+    suite, _ = appliquer(d,'Artefact',e,indice_paiement=0)
+    j = suite['players'][PID]
+    assert tuple(j[k]-p[k] for k in ('score','gold','ore','knowledge','qic')) == delta, (art, e)
+    assert j['power']==[0,0,0,0] and j['artifacts']==[art]
+    assert twilight(suite)['availArtifacts']==[] and d==avant and suite['map']==d['map']
+    assert j['buildings']==p['buildings'] and j['fedTiles']==p['fedTiles']
+    # Un artefact de mine ne prend pas de pièce et ne donne pas de secteur.
+    final, mesures = compteurs(suite,PID)
+    assert mesures['mines']==4+int(art in (1,2))
+    assert mesures['types']==3+int(art in (1,2))
+    assert mesures['secteurs']==1 and mesures['secteurs lointains']==2
+    assert final[7]==int(art==1)
+    if art in (12,13):
+        for n in (1,2):
+            suite = prochaine_manche(suite,PID,0,ZERO)
+            futur = suite['players'][PID]
+            assert futur['power']==([0,0,0,2*n] if art==12 else [0]*4)
+            assert (futur['ore'],futur['knowledge'])==((0,0) if art==12 else (n,n))
+    sans_extension = deepcopy(d)
+    sans_extension['board']['config']['lostFleet'] = False
+    assert not options(sans_extension,art)
+    for motif in ('navette','stock','acquis','jetons'):
+        bloque = deepcopy(d)
+        if motif=='navette':
+            twilight(bloque)['playerIds']=[int(AUTRE)]
+        elif motif=='stock':
+            twilight(bloque)['availArtifacts']=[0]
+        elif motif=='acquis':
+            bloque['players'][PID]['artifacts']=[art]
+        else:
+            bloque['players'][PID]['power']=[0,1,2,2]
+        assert not options(bloque,art), (art,motif)
+        assert appliquer(bloque,'Artefact',e) is None, (art,motif)
+print('13 artefacts : effet, six jetons, stock, accès individuel, acquisition unique.')
+
+# Les deux mines virtuelles comptent pour les bonus de manche, sans ancrage.
+for art in (1,2):
+    for tuile, bonus in ((3,2),(11,0),(12,3)):
+        d,p = position(art)
+        d['board']['roundBonus'][1] = tuile
+        e, = options(d,art)
+        assert e['bonus_manche']==bonus
+        suite, _ = appliquer(d,'Artefact',e,indice_paiement=0)
+        assert suite['players'][PID]['score']-p['score']==7+bonus
+        assert suite['map']==d['map']
+
+# Le Gleens remplace le QIC par un minerai avant son académie concernée.
+d,p = position(8)
+p['raceId'] = 4
+p['buildings']['8'] = 1
+e, = options(d,8)
+j = appliquer(d,'Artefact',e,indice_paiement=0)[0]['players'][PID]
+assert (j['ore'],j['knowledge'],j['qic']) == (1,3,0)
+
+# L'artefact 11 exige une tuile Alliance ; une technologie ou une mine bonus
+# est rejouée si la tuile choisie le prévoit, sans donner une seconde tuile.
+d,p = position(11)
+p['fedTiles'] = []
+assert not options(d,11)
+p['fedTiles'] = [{'fedTokenId':11,'isGreen':0}]
+e = next(e for e in options(d,11) if e['tech']==1)
+suite, _ = appliquer(d,'Artefact',e,indice_paiement=0)
+j = suite['players'][PID]
+assert j['fedTiles']==p['fedTiles'] and j['artifacts']==[11]
+assert any(t['techId']==1 for t in j['techs'])
+for tuile, cible in ((12,20),(13,4)):
+    d,p = position(11)
+    p['fedTiles'] = [{'fedTokenId':tuile,'isGreen':0}]
+    p['research'][2] = 2
+    p['buildings']['4'] = 3
+    d['map'][str(cible)] = {'0': {'q':cible,'r':0,'planetType':1 if tuile==12 else 4,
+                                  'tileNum':1,'buildings':[]}}
+    e, = options(d,11)
+    suite, _ = appliquer(d,'Artefact',e,indice_paiement=0)
+    j = suite['players'][PID]
+    assert suite['map'][str(cible)]['0']['buildings'][0]['buildingId']==4
+    assert (j['ore'],j['gold'],j['artifacts'],j['fedTiles']) == (0,0,[11],p['fedTiles'])
+print('Mines virtuelles, conversion Gleens, et trois effets spéciaux de réactivation vérifiés.')
