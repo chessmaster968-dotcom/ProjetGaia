@@ -1,4 +1,4 @@
-"""Comparaison exacte des tracés V38/V39, sans changer les limites du faisceau."""
+"""Comparaison exacte V38/courant, sans changer les limites du faisceau."""
 from pathlib import Path
 from time import perf_counter
 from random import Random
@@ -44,12 +44,23 @@ for i in range(120):
     comparer(*args)
     comparer(*args, frozenset(points))
 
+# Cartes supplémentaires : coordonnées négatives, puissances et réseau Ivits,
+# cas plus profonds susceptibles de déclencher une coupe.
+for i in range(80):
+    terrain = {(q,r) for q in range(-4,5) for r in range(-3,4)}
+    points = rng.sample(sorted(terrain), rng.randint(3,8))
+    pieces = tuple(sorted((c,rng.randint(1,4)) for c in points))
+    terrain -= set(points)
+    terrain -= set(rng.sample(sorted(terrain), rng.randint(0,12)))
+    existing = frozenset(points[:1]) if i % 4 == 0 else frozenset()
+    comparer(pieces,frozenset(terrain),existing,rng.randint(6,14),rng.randint(3,7))
+
 for distance, maximum in [(4,6),(5,8)]:
     pieces = (((0,0),3),((distance,0),2),((2*distance,0),2))
     terrain = frozenset((q,r) for q in range(-5,2*distance+6) for r in range(-5,6)
                         if (q,r) not in dict(pieces))
     comparer(pieces,terrain,frozenset(),7,maximum)
-print('242 comparaisons géométriques exactes, coupe comprise ; secondes V38/V39 :',temps,flush=True)
+print('322 comparaisons géométriques exactes, coupe comprise ; secondes V38/courant :',temps,flush=True)
 
 # Compare également les effets COMPLETS de génération, pas seulement les tracés.
 racine = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).parent
@@ -71,7 +82,7 @@ try:
             effets.append(resultat)
         assert effets[0] == effets[1], chemin
         n += 1
-        print(chemin.name, 'effets',len(effets[0]), 'secondes V38/V39',durees,flush=True)
+        print(chemin.name, 'effets',len(effets[0]), 'secondes V38/courant',durees,flush=True)
 finally:
     factions.chercher_routes = courant
     factions.routes_alliances.cache_clear()
