@@ -211,6 +211,22 @@ def distribution_distance(position, pid):
     return tuple(options.items())
 
 
+def prime_distance_securisee(position, pid):
+    """Départage stratégique hors décompte : distance déjà acquise, sans PV fictifs finaux."""
+    joueur = position['players'][pid]
+    if a_passe(joueur) and position['board']['roundNum']==6:
+        return 0.0
+    structures = [(h['q'],h['r'],b['buildingId'])
+                  for row in position['map'].values() for h in row.values()
+                  for b in h['buildings'] if str(b['playerId'])==pid and b['buildingId'] in (7,8,9)]
+    distance = max((max(abs(q-x),abs(r-y),abs(q-x+r-y))
+                    for q,r,b in structures if b==9
+                    for x,y,a in structures if a in (7,8)),default=0)
+    # La distance sécurisée évite de dépendre d'une seconde académie.
+    # Heuristique modérée : plafond de 3 PV équivalents, jamais au décompte.
+    return .5*min(6,distance)
+
+
 def scenarios_distance(position, scores):
     return {j: distribution_distance(position, j) if j in position['players'] else ((v, 1),)
             for j, v in scores.items()}
