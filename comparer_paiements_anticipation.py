@@ -15,6 +15,12 @@ def mesurer(position):
     _,notes=noter(position,[],rapide=True)
     sorties={}
     for nom,variantes in (('historique',False),('variantes',True)):
+        # Equal cold routing and conversion caches for each timed policy.
+        from factions import routes_alliances, geometrie_alliances, distances_alliances
+        from conversions import Conversions
+        for cache in (routes_alliances,geometrie_alliances,distances_alliances,
+                      Conversions.premiers_paiements,Conversions.temoin,Conversions.transitions_cache):
+            cache.cache_clear()
         diagnostic={}
         debut=perf_counter()
         resultat=anticiper(deepcopy(position),notes,diagnostic=diagnostic,comparer_paiements=variantes)
@@ -27,6 +33,7 @@ def mesurer(position):
     return {'historiques_notes':sum('priorite' in c for c in h.values()),
             'variantes_notees':sum('priorite' in c for c in d.values()),
             'nouveaux_plans':sum('priorite' in c and 'priorite' not in h.get(k,{}) for k,c in d.items()),
+            'plans_historiques_perdus':sum('priorite' in c and 'priorite' not in d.get(k,{}) for k,c in h.items()),
             'comparables':len(communs),'ameliores':sum(v>0 for v in differences),
             'degrades':sum(v<0 for v in differences),'delta_max':max(differences,default=None),
             'delta_min':min(differences,default=None),
