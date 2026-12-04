@@ -3,7 +3,7 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -92,10 +92,15 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
     protege=bool(gain_bricolage_expirant(actif,pid))
     brico=[(cle,e) for cle,e in effets.items() if cle[0]=='Bricolage' and e.get('gains') and not any(e['cout'])]
     protege=protege and bool(brico)
+    potentiel_initial=potentiel_flotte(actif,pid)
+    primes_exploration={}
     def estimation(item):
         e=item[1]
+        v=e.get('vaisseau')
+        if item[0][0]=='Explorer' and v and v not in primes_exploration:
+            primes_exploration[v]=potentiel_flotte(actif,pid,explorer=v)-potentiel_initial
         cr,o,k,q,pw,jetons,_=e['cout']
-        return (e['pv']+e['pv_fin']+e.get('correction_distance',0)+e['recherche']
+        return (e['pv']+e['pv_fin']+e.get('correction_distance',0)+e['recherche']+(primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0)
                 -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
                 +sum(e['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
     tries=sorted(effets.items(),key=estimation,reverse=True)
@@ -447,6 +452,13 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
                                  if distincts[i]!=premiere)
                     distincts.pop(retrait)
                 distincts.insert(distincts.index(premiere)+1,autre)
+        exploration=next((cle for cle in selection if cle[0]=='Explorer'),None)
+        if exploration and not any(cle[0]=='Explorer' for cle in distincts):
+            if len(distincts)==10:
+                # Garder le premier choix et les deux côtés d'académie réservés.
+                retrait=next((i for i in range(len(distincts)-1,0,-1) if distincts[i][0] not in ('Académie','Bricolage')),None)
+                if retrait is not None: distincts.pop(retrait)
+            if len(distincts)<10: distincts.insert(min(2,len(distincts)),exploration)
         selection=distincts
     total=len(selection)
     for g,l in selection:
