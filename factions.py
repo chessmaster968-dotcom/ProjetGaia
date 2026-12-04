@@ -237,7 +237,8 @@ def relier_deux_groupes(depart, arrivee, espace, voisins, maximum, plafond=2000)
     return tuple(sorted(routes)),None
 
 
-@lru_cache(maxsize=32)
+# Conserver un cycle complet de placements de planète perdue pour les reprises.
+@lru_cache(maxsize=256)
 def routes_alliances(puissances, space, existing, threshold, maximum):
     """Deux projections avec le même réseau et le même budget ont les mêmes trajets."""
     return chercher_routes(puissances,space,existing,threshold,maximum)
