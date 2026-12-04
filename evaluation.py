@@ -211,6 +211,26 @@ def score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flott
     return immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
 
 
+# Les pénalités de plan ne sont pas des propriétés de l'état du plateau.
+AJUSTEMENTS_PLAN = frozenset(('risque_adverse',))
+
+
+def prolonger_composantes(depart,intermediaire,delta_suite):
+    """Combine un delta de plan avec le changement d'état qui le précède.
+    Les ajustements propres au plan sont transportés une seule fois.
+    Toute composante inconnue reste une erreur explicite.
+    """
+    if set(depart)!=set(intermediaire):
+        raise ValueError('Référentiels de valeur d’état incompatibles')
+    if set(depart)-set(delta_suite):
+        raise ValueError('Composante de valeur d’état absente du plan')
+    inconnues=set(delta_suite)-set(depart)-AJUSTEMENTS_PLAN
+    if inconnues:
+        raise ValueError(f'Composantes de plan inconnues : {sorted(inconnues)}')
+    return {k:(v if k in AJUSTEMENTS_PLAN else v+intermediaire[k]-depart[k])
+            for k,v in delta_suite.items()}
+
+
 def delta_composantes(avant,apres):
     """Différence de deux états sur le même référentiel de composantes."""
     return {k:apres[k]-v for k,v in avant.items()}
