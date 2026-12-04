@@ -26,6 +26,23 @@ def comparer(*args):
     assert a == b, (args, a, b)
     return b
 
+# Preuve exécutable de l'ordre compact sur un univers réduit : mêmes
+# coûts et puissances, y compris les groupes de puissance égale mais
+# de tailles différentes. Les cas préfixes ne doivent pas exister.
+from itertools import combinations
+univers = tuple(range(9))
+batiments = {0:1, 2:2, 4:3, 5:1}
+classes = {}
+for k in range(len(univers)+1):
+    for nodes in combinations(univers,k):
+        groupe = (sum(x not in batiments for x in nodes),
+                  sum(batiments.get(x,0) for x in nodes))
+        masque = sum(1 << (len(univers)-1-x) for x in nodes)
+        classes.setdefault(groupe,[]).append((nodes,masque))
+for etats in classes.values():
+    assert sorted(etats) == sorted(etats,key=lambda item:-item[1])
+print('Ordre lexicographique : 512 sous-ensembles, rang compact strictement équivalent.',flush=True)
+
 rng = Random(219220)
 for i in range(120):
     terrain = {(q,r) for q in range(5) for r in range(5)}
