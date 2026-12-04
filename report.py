@@ -324,8 +324,15 @@ def renoncement_immediat(position,details,notes):
     reserve=Reserve.joueur(position['players'][pid])
     gains=gain_bricolage_expirant(position,pid)
     perte=max(0,modele.ressources(reserve.changer(**gains))-modele.ressources(reserve))
-    if not perte:
+    if not any(gains.values()):
         return
+    brico=[notes.get(g,{}).get(l) for (g,l),c in details.items()
+           if g=='Bricolage' and c.get('gains') and not any(c['cout'])]
+    brico=[n for n in brico if n is not None]
+    if not brico:
+        return
+    for n in brico:
+        n['gain_irrevocable']=dict(gains)
     for n in passages.values():
         n['renoncement_certain']={'penalite':round(perte,2),'gains':gains,'action':'Bricolage','irrevocable':True}
         n['passage_deconseille']=True
