@@ -60,8 +60,13 @@ for path in (args.position,):
                             paiement_suite=fin['derniere_action']['indice_paiement'],scores=scores))
         assert d==original, 'Position source modifiée'
         assert resultats, f'Aucun plan simulable : {path} {nom}'
-        meilleurs=[max(resultats,key=lambda r:r['scores'][i]) for i in (0,1)]
-        tops=[sorted(resultats,key=lambda r:r['scores'][i],reverse=True)[:10] for i in (0,1)]
+        # Equal candidate scores must not arbitrarily replace an historically
+        # better payment. Keep the historical ranking as the secondary key.
+        meilleurs=[max(resultats,key=lambda r:(r['scores'][i],r['scores'][0])) for i in (0,1)]
+        assert meilleurs[1]['scores'][1]>=meilleurs[0]['scores'][1]
+        if meilleurs[1]['scores'][1]==meilleurs[0]['scores'][1]:
+            assert meilleurs[1]['scores'][0]==meilleurs[0]['scores'][0]
+        tops=[sorted(resultats,key=lambda r:(r['scores'][i],r['scores'][0]),reverse=True)[:10] for i in (0,1)]
         print('Classement ciblé',json.dumps(dict(position=path,scenario=nom,plans=len(resultats),
             historique=meilleurs[0],candidat=meilleurs[1],
             top10_commun=sum(r in tops[1] for r in tops[0]),
