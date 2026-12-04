@@ -212,3 +212,56 @@ etat=jouer(d,'Mine ordinaire',mine_cible())
 trace=next(c for c in etat['derniere_action']['charges_passives'] if c['joueur']=='2')
 assert trace['offre']>=3 and trace['cout_pv']==1 and trace['choix'].startswith('Charger 2')
 assert etat['players']['2']==reaction
+
+
+# R-119/120/121 : une exploration prévue avant le tour adverse doit recevoir
+# la charge de la place effectivement occupée (livret extension p. 9).
+def exploration(etat, type_vaisseau=16):
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    return next(e for (g,l),e in effets.items() if g=='Explorer'
+                and e['vaisseau']==type_vaisseau and 'Portée normale' in l)
+
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,score=20,numShuttles=3,qic=8,power=[0,3,0,0],
+         race5brainstonePos=-1)
+mars=next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)
+mars['playerIds']=[]
+ancien=exploration(d)
+assert ancien['charge']==0
+for rang,charge in enumerate((0,2,2,3)):
+    mars['playerIds']=[2,3,4][:rang]
+    frais=exploration(d)
+    assert frais['charge']==charge
+    avant=deepcopy(d)
+    suite=appliquer(d,'Explorer',ancien)
+    assert suite is not None
+    assert suite==appliquer(d,'Explorer',frais),(rang,charge)
+    assert suite[0]['players']['1']['power']==[0,3-charge,charge,0],rang
+    assert d==avant
+for motif in ('sans_extension','sans_navette','deja_explore','pv_insuffisants'):
+    invalide=deepcopy(d)
+    joueur=invalide['players']['1']
+    navire=next(v for v in invalide['board']['lostFleet']['ships'] if v['type']==16)
+    if motif=='sans_extension':
+        invalide['board']['config']['lostFleet']=False
+    elif motif=='sans_navette':
+        joueur['numShuttles']=0
+    elif motif=='deja_explore':
+        navire['playerIds']=[1]
+    else:
+        joueur['score']=4
+    avant=deepcopy(invalide)
+    assert appliquer(invalide,'Explorer',ancien) is None,motif
+    assert invalide==avant
+# Taklons : l'offre ancienne ne peut plus être exécutée si la pierre-esprit
+# se trouve désormais en zone Gaia, même avec une navette et assez de PV.
+mars['playerIds']=[]
+p.update(raceId=5,race5brainstonePos=1)
+offre_taklon=exploration(d)
+p['race5brainstonePos']=0
+avant=deepcopy(d)
+assert appliquer(d,'Explorer',offre_taklon) is None
+assert d==avant
+print('Exploration différée : 4 rangs réévalués, accès, navettes, PV et pierre-esprit vérifiés.')
