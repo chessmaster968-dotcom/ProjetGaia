@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from time import perf_counter
 
 def differences(a,b,path="$"):
     if type(a)!=type(b):
@@ -29,14 +29,18 @@ def differences(a,b,path="$"):
     elif a!=b:
         yield path,a,b
 
-def capture(root,source,script,limite):
+def capture(root,source,script,limite,plans=False):
     # The capture script must run against the requested worktree, not its own folder.
     env={**os.environ,"PYTHONPATH":str(root),"PYTHONHASHSEED":"0"}
     cmd=[sys.executable,"-c",script,str(source)]
+    if plans:
+        cmd.append('--plans')
+    debut=perf_counter()
     sortie=subprocess.run(cmd,cwd=root,env=env,capture_output=True,text=True,timeout=limite)
+    duree=perf_counter()-debut
     if sortie.returncode:
-        raise RuntimeError(sortie.stderr[-3000:])
-    return json.loads(sortie.stdout)
+        raise RuntimeError(f'Processus {root.name} en échec ({sortie.returncode}) : {sortie.stderr[-3000:]}')
+    return json.loads(sortie.stdout),duree
 
 def main():
     parser=argparse.ArgumentParser()
@@ -44,20 +48,26 @@ def main():
     parser.add_argument("--candidat",default=Path(__file__).parent,type=Path)
     parser.add_argument("--position",nargs="+",type=Path,required=True)
     parser.add_argument("--timeout",type=int,default=300)
+    parser.add_argument("--plans",action="store_true")
+    parser.add_argument("--detail-public",action="store_true",help="Diagnostics détaillés réservés aux témoins publics")
     args=parser.parse_args()
     script=Path(__file__).with_name("capturer_notation.py").read_text()
     ok=True
     for p in args.position:
         try:
-            a=capture(args.base.resolve(),p.resolve(),script,args.timeout)
-            b=capture(args.candidat.resolve(),p.resolve(),script,args.timeout)
+            a,ta=capture(args.base.resolve(),p.resolve(),script,args.timeout,args.plans)
+            b,tb=capture(args.candidat.resolve(),p.resolve(),script,args.timeout,args.plans)
             ecarts=list(differences(a,b))
-            print(f"{p.name}: {len(a['coups'])} coups de référence; {len(ecarts)} écarts")
-            for path,x,y in ecarts[:20]:
-                print(path,repr(x)[:200],repr(y)[:200])
+            print(f"{p.name}: {len(a['coups'])} coups de référence; {len(a['transitions'])} transitions; "
+                  f"{len(a['plans'])} plans; {len(ecarts)} écarts; {ta:.3f}s -> {tb:.3f}s",flush=True)
+            if args.detail_public:
+                for path,x,y in ecarts[:20]:
+                    print(path,repr(x)[:200],repr(y)[:200])
             ok=ok and not ecarts
         except (RuntimeError,subprocess.TimeoutExpired,ValueError) as e:
-            print(f"{p.name}: NON VALIDÉ — {e}")
+            print(f"{p.name}: NON VALIDÉ — {type(e).__name__}")
+            if args.detail_public:
+                print(str(e)[-3000:])
             ok=False
     return 0 if ok else 1
 
