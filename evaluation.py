@@ -188,6 +188,15 @@ class Evaluation:
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
 
 
+def valeur_action_academie(joueur, manche):
+    """Valeur d'option de l'action personnelle, hors décompte réglementaire."""
+    if int(joueur['buildings']['8']):
+        return 0.0
+    gain=1.2 if joueur['raceId']==10 else 1.1
+    disponible=int(not a_passe(joueur) and not joueur.get('hasUsedAcademyAction'))
+    return .65*gain*(disponible+sum(.85**i for i in range(1,7-manche)))
+
+
 def valeur(position, pid, objectifs_arretes=None):
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
@@ -212,7 +221,8 @@ def valeur(position, pid, objectifs_arretes=None):
             metrics=compteurs(position,pid)[1]
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
     return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
-            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')))
+            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
+            +(valeur_action_academie(joueur,manche) if objectifs_arretes is None else 0))
 
 
 def composantes(etat,pid,objectifs_arretes=None):
