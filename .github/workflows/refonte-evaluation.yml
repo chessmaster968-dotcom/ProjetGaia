@@ -100,4 +100,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Comparaison des plans à premier coup identique
-        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --detail-public
+        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --detail-public --passages
