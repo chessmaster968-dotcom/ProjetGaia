@@ -133,6 +133,13 @@ def tester_station(batiments,coord):
     assert premier['players'][pid]['hasUsedPiAction'] and not ivits['map'][str(coord)]['0']['buildings']
     return premier,simuler(ivits,pid,premier,False)
 premier,plan=tester_station([9,0,0,7],1)
+# Diagnostic différencie génération, paiement et classement stratégique.
+print('Diagnostic Ivits station :',json.dumps({
+    'qic':premier['players'][pid]['qic'],
+    'alliances':[{'label':l,'cout':e['cout']} for (g,l),e in actions(premier).items() if e['alliance']],
+    'suite':plan.get('suite'),'transition_suite':plan.get('transition_suite'),
+    'plan':plan.get('plan'),'raison':plan.get('raison')
+},ensure_ascii=False,default=str),flush=True)
 assert plan['suite'].startswith('Alliance avec satellites') and plan['transition_suite']['apres']['qic']==0
 assert premier['players'][pid]['qic']==1 and plan['transition_suite']['avant']['qic']==1
 pilote['qic']=0
