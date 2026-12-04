@@ -323,6 +323,15 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             return None
         suivant,placement=resultat
         chemin=tuple(chemin)+placement
+    # Une transition d'action ne peut jamais rouvrir une case d'action
+    # commune : seul le changement explicite de manche le permet.
+    if suivant['board']['roundNum']!=board_depart['roundNum']:
+        raise RuntimeError('Une action a modifié la manche')
+    finales=suivant['board']['usedActions']
+    if len(finales)!=len(utilisees) or any(v and finales[i]!=v for i,v in enumerate(utilisees)):
+        raise RuntimeError('Une action a réinitialisé une case déjà utilisée')
+    if action and finales[action]!=int(pid):
+        raise RuntimeError('Action utilisée non enregistrée')
     return suivant, chemin
 
 
