@@ -129,7 +129,14 @@ def tester_station(batiments,coord):
     effets=actions(ivits)
     assert not any(e['alliance'] for e in effets.values())
     g,l=next(cle for cle in effets if cle[0]=='Institut Ivits' and cle[1].startswith(f'Station ({coord}, 0) ·'))
-    premier=jouer(ivits,g,effets[g,l])
+    # Station adjacente : aucun QIC de portée. Isoler le paiement direct
+    # des conversions libres facultatives, qui peuvent consommer le QIC.
+    assert not any(effets[g,l]['cout']), effets[g,l]['cout']
+    automatique=jouer(ivits,g,effets[g,l])
+    print('Ivits paiement automatique',automatique['derniere_action']['paiement'],flush=True)
+    premier=jouer(ivits,g,effets[g,l],indice_paiement=0)
+    assert premier['derniere_action']['paiement']==[]
+    assert premier['players'][pid]['qic']==ivits['players'][pid]['qic']
     assert premier['players'][pid]['hasUsedPiAction'] and not ivits['map'][str(coord)]['0']['buildings']
     return premier,simuler(ivits,pid,premier,False)
 premier,plan=tester_station([9,0,0,7],1)
