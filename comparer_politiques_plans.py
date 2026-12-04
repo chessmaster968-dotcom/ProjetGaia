@@ -14,7 +14,10 @@ from plans import jouer, simuler
 from actions import decision_strategique
 from report import gain_bricolage_expirant
 
-def mesurer(position, largeur=10, passages=False):
+def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
+    if candidat not in ('dynamique','reconstruction'):
+        raise ValueError('Politique candidate inconnue')
+    politiques=('historique',candidat)
     position=lire_phase(position)
     pid=str(position['gamestate']['active_player'])
     effets={}
@@ -47,23 +50,25 @@ def mesurer(position, largeur=10, passages=False):
     for g,l in choix:
         e=effets[g,l]
         ligne={'groupe':g,'coup':l}
-        for politique in ('historique','dynamique'):
+        for politique in politiques:
             debut=perf_counter()
             # Fresh independent input for each policy, identical first payment.
             d=deepcopy(position)
             premier=jouer(d,g,e)
             plan=simuler(d,pid,premier,e['passe'],politique=politique) if premier else {'raison':'Premier coup non simulable'}
+            if 'plan' in plan:
+                assert abs(plan['plan']-sum(plan['composantes'].values()))<=0.011
             ligne[politique]={'plan':plan.get('plan'),'suite':plan.get('suite'),
                 'risque':plan.get('risque_suite',{}).get('penalite',0),
                 'couverture':plan.get('couverture_suite'),
                 'raison':plan.get('raison'),'temps_s':round(perf_counter()-debut,6),
                 'reponses':[x.get('coup') for x in plan.get('reponses',[])]}
         lignes.append(ligne)
-    communs=[l for l in lignes if all(l[p]['plan'] is not None for p in ('historique','dynamique'))]
+    communs=[l for l in lignes if all(l[p]['plan'] is not None for p in politiques)]
     if not communs:
         raise ValueError('Aucun plan comparable')
     bilan={}
-    for p in ('historique','dynamique'):
+    for p in politiques:
         meilleur=max(communs,key=lambda l:l[p]['plan'])
         bilan[p]={'meilleur':meilleur['groupe']+' · '+meilleur['coup'],
             'score':meilleur[p]['plan'],'suite':meilleur[p]['suite'],
@@ -73,21 +78,21 @@ def mesurer(position, largeur=10, passages=False):
     par_horizon={}
     for nom,terminal in (('manche_courante',False),('passage',True)):
         sous=[l for l in lignes if (l['groupe']=='Passer')==terminal]
-        valides=[l for l in sous if all(l[p]['plan'] is not None for p in ('historique','dynamique'))]
+        valides=[l for l in sous if all(l[p]['plan'] is not None for p in politiques)]
         par_horizon[nom]={'examines':len(sous),'comparables':len(valides),
             'non_comparables':len(sous)-len(valides),
-            'scores_differents':sum(l['historique']['plan']!=l['dynamique']['plan'] for l in valides),
-            'suites_differentes':sum(l['historique']['suite']!=l['dynamique']['suite'] for l in valides),
-            'reponses_differentes':sum(l['historique']['reponses']!=l['dynamique']['reponses'] for l in valides)}
-        for p in ('historique','dynamique'):
+            'scores_differents':sum(l['historique']['plan']!=l[candidat]['plan'] for l in valides),
+            'suites_differentes':sum(l['historique']['suite']!=l[candidat]['suite'] for l in valides),
+            'reponses_differentes':sum(l['historique']['reponses']!=l[candidat]['reponses'] for l in valides)}
+        for p in politiques:
             par_horizon[nom][p]={'simulables':sum(l[p]['plan'] is not None for l in sous),
                 'temps_s':round(sum(l[p]['temps_s'] for l in sous),6),
                 'meilleur_score':max((l[p]['plan'] for l in valides),default=None)}
     if passages and not protege and not par_horizon['passage']['examines']:
         raise ValueError('Aucun passage examiné malgré le mode passages')
     return {'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
-            'suites_differentes':sum(l['historique']['suite']!=l['dynamique']['suite'] for l in communs),
-            'reponses_differentes':sum(l['historique']['reponses']!=l['dynamique']['reponses'] for l in communs),
+            'suites_differentes':sum(l['historique']['suite']!=l[candidat]['suite'] for l in communs),
+            'reponses_differentes':sum(l['historique']['reponses']!=l[candidat]['reponses'] for l in communs),
             'bilan':bilan,'lignes':lignes}
 
 if __name__=='__main__':
@@ -96,8 +101,9 @@ if __name__=='__main__':
     p.add_argument('--largeur',type=int,default=10)
     p.add_argument('--detail-public',action='store_true')
     p.add_argument('--passages',action='store_true')
+    p.add_argument('--candidat',choices=('dynamique','reconstruction'),default='dynamique')
     a=p.parse_args()
-    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur,a.passages)
+    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur,a.passages,a.candidat)
     if not a.detail_public:
         resultat.pop('lignes')
         for v in resultat['bilan'].values():
