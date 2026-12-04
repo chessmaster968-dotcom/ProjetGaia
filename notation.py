@@ -291,14 +291,19 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                 meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
                                   'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
+    # Les critères restent actifs dans les deux modes. Seule la largeur
+    # des recherches détaillées peut être réduite.
     renoncement_immediat(position,details,notes)
+    if progression: progression('Analyse des menaces adverses…')
+    cibles_accessibles=evaluer_urgence(position, notes)
+    if progression: progression('Comparaison des reports…')
+    comparer(position,details,notes,cibles_accessibles)
+    if progression: progression('Contrôle des opportunités expirantes…')
+    renoncement(position,details,notes,cibles_accessibles)
+    if progression: progression('Comparaison de l’initiative…')
+    comparer_initiative(position,details,notes,rapide=rapide)
     if rapide:
-        diagnostics.append('Notation rapide : paiements échantillonnés, projections d’alliances et comparaisons de passage approfondies omises.')
-    else:
-        cibles_accessibles=evaluer_urgence(position, notes)
-        comparer(position,details,notes,cibles_accessibles)
-        renoncement(position,details,notes,cibles_accessibles)
-        comparer_initiative(position,details,notes)
+        diagnostics.append('Notation rapide : paiements échantillonnés et recherche approfondie bornée ; critères stratégiques actifs.')
     return coups,notes
 
 def ordre_adverse(position):
