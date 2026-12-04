@@ -206,6 +206,34 @@ def estimation_coup(coup,prime_flotte=0):
             +sum(coup['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
 
 
+def estimation_coup_dynamique(position,pid,groupe,coup,modele=None,reserve=None,prime_flotte=0):
+    """Profil candidat de présélection : approximation peu coûteuse.
+    Ne change pas la politique historique ; utilisé pour mesurer les écarts.
+    Valorise les ressources aux marges du même modèle que les états complets.
+    """
+    modele=modele if modele is not None else Evaluation.position(position,pid)
+    reserve=reserve if reserve is not None else Reserve.joueur(position['players'][pid])
+    cr,o,k,q,pw,jetons,_=coup['cout']
+    cout=0.
+    gain=0.
+    for i,(nom,stock,depense) in enumerate(zip(
+        ('credits','minerai','connaissance','qic'),
+        (reserve.credits,reserve.minerai,reserve.connaissance,reserve.qic),(cr,o,k,q))):
+        # Un paiement peut nécessiter des conversions : ne pas éliminer une
+        # action légale simplement parce que le stock direct est insuffisant.
+        cout+=sum(modele.marginale(i,max(0,stock-j-1)) for j in range(depense))
+        gain+=sum(modele.marginale(i,max(0,stock-depense)+j)
+                  for j in range(max(0,coup['gains'].get(nom,0))))
+    valeur=points_coup(coup,modele.manche)+gain-cout-.22*pw-.25*jetons
+    valeur+=.15*modele.multiplicateur*coup.get('charge',0)+.75*coup.get('jetons_i',0)
+    valeur+=modele.revenu_technologie(coup.get('tech'))-modele.revenu_technologie(coup.get('cover'))
+    if groupe=='Académie':
+        valeur+=delta_academie(position,pid,coup)
+    if groupe=='Explorer':
+        valeur+=prime_flotte
+    return valeur
+
+
 def score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flotte):
     """Composition historique de la note d'un paiement, sans arrondi intermédiaire."""
     return immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
