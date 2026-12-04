@@ -12,6 +12,22 @@ on:
 permissions:
   contents: read
 jobs:
+  tests-autonomes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Régressions ciblées sans dépôt externe
+        shell: bash
+        run: |
+          status=0
+          for test in verifier_construction_regles.py verifier_factions.py verifier_recherche_regles.py verifier_artefacts_effets.py verifier_resilience_puissance.py verifier_puissance.py verifier_actions_vaisseaux.py; do
+            echo "::group::$test"
+            timeout 300s python "$test" || { echo "::error::$test : échec ou délai ($?)"; status=1; }
+            echo "::endgroup::"
+          done
+          node verifier_interface.mjs || status=1
+          exit "$status"
   moteur:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -24,6 +40,7 @@ jobs:
           repository: chessmaster968-dotcom/ProjetGaia-positions
           ref: a2b6b212ae437fd72b5dd4f68658c55cc078cc51
           path: .positions
+          token: ${{ secrets.GAIA_POSITIONS_READ_TOKEN || github.token }}
       - name: Tests intégrés (chaque échec reste visible)
         shell: bash
         run: |
@@ -54,6 +71,7 @@ jobs:
           repository: chessmaster968-dotcom/ProjetGaia-positions
           ref: a2b6b212ae437fd72b5dd4f68658c55cc078cc51
           path: .positions
+          token: ${{ secrets.GAIA_POSITIONS_READ_TOKEN || github.token }}
       - name: Comparaison V42 / version courante
         shell: bash
         run: |
@@ -73,6 +91,7 @@ jobs:
           repository: chessmaster968-dotcom/ProjetGaia-positions
           ref: a2b6b212ae437fd72b5dd4f68658c55cc078cc51
           path: .positions
+          token: ${{ secrets.GAIA_POSITIONS_READ_TOKEN || github.token }}
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python verifier_navigateur.py .positions/${{ matrix.export }}
