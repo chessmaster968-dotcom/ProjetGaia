@@ -48,3 +48,48 @@ for path in ('coup61.json','positions_temoin/briconautes_116.json'):
             continue
         familles.setdefault(g,[]).append(round(correction(fin,pid)-avant,4))
     print(path,json.dumps({g:dict(nombre=len(v),minimum=min(v),maximum=max(v)) for g,v in familles.items()},ensure_ascii=False))
+
+# Controlled legal payment transitions: distinguish irreversible loss from
+# temporary Gaia placement, and account for the actual mineral opportunity cost.
+from conversions import Conversions
+from copy import deepcopy
+fixture=json.loads(Path('coup61.json').read_text())
+pid=str(fixture['gamestate']['active_player'])
+for manche in (1,3,5,6):
+    for race in (1,3,5,13,14):
+        p=deepcopy(fixture['players'][pid])
+        p.update(raceId=race,ore=4,gold=10,knowledge=4,qic=2,
+                 power=[0,2,4,2],race5brainstonePos=1 if race==5 else -1)
+        p['buildings']['9']=0
+        moteur=Conversions(p,True)
+        depart=moteur.depart
+        modele=Evaluation(manche,moteur.mult,4,1,0,race=race,institut=True,flotte=True)
+        def valeur(r,candidat):
+            return modele.ressources(r)+(modele.cycle_reconstituable(r.bols,r.minerai)
+                if candidat else modele.cycle(r.bols,r.minerai))
+        def stock(r):
+            b=r.bols
+            return b.i+b.ii+b.iii+b.gaia+int(b.pierre>=0)
+        sacrifice=next(s for nom,s in moteur.transitions(depart) if nom=='sacrifier en bol II')
+        reconstruction=next(s for nom,s in moteur.transitions(depart) if nom=='1 minerai → 1 jeton I')
+        assert stock(sacrifice)==stock(depart)-int(race!=14)
+        assert stock(reconstruction)==stock(depart)+1 and reconstruction.minerai==depart.minerai-1
+        # A paid one-token reconstruction is already among the candidate's
+        # options. With the same placement convention, it cannot create value
+        # from nothing within the enumerated reconstruction horizon.
+        destination='1 minerai → 1 jeton III' if moteur.xenos else '1 minerai → 1 jeton I'
+        reconstruite=next(s for nom,s in moteur.transitions(depart) if nom==destination)
+        assert valeur(reconstruite,True)<=valeur(depart,True)+1e-9
+        cout=(0,0,0,0,0,3,0)
+        satellite=next(moteur.issues(depart,cout))
+        gaia=next(moteur.issues(depart,cout,True))
+        assert stock(satellite)==stock(depart)-3
+        assert stock(gaia)==stock(depart)
+        assert modele.resilience_puissance(gaia.bols)==modele.resilience_puissance(depart.bols)
+        for nom,fin in [('sacrifice',sacrifice),('paiement_satellites',satellite),
+                        ('transfert_gaia',gaia),('reconstruction',reconstruite)]:
+            print('Transition',json.dumps(dict(manche=manche,race=race,action=nom,
+                delta_historique=round(valeur(fin,False)-valeur(depart,False),4),
+                delta_candidat=round(valeur(fin,True)-valeur(depart,True),4),
+                stock=stock(fin)),ensure_ascii=False))
+print('80 transitions contrôlées : sacrifices, satellites, Gaia et reconstruction.')
