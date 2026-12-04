@@ -269,6 +269,34 @@ def valeur_action_academie(joueur, manche):
     return .65*gain*(disponible+sum(.85**i for i in range(1,7-manche)))
 
 
+def delta_academie(position,pid,coup):
+    """Valeur historique d'une construction/utilisation d'académie en notation initiale.
+    Les revenus du premier tour et l'option personnelle sont distincts.
+    Ne pas réintégrer ce delta dans la valeur d'un état déjà simulé.
+    """
+    from actions import variation_revenu
+    joueur=position['players'][pid]
+    manche=position['board']['roundNum']
+    delta=0.0
+    if coup.get('construction'):
+        _,cote=coup['construction']
+        if manche<6:
+            variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
+            delta+=valeur_revenu_reference(variation)
+        if cote==8:
+            futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
+            delta+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+    else:
+        futur={**joueur,'hasUsedAcademyAction':1}
+        delta+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+    return delta
+
+
+def delta_anticipation(continuation,reference,incomplet=False):
+    """Coefficient historique : conservé jusqu'à calibration différentielle."""
+    return 0 if incomplet else 0.65*(continuation-reference)
+
+
 def potentiel_flotte(position,pid,explorer=None,reserve=None):
     """Valeur d'option marginale des accès, sans recherche de coups imbriquée.
     Les gains sont des avantages nets approximatifs, pas les PV bruts des actions.
