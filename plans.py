@@ -3,7 +3,7 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes, penalite_risque_suite
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes, penalite_risque_suite, prolonger_composantes
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -269,7 +269,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             suite=simuler(actif,pid,cloture,True,toutes_suites=toutes_suites)
             if 'plan' not in suite:
                 continue
-            delta={k:v+avant_passage[k]-depart[k] for k,v in suite['composantes'].items()}
+            delta=prolonger_composantes(depart,avant_passage,suite['composantes'])
             score=round(sum(delta.values()),2)
             if meilleur is None or score>meilleur['plan']:
                 meilleur=dict(suite,plan=score,composantes=delta,reponses=reponses+suite['reponses'],
@@ -294,7 +294,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 branche=simuler(actif,pid,fin,False,comparer_passage=True,toutes_suites=toutes_suites)
                 if 'plan' not in branche:
                     continue
-                delta={k:v+avant_passage[k]-depart[k] for k,v in branche['composantes'].items()}
+                delta=prolonger_composantes(depart,avant_passage,branche['composantes'])
                 score=round(sum(delta.values()),2)
                 essais.append(dict(id=trace['id'],coup=label,plan=score,paiement=premier['derniere_action']['paiement'],
                                    signature_suite=sha256(json.dumps(cle,ensure_ascii=False).encode()).hexdigest()))
