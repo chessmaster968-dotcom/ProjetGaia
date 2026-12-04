@@ -99,7 +99,14 @@ if '--cache' in sys.argv:
     horloge=sequences.monotonic
     try:
         sequences.monotonic=lambda:0
-        routes_alliances.cache_clear()
+        import factions
+        from functools import lru_cache
+        import os
+        # Isoler chaque capacité dans un processus de benchmark.
+        capacite=int(os.environ.get('GAIA_CACHE_BENCHMARK','256'))
+        original=factions.routes_alliances
+        routes_alliances=lru_cache(maxsize=capacite)(original.__wrapped__)
+        factions.routes_alliances=routes_alliances
         reference=None
         for nom in ('froid','chaud','chaud_2'):
             avant_cache=routes_alliances.cache_info()
@@ -114,12 +121,13 @@ if '--cache' in sys.argv:
                 reference=resultat
             else:
                 assert reference==resultat, 'Résultats différents selon état du cache'
-            print('Benchmark cache',nom,round(duree,3),'s',
+            print('Benchmark cache',capacite,nom,round(duree,3),'s',
                   'hits',apres_cache.hits-avant_cache.hits,
                   'misses',apres_cache.misses-avant_cache.misses,
                   'taille',apres_cache.currsize,'transitions',diagnostic,flush=True)
     finally:
         sequences.monotonic=horloge
+        factions.routes_alliances=original
     sys.exit(0)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
