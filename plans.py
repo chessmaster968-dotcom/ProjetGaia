@@ -9,7 +9,7 @@ from puissance import Bols
 from analyse import analyze
 from boosters import BOOST
 from notation import ordre_adverse, statut_adverse
-from report import prochaine_manche, resoudre_gaia
+from report import prochaine_manche, resoudre_gaia, gain_bricolage_expirant
 from sequences import appliquer, diversifier, diversifier_plans
 
 LARGEUR = 8
@@ -88,6 +88,10 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
     analyze(actif,effets)
     if filtre:
         effets={cle:e for cle,e in effets.items() if filtre(e)}
+    # Un gain gratuit et irrévocable doit être examiné avant de recommander le passage.
+    protege=bool(gain_bricolage_expirant(actif,pid))
+    brico=[(cle,e) for cle,e in effets.items() if cle[0]=='Bricolage' and e.get('gains') and not any(e['cout'])]
+    protege=protege and bool(brico)
     def estimation(item):
         e=item[1]
         cr,o,k,q,pw,jetons,_=e['cout']
@@ -99,6 +103,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
     essais={(g,l):e for g,l,e in choix}
     essais.update((cle,e) for cle,e in tries if e['passe'])
+    essais.update(brico)
     if cibles:
         contestes=((g,l,e) for (g,l),e in tries if any(c in cibles for c in e['conflits']))
         essais.update(((g,l),e) for g,l,e in diversifier(contestes,3))
@@ -118,6 +123,9 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
         score=evaluation(suivant,pid)
         if alternatives is not None:
             alternatives.append((score,suivant,g+' · '+l))
+        # Le passage reste légal mais ne peut être retenu à la place du gain gratuit.
+        if protege and e['passe']:
+            continue
         if meilleur is None or score>meilleur[0]:
             meilleur=(score,suivant,g+' · '+l)
     return meilleur
@@ -399,6 +407,12 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
 
     lignes=[]
     selection=sorted(effets,key=priorite,reverse=True)
+    protege=bool(gain_bricolage_expirant(position,pid))
+    brico=next((cle for cle in selection if cle[0]=='Bricolage' and effets[cle].get('gains') and not any(effets[cle]['cout'])),None)
+    protege=protege and brico is not None
+    if protege:
+        selection.remove(brico)
+        selection.insert(0,brico)
     if borne and not toutes_suites:
         signatures=set()
         distincts=[]
@@ -434,15 +448,19 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         e=effets[g,l]
         apres,plan=comparer_paiements(g,e)
         ligne=dict(groupe=g,coup=l,id=identifiant(g,e),transition=apres.get('derniere_action') if apres else None,**plan)
+        if protege and e['passe']:
+            ligne['passage_deconseille']=True
         lignes.append(ligne)
         if signaler:
             signaler(ligne,len(lignes),total)
-    meilleure_note=max((l['plan'] for l in lignes if 'plan' in l),default=None)
+    meilleure_note=max((l['plan'] for l in lignes if 'plan' in l and not l.get('passage_deconseille')),default=None)
     comparer_passage=any(l.get('plan')==meilleure_note and 'plan' in l and effets[l['groupe'],l['coup']]['passe']
                          for l in lignes)
-    if comparer_passage and not borne:
+    if comparer_passage and not expire():
         cache.clear()
         for ligne in lignes:
+            if expire():
+                break
             if 'plan' not in ligne:
                 continue
             ligne['horizon_passage']=True
@@ -463,7 +481,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             g=ligne['groupe']
             if 'plan' not in ligne or g in familles or g=='Passer':
                 continue
-            if len(familles)>=6:
+            if expire() or len(familles)>=(2 if borne else 6):
                 break
             familles.add(g)
             e=effets[g,ligne['coup']]
@@ -472,7 +490,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             if signaler:
                 signaler(ligne,len(lignes)-1,len(lignes))
     for ligne in lignes:
-        if borne:
+        if expire():
             break
         e=effets[ligne['groupe'],ligne['coup']]
         if ligne['transition'] and e['alliance'] and e['cout'][5]:
@@ -480,12 +498,12 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             b=Bols.joueur(apres['players'][pid])
             modele=Evaluation.position(apres,pid)
             ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
-    if not borne:
+    if not expire():
         comparer_report(position,pid,effets,lignes,toutes_suites)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
     for r in classes:
-        if borne:
+        if expire():
             break
         if len(explores)>=3 or classes[0]['plan']-r['plan']>2:
             break
@@ -508,7 +526,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             pire=min(variantes,key=lambda v:v['plan'])
             if pire['plan']!=r['plan'] or pire['suite']!=r['suite']:
                 r['alternative']=pire
-    if signaler and lignes and not borne:
+    if signaler and lignes:
         for ligne in lignes[:-1]:
             if comparer_passage or 'puissance_alliance' in ligne or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
                 signaler(ligne,len(lignes)-1,len(effets))
