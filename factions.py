@@ -268,12 +268,18 @@ def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafon
 
 
 @lru_cache(maxsize=128)
+def voisinage_alliances(allowed):
+    """Adjacences invariantes lorsqu'une case libre devient un bâtiment."""
+    return {key: frozenset((key[0]+dq,key[1]+dr) for dq,dr in VOISINS) & allowed
+            for key in allowed}
+
+
+@lru_cache(maxsize=128)
 def geometrie_alliances(pieces_coords, space, existing):
     """Topologie partagée entre budgets de satellites et puissances différentes."""
     pieces = frozenset(pieces_coords)
     allowed = space | pieces | existing
-    neighbors = {key: frozenset((key[0]+dq,key[1]+dr) for dq,dr in VOISINS) & allowed
-                 for key in allowed}
+    neighbors = voisinage_alliances(allowed)
     composantes = {}
     for key in pieces:
         if key in composantes:
