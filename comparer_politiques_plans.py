@@ -69,7 +69,23 @@ def mesurer(position, largeur=10, passages=False):
             'score':meilleur[p]['plan'],'suite':meilleur[p]['suite'],
             'temps_s':round(sum(l[p]['temps_s'] for l in lignes),6),
             'simulables':sum(l[p]['plan'] is not None for l in lignes)}
-    return {'premiers_coups':len(lignes),'comparables':len(communs),
+    # Ne pas comparer directement des horizons différents : isoler le passage.
+    par_horizon={}
+    for nom,terminal in (('manche_courante',False),('passage',True)):
+        sous=[l for l in lignes if (l['groupe']=='Passer')==terminal]
+        valides=[l for l in sous if all(l[p]['plan'] is not None for p in ('historique','dynamique'))]
+        par_horizon[nom]={'examines':len(sous),'comparables':len(valides),
+            'non_comparables':len(sous)-len(valides),
+            'scores_differents':sum(l['historique']['plan']!=l['dynamique']['plan'] for l in valides),
+            'suites_differentes':sum(l['historique']['suite']!=l['dynamique']['suite'] for l in valides),
+            'reponses_differentes':sum(l['historique']['reponses']!=l['dynamique']['reponses'] for l in valides)}
+        for p in ('historique','dynamique'):
+            par_horizon[nom][p]={'simulables':sum(l[p]['plan'] is not None for l in sous),
+                'temps_s':round(sum(l[p]['temps_s'] for l in sous),6),
+                'meilleur_score':max((l[p]['plan'] for l in valides),default=None)}
+    if passages and not protege and not par_horizon['passage']['examines']:
+        raise ValueError('Aucun passage examiné malgré le mode passages')
+    return {'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
             'suites_differentes':sum(l['historique']['suite']!=l['dynamique']['suite'] for l in communs),
             'reponses_differentes':sum(l['historique']['reponses']!=l['dynamique']['reponses'] for l in communs),
             'bilan':bilan,'lignes':lignes}
