@@ -19,3 +19,11 @@ assert replace(e, multiplicateur=2).resilience_puissance(Bols(0, 4, 0, 0)) == 0
 assert v(Bols(0, 4, 0, 0, 0)) == 0
 assert e.cycle(Bols(0, 4, 0, 0)) < e.cycle(b)
 print('Power resilience regression OK:', loss)
+
+# Strictly decreasing strategic penalty on every round, for each deficit.
+for stock in range(7):
+    bols=Bols(0, stock, 0, 0)
+    penalties=[-replace(e, manche=m).resilience_puissance(bols) for m in range(1,7)]
+    assert all(a>b for a,b in zip(penalties,penalties[1:])), penalties
+    assert penalties[-1]==0
+print('Strategic horizon: strict decrease for all 7 deficit levels.')
