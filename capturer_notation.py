@@ -4,6 +4,7 @@ Ne pas importer ce module depuis le moteur : c'est un outil de validation.
 import json
 import sys
 from pathlib import Path
+from dataclasses import fields, is_dataclass
 from bga import lire_phase
 from notation import noter
 from evaluation import composantes
@@ -11,6 +12,8 @@ from plans import jouer, meilleure_action, simuler
 from actions import identifiant
 
 def canonique(obj):
+    if is_dataclass(obj) and not isinstance(obj,type):
+        return {'__type__':type(obj).__name__, **{f.name:canonique(getattr(obj,f.name)) for f in fields(obj)}}
     if isinstance(obj,dict):
         return {str(k):canonique(v) for k,v in obj.items()}
     if isinstance(obj,(set,frozenset)):
