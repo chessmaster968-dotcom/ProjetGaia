@@ -14,7 +14,7 @@ from plans import jouer, simuler
 from actions import decision_strategique
 from report import gain_bricolage_expirant
 
-def mesurer(position, largeur=10):
+def mesurer(position, largeur=10, passages=False):
     position=lire_phase(position)
     pid=str(position['gamestate']['active_player'])
     effets={}
@@ -41,6 +41,8 @@ def mesurer(position, largeur=10):
         if not any(g==famille for g,l in choix):
             cle=next((c for c in sorted(effets,key=priorite,reverse=True) if c[0]==famille and not effets[c]['passe']),None)
             if cle: choix.append(cle)
+    if passages:
+        choix.extend(c for c in sorted(effets,key=priorite,reverse=True) if effets[c]['passe'] and not protege)
     lignes=[]
     for g,l in choix:
         e=effets[g,l]
@@ -50,7 +52,7 @@ def mesurer(position, largeur=10):
             # Fresh independent input for each policy, identical first payment.
             d=deepcopy(position)
             premier=jouer(d,g,e)
-            plan=simuler(d,pid,premier,False,politique=politique) if premier else {'raison':'Premier coup non simulable'}
+            plan=simuler(d,pid,premier,e['passe'],politique=politique) if premier else {'raison':'Premier coup non simulable'}
             ligne[politique]={'plan':plan.get('plan'),'suite':plan.get('suite'),
                 'risque':plan.get('risque_suite',{}).get('penalite',0),
                 'couverture':plan.get('couverture_suite'),
@@ -77,8 +79,9 @@ if __name__=='__main__':
     p.add_argument('position',type=Path)
     p.add_argument('--largeur',type=int,default=10)
     p.add_argument('--detail-public',action='store_true')
+    p.add_argument('--passages',action='store_true')
     a=p.parse_args()
-    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur)
+    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur,a.passages)
     if not a.detail_public:
         resultat.pop('lignes')
         for v in resultat['bilan'].values():
