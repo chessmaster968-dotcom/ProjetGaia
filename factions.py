@@ -353,13 +353,22 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     # atteignables depuis AU MOINS une case de l'état. Un bit par bâtiment
     # évite de refaire une boucle sur chaque bâtiment pour chaque état.
     powers = tuple(pieces.values())
+    # Chaque bâtiment devient accessible à partir d'une distance minimale.
+    # Construire une fois les événements, puis les masques cumulatifs.
+    # Même borne à chaque budget, sans rescanner toutes les distances.
     atteignables = []
-    for restant in range(maximum+1):
-        atteignables.append({
-            node: sum(1 << i for i, couts in enumerate(distances.values())
-                      if couts.get(node, maximum+1) <= restant)
-            for node in allowed
-        })
+    evenements = [dict() for _ in range(maximum+1)]
+    for i, couts in enumerate(distances.values()):
+        bit = 1 << i
+        for node, d in couts.items():
+            if node in allowed and 0 <= d <= maximum:
+                ev = evenements[d]
+                ev[node] = ev.get(node, 0) | bit
+    courants = dict.fromkeys(allowed, 0)
+    for ev in evenements:
+        for node, masque in ev.items():
+            courants[node] |= masque
+        atteignables.append(courants.copy())
 
     @lru_cache(maxsize=4096)
     def puissance_masque(mask):
