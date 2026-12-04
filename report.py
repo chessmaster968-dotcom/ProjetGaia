@@ -8,7 +8,7 @@ from factions import a_passe, conversions_gaia_terraniens, institute, qic_income
 from objectifs import compteurs, EFFETS, gains_technologie
 from puissance import Bols, revenus
 from sequences import appliquer, valeur
-from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_renoncement, estimation_initiative
+from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_renoncement, estimation_initiative, penalite_renoncement
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
@@ -281,9 +281,6 @@ def cle_expiration(groupe,coup,manche):
     if manche==6:
         return ('fin',groupe)
     return None
-
-def penalite_renoncement(valeur, deja_compte=0):
-    return round(max(0,valeur-max(0,deja_compte)),2)
 
 def potentiel_anneau(position,pid,coup):
     """Petit proxy de potentiel structurel non réalisé, pas des PV acquis."""
