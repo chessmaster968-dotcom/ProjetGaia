@@ -5,7 +5,7 @@ from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
 from evaluation import (Evaluation, potentiel_flotte, poids_objectifs,
-                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation)
+                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation, prime_urgence)
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
 
@@ -370,7 +370,7 @@ def evaluer_urgence(position, notes):
             note['menaces']=[dict(joueur=j,nature=n,cible=str(c),coup=l,direct=d)
                              for (_,j,l,d),(n,c) in risques]
             secours = repli((nature,cible))
-            urgence = round(min(4,max(0,note['score']-max(0,secours))*poids*0.5),2)
+            urgence = prime_urgence(note['score'],secours,poids)
             note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
                         menace={'joueur':joueur,'nature':nature,'cible':str(cible),
                                 'coup':label,'direct':direct})
