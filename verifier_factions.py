@@ -250,3 +250,47 @@ for institut_restant in (0,'0',1,'1'):
     assert j['power']==[0,2,5,3] and p['power']==[4,2,1,3]
     assert (j['gold'],j['ore'],j['knowledge'],j['qic']) in (
         [(30,15,15,0),(29,14,15,1)] if int(institut_restant)==0 else [(29,14,15,0)])
+
+
+# R-179 : la pose d'un anneau ne peut pas rejouer une offre devenue illégale.
+d,p=position(17)
+p['buildings']['9']=0
+p['hasUsedPiAction']=0
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+offre=next(e for (g,_),e in effets.items() if g=='Institut Moweyds')
+q,r=map(str,offre['anneau'])
+def personnel(etat):
+    return next(b for b in etat['map'][q][r]['buildings']
+                if str(b['playerId'])=='1' and b['buildingId']>=4)
+avant=deepcopy(d)
+suite,_=appliquer(d,'Institut Moweyds',offre)
+assert personnel(suite)['hasRing'] and suite['players']['1']['hasUsedPiAction']
+assert structure_power(p,d['map'][q][r],personnel(suite))==structure_power(p,d['map'][q][r],personnel(d))+2
+assert d==avant
+for motif in ('deja_equipe','sans_batiment','sans_institut','autre_faction','six_anneaux','deja_utilise','sans_extension'):
+    invalide=deepcopy(d)
+    j=invalide['players']['1']
+    case=invalide['map'][q][r]
+    if motif=='deja_equipe':
+        personnel(invalide)['hasRing']=1
+    elif motif=='sans_batiment':
+        case['buildings']=[b for b in case['buildings'] if str(b['playerId'])!='1']
+    elif motif=='sans_institut':
+        j['buildings']['9']=1
+    elif motif=='autre_faction':
+        j['raceId']=1
+    elif motif=='six_anneaux':
+        cases=[h for row in invalide['map'].values() for h in row.values()
+               if h is not case and h['planetType'] and not h['buildings']][:6]
+        assert len(cases)==6
+        for h in cases:
+            h['buildings']=[{'playerId':1,'buildingId':4,'isPartOfFed':0,'hasRing':1}]
+    elif motif=='deja_utilise':
+        j['hasUsedPiAction']=1
+    else:
+        invalide['board']['config']['lostFleet']=False
+    avant=deepcopy(invalide)
+    assert appliquer(invalide,'Institut Moweyds',offre) is None,motif
+    assert invalide==avant,motif
+print('R-179 : pose valide, puissance +2, 7 rejets et immutabilité.')
