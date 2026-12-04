@@ -107,6 +107,7 @@ if '--cache' in sys.argv:
         original=factions.routes_alliances
         routes_alliances=lru_cache(maxsize=capacite)(original.__wrapped__)
         factions.routes_alliances=routes_alliances
+        import resource
         reference=None
         for nom in ('froid','chaud','chaud_2'):
             avant_cache=routes_alliances.cache_info()
@@ -124,7 +125,8 @@ if '--cache' in sys.argv:
             print('Benchmark cache',capacite,nom,round(duree,3),'s',
                   'hits',apres_cache.hits-avant_cache.hits,
                   'misses',apres_cache.misses-avant_cache.misses,
-                  'taille',apres_cache.currsize,'transitions',diagnostic,flush=True)
+                  'taille',apres_cache.currsize,'transitions',diagnostic,
+                  'rss_pic_mio',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,2),flush=True)
     finally:
         sequences.monotonic=horloge
         factions.routes_alliances=original
