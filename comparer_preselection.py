@@ -45,6 +45,13 @@ def mesurer(position):
         debut=perf_counter()
         tris[nom]=sorted(effets.items(),key=lambda item:fonction(*item),reverse=True)
         temps[nom]=perf_counter()-debut
+    # Fusion des rangs (et non des scores, dont les échelles diffèrent).
+    debut=perf_counter()
+    rangs={nom:{cle:i for i,(cle,_) in enumerate(tri)} for nom,tri in tris.items()}
+    tris['hybride']=sorted(effets.items(),key=lambda item:(
+        rangs['historique'][item[0]]+rangs['dynamique'][item[0]],
+        min(rangs['historique'][item[0]],rangs['dynamique'][item[0]])))
+    temps['hybride']=temps['historique']+temps['dynamique']+perf_counter()-debut
     debut=perf_counter()
     oracle={}
     for cle,e in effets.items():
