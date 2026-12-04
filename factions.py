@@ -521,7 +521,8 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         nouveau = connected | closures[bit]
                         # Union associative : le bord ne dépend pas du trajet
                         # qui a conduit à cet ensemble de cases.
-                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        if nouveau not in following:
+                            following[nouveau] = bord | bords_fermetures[bit]
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:
