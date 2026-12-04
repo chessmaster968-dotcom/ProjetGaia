@@ -30,7 +30,13 @@ def mesurer(position):
     h,d=({(c['groupe'],c['coup']):c for c in sorties[p]['coups']} for p in ('historique','variantes'))
     communs=[k for k in h.keys() & d.keys() if 'priorite' in h[k] and 'priorite' in d[k]]
     differences=[round(d[k]['priorite']-h[k]['priorite'],2) for k in communs]
-    return {'historiques_notes':sum('priorite' in c for c in h.values()),
+    anomalies=[]
+    for k in communs:
+        delta=round(d[k]['priorite']-h[k]['priorite'],2)
+        if abs(delta)>=5:
+            anomalies.append(dict(groupe=k[0],coup=k[1],delta=delta,
+                historique=h[k],variante=d[k]))
+    return {'anomalies':anomalies,'historiques_notes':sum('priorite' in c for c in h.values()),
             'variantes_notees':sum('priorite' in c for c in d.values()),
             'nouveaux_plans':sum('priorite' in c and 'priorite' not in h.get(k,{}) for k,c in d.items()),
             'plans_historiques_perdus':sum('priorite' in c and 'priorite' not in d.get(k,{}) for k,c in h.items()),
