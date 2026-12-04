@@ -4,7 +4,8 @@ from functools import lru_cache
 from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
-from evaluation import Evaluation
+from evaluation import Evaluation, valeur_action_academie
+from actions import variation_revenu
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
 
@@ -236,6 +237,19 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
         if progression and (index==1 or index%5==0):
             progression(f'Notation initiale : {index}/{len(details)}')
         reference,reference_label = (0,'') if rapide else suite(depart,coup,reference=True)
+        valeur_academie=0.0
+        if cle[0]=='Académie':
+            if coup.get('construction'):
+                _,cote=coup['construction']
+                if manche<6:
+                    variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
+                    valeur_academie+=sum(v*c for v,c in zip(variation[:4],(.3,.75,.8,1.1)))
+                if cote==8:
+                    futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
+                    valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+            else:
+                futur={**joueur,'hasUsedAcademyAction':1}
+                valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
         meilleur = None
         for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],2 if rapide else 6,coup['pierre_gaia']):
             apres = effets(paye,coup)
@@ -246,11 +260,11 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
             delta = valeur(apres)-valeur(depart)
             delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
             revenu = estimation.revenu_technologie(coup['tech'])-estimation.revenu_technologie(coup['cover'])
-            score = immediate+delta+delta_suite+revenu
+            score = immediate+delta+delta_suite+revenu+valeur_academie
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
                 credits_retenus = apres.credits
-                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'pv':coup['pv'], 'detail_pv':coup.get('detail_pv',{}), 'pv_fin':coup['pv_fin'], 'correction_distance':coup.get('correction_distance',0), 'projection_distance':coup.get('projection_distance'),
+                meilleur = {'score':round(score,2),'revenu_tech':round(revenu,2), 'valeur_academie':round(valeur_academie,2), 'pv':coup['pv'], 'detail_pv':coup.get('detail_pv',{}), 'pv_fin':coup['pv_fin'], 'correction_distance':coup.get('correction_distance',0), 'projection_distance':coup.get('projection_distance'),
                            'recherche':coup['recherche'], 'ressources':round(estimation.ressources(apres)-estimation.ressources(depart),2),
                            'ressources_reference':round(estimation.ressources_reference(apres)-estimation.ressources_reference(depart),2),
                            'correction_ressources':round(estimation.correction_ressources(depart,apres),2),
