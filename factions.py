@@ -466,16 +466,6 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         bords_fermetures = {bit: union_voisins(mask) for bit, mask in closures.items()}
 
         @lru_cache(maxsize=4096)
-        def extensions(cibles):
-            """Décomposer une frontière récurrente une seule fois."""
-            resultat = []
-            while cibles:
-                bit = cibles & -cibles
-                resultat.append((closures[bit], bords_fermetures[bit]))
-                cibles ^= bit
-            return tuple(resultat)
-
-        @lru_cache(maxsize=4096)
         def puissance_groupe(groupe):
             total = 0
             while groupe:
@@ -511,10 +501,13 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                     if potentiel < threshold:
                         continue
                     targets = bord & masque_espace & ~connected
-                    for fermeture, bord_fermeture in extensions(targets):
-                        nouveau = connected | fermeture
-                        # Même ordre d'insertion et même bord que la version historique.
-                        following.setdefault(nouveau, bord | bord_fermeture)
+                    while targets:
+                        bit = targets & -targets
+                        nouveau = connected | closures[bit]
+                        # Union associative : le bord ne dépend pas du trajet
+                        # qui a conduit à cet ensemble de cases.
+                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        targets ^= bit
             if len(following) > plafond:
                 if limite is None:
                     limite = cost
