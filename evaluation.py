@@ -197,6 +197,76 @@ def valeur_action_academie(joueur, manche):
     return .65*gain*(disponible+sum(.85**i for i in range(1,7-manche)))
 
 
+def potentiel_flotte(position,pid,explorer=None,reserve=None):
+    """Valeur d'option marginale des accès, sans recherche de coups imbriquée.
+    Les gains sont des avantages nets approximatifs, pas les PV bruts des actions.
+    explorer permet une projection légère avant de construire l'état complet.
+    """
+    board=position['board']
+    flotte=board.get('lostFleet') or {}
+    if not board.get('config',{}).get('lostFleet'):
+        return 0.0
+    p=position['players'][pid]
+    manche=board['roundNum']
+    if manche>=6:
+        return 0.0
+    r=reserve if reserve is not None else Reserve.joueur(p)
+    inc=(position.get('income') or {}).get(pid) or [0,0,0,0]
+    horizon=sum(.85**i for i in range(6-manche))
+    qic=min(1.,.35+.20*r.qic+.15*inc[3])
+    if not qic_income(p):
+        qic*=.55
+    puissance=min(1.,.35+.10*(r.bols.iii+r.bols.ii//2)+.10*sum(inc[4] if len(inc)>4 else ()))
+    science=min(1.,.4+.12*r.connaissance+.10*inc[2])
+    minerai=min(1.,.4+.12*r.minerai+.10*inc[1])
+    credit=min(1.,.4+.06*r.credits+.05*inc[0])
+    _,metrics=compteurs(position,pid)
+    standard=len({int(t.get('techId',0)) for t in p['techs'] if 1<=int(t.get('techId',0))<=9}
+                 | {int(t.get('coveredTechId') or 0) for t in p['techs'] if 1<=int(t.get('coveredTechId') or 0)<=9})
+    held={int(t.get('techId',0)) for t in p['techs']} | {int(t.get('coveredTechId') or 0) for t in p['techs']}
+    vus=0
+    valeur=0.
+    for ship in flotte.get('ships',[]):
+        type_=int(ship['type'])
+        occupants=list(map(str,ship.get('playerIds',[])))
+        if pid not in occupants and explorer!=type_:
+            continue
+        vus+=1
+        concurrents=len(set(occupants)-{pid})
+        partage=1/(1+.40*concurrents)
+        actions=board.get('usedActions',[])
+        def dispo(i):
+            # Une action prise aujourd'hui reste disponible aux manches futures.
+            return 1. if i<len(actions) and not actions[i] else .55
+        if type_==18:
+            recurrent=.85*science*dispo(37)+1.15*qic*bool(p['fedTiles'])*dispo(30)
+        elif type_==16:
+            recurrent=(.75+.22*min(5,standard))*qic*dispo(31)+1.05*minerai*dispo(35)
+            recurrent+=.65*puissance*bool(p.get('numAvailGaiaformers') or p['research'][4]<4)*dispo(38)
+        elif type_==15:
+            recurrent=1.35*science*puissance*dispo(41)+(.55+.16*min(7,metrics['types']))*qic*dispo(32)+.8*credit*dispo(36)
+        elif type_==17:
+            recurrent=1.40*qic*dispo(34)+1.05*puissance*minerai*dispo(40)+.45*science*dispo(33)
+        else:
+            continue
+        # Récompenses ponctuelles : uniquement si encore disponibles.
+        ponctuel=.65 if ship.get('availFedTokenId') else 0.
+        tech=ship.get('availTech')
+        if tech and int(tech) not in held:
+            ponctuel+=1.15
+        if type_==18:
+            artefacts=set(map(int,filter(None,ship.get('availArtifacts',[]))))-set(map(int,p.get('artifacts',[])))
+            if artefacts:
+                stock=r.bols.i+r.bols.ii+r.bols.iii
+                faisabilite=min(1.,.25+.08*stock+.08*r.minerai)
+                ponctuel+=faisabilite*(1.15+.35*min(3,len(artefacts))+.45*bool(artefacts & {12,13})*(6-manche)/5)
+        valeur+=partage*(horizon*recurrent+ponctuel*min(1.,(6-manche)/2))
+    if flotte.get('scoreBoard') and board.get('advTechs',[0]*7)[-1] and vus:
+        # Accès progressif au seuil des trois navettes, pas la valeur brute de la tuile.
+        valeur+=min(vus,3)*.35*min(1.,(6-manche)/2)
+    return valeur
+
+
 def valeur(position, pid, objectifs_arretes=None):
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
@@ -222,7 +292,7 @@ def valeur(position, pid, objectifs_arretes=None):
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
     return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
-            +(valeur_action_academie(joueur,manche) if objectifs_arretes is None else 0))
+            +(valeur_action_academie(joueur,manche)+potentiel_flotte(position,pid) if objectifs_arretes is None else 0))
 
 
 def composantes(etat,pid,objectifs_arretes=None):
