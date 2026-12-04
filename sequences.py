@@ -755,6 +755,13 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                         score = max(score,priorite)
                     resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)
                 if comparer_paiements:
+                    if plan:
+                        avant_detail=valeur(position,pid)
+                        apres_detail=valeur(apres,pid)
+                        resultat['diagnostic_score']={
+                            'delta_premier':list(b-a for a,b in zip(avant_detail,apres_detail)),
+                            'suite_attendue':attendu,'reference':reference_commune[0] if reference_commune else 0,
+                            'ajustement':ajustement,'score_brut':total}
                     resultat['indice_paiement']=indice
                     resultat['paiement']=list(essai[1])
                 if meilleur_resultat is None or resultat.get('priorite',float('-inf'))>meilleur_resultat.get('priorite',float('-inf')):
