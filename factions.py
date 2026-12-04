@@ -293,6 +293,26 @@ def geometrie_alliances(pieces_coords, space, existing):
     return allowed, neighbors, fermetures
 
 
+@lru_cache(maxsize=256)
+def distances_alliances(pieces_coords, space, existing):
+    """Distances 0/1 exactes, indépendantes du budget et de la puissance."""
+    _, neighbors, _ = geometrie_alliances(pieces_coords, space, existing)
+    distances = {}
+    for destination in pieces_coords:
+        couts = {destination: 0}
+        file = deque([destination])
+        while file:
+            noeud = file.popleft()
+            cout_noeud = int(noeud in space)
+            distance_suivante = couts[noeud] + cout_noeud
+            for voisin in neighbors[noeud]:
+                if distance_suivante < couts.get(voisin, float('inf')):
+                    couts[voisin] = distance_suivante
+                    (file.append if cout_noeud else file.appendleft)(voisin)
+        distances[destination] = couts
+    return distances
+
+
 def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
     pieces = dict(puissances)
     extension_ivits = bool(existing)
@@ -320,20 +340,12 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
 
     # Distance en nouveaux satellites vers chaque bâtiment. Les bâtiments traversés
     # sont gratuits, ce qui donne une borne optimiste pour écarter les branches.
-    distances = {}
-    for destination in pieces:
-        distances[destination] = {destination: 0}
-        file = deque([destination])
-        while file:
-            noeud = file.popleft()
-            cout_noeud = int(noeud in space)
-            distance_suivante = distances[destination][noeud] + cout_noeud
-            for voisin in neighbors[noeud]:
-                if distance_suivante < distances[destination].get(voisin, maximum+1):
-                    distances[destination][voisin] = distance_suivante
-                    (file.append if cout_noeud else file.appendleft)(voisin)
-
-    if cible is not None and any(not (cible | existing)<=couts.keys() for couts in distances.values()):
+    distances_completes = distances_alliances(frozenset(pieces),frozenset(space),frozenset(existing))
+    # Préserver l'ordre des puissances et la sémantique de la borne historique.
+    distances = {destination: distances_completes[destination] for destination in pieces}
+    if cible is not None and any(
+            any(couts.get(node, maximum+1)>maximum for node in cible | existing)
+            for couts in distances.values()):
         return (),None
 
     # Même borne optimiste que précédemment : union des bâtiments
