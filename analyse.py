@@ -16,7 +16,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance
+from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
@@ -105,6 +105,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     objectif_distance=next((o for o in objectifs_avant if o['id']==8),None)
     scenarios=scenarios_distance(d,objectif_distance['compteurs']) if objectif_distance else []
     moyenne_distance = valeur_distance(scenarios, pid) if scenarios else 0
+    prime_distance_avant = prime_distance_securisee(d,pid) if scenarios else 0
     objectifs_cache={}
     carte_par_coord={(h['q'],h['r']):h for h in cells}
     coord_institut=next(((h['q'],h['r']) for h,b in owned if b==9),None)
@@ -161,7 +162,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 distribution=distribution_distance({**d,'map':carte},pid)
                 moyenne_apres=valeur_distance({**scenarios,pid:distribution},pid)
                 projection_distance=(round(moyenne_distance,2),round(moyenne_apres,2))
-                correction_distance=round(moyenne_apres-moyenne_distance-points,4)
+                prime_apres=prime_distance_securisee({**d,'map':carte},pid)
+                correction_distance=round(moyenne_apres-moyenne_distance-points+prime_apres-prime_distance_avant,4)
         texte=' · Objectifs finaux : '+', '.join(effets) if effets else ''
         objectifs_cache[cle]=(texte,total,correction_distance,projection_distance)
         return objectifs_cache[cle]
