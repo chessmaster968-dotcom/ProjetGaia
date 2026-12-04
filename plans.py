@@ -154,17 +154,24 @@ def nouvelle_manche(etat,ordre):
 
 
 def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False):
+    etats_reponses=[]
     etat=premier
     reponses=[]
     autres=[j for j,_ in ordre_adverse(activer(position,pid))]
     def repondre(j):
         nonlocal etat
+        etats_reponses.append((j,etat))
         if variante is not None and len(reponses)==variante['index']:
             choix=[]
-            action=meilleure_action(etat,j)
             cibles=variante['cibles']
-            meilleure_action(etat,j,alternatives=choix,cibles=cibles)
-            if action:
+            if variante.get('forcee'):
+                action=meilleure_action(etat,j,filtre=lambda e:any(k in cibles for k in e['conflits']),toutes=True)
+                if action is None:
+                    return False
+                variante.update(joueur=j,coup=action[2])
+            else:
+                action=meilleure_action(etat,j,alternatives=choix,cibles=cibles)
+            if action and not variante.get('forcee'):
                 candidats=[c for c in choix if cle_transition(c[1],c[2])!=cle_transition(action[1],action[2])
                            and action[0]-c[0]<=1]
                 if not candidats:
@@ -308,7 +315,36 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
     _,fin,label=suite
-    return dict(bilan(fin,label),couverture_suite=couverture)
+    resultat=dict(bilan(fin,label),couverture_suite=couverture)
+    # Contrôle obligatoire sur chaque plan à deux coups, avant publication.
+    # Les branches forcées ne se réexplorent pas elles-mêmes.
+    cibles=tuple(k for k in (fin.get('derniere_action') or {}).get('conflits',())
+                 if k[0] in ('action','artefact','planète','technologie avancée','niveau 5'))
+    if variante is None and cibles and 'plan' in resultat:
+        risques=[]
+        for i,(j,avant) in enumerate(etats_reponses):
+            if avant['board']['roundNum']!=fin['board']['roundNum']:
+                continue
+            # Génération légère : vérifier accès réel, paiement et cible à cet instant.
+            menaces={}
+            analyze(activer(avant,j),menaces,ignorer_alliances=True)
+            if not any(any(k in cibles for k in e['conflits']) for e in menaces.values()):
+                continue
+            scenario={'index':i,'cibles':cibles,'forcee':True}
+            autre=simuler(position,pid,premier,terminal,filtre_suite=filtre_suite,
+                          variante=scenario,toutes_suites=toutes_suites)
+            if 'plan' in autre and 'joueur' in scenario:
+                risques.append(dict(plan=autre['plan'],suite=autre['suite'],
+                    coup=scenario['coup'],joueur=avant['players'][j].get('name') or j))
+        if risques:
+            pire=min(risques,key=lambda r:r['plan'])
+            brut=resultat['plan']
+            perte=max(0.,brut-pire['plan'])
+            penalite=round(.5*perte,2)
+            resultat.update(plan=round(brut-penalite,2),plan_sans_risque=brut,
+                risque_suite=dict(pire,perte=round(perte,2),penalite=penalite,scenarios=len(risques)))
+            resultat['composantes']['risque_adverse']=-penalite
+    return resultat
 
 
 def comparer_report(position,pid,effets,lignes,toutes_suites=False):
