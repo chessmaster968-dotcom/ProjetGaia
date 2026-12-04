@@ -4,7 +4,8 @@ from functools import lru_cache
 from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
-from evaluation import Evaluation, valeur_action_academie, potentiel_flotte, poids_objectifs, points_coup, score_initial
+from evaluation import (Evaluation, valeur_action_academie, potentiel_flotte, poids_objectifs,
+                        points_coup, score_initial, valeur_revenu_reference, estimation_urgence)
 from actions import variation_revenu
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
@@ -247,7 +248,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                 _,cote=coup['construction']
                 if manche<6:
                     variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
-                    valeur_academie+=sum(v*c for v,c in zip(variation[:4],(.3,.75,.8,1.1)))
+                    valeur_academie+=valeur_revenu_reference(variation)
                 if cote==8:
                     futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
                     valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
@@ -347,10 +348,7 @@ def evaluer_urgence(position, notes):
                 if coup['passe']:
                     continue
                 cibles_accessibles.update(coup['conflits'])
-                c,o,k,q,pw,tokens,_ = coup['cout']
-                cout = 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-                valeur = (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
-                          + 0.4*sum(coup['gains'].values()))
+                valeur = estimation_urgence(coup)
                 rang.append((label,coup,valeur,preparation=='direct'))
         rang.sort(key=lambda option: -option[2])
         if not rang:
