@@ -1,5 +1,5 @@
 {
-  "version": 38,
+  "version": 39,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -18,7 +18,8 @@
       "source": "base",
       "code": "analyse.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Les 18 factions sont exercées sur des positions construites ; cela ne démontre ni l’ordre complet des placements ni tous les bonus de recherche de mise en place."
     },
     {
       "id": "R-002",
@@ -36,7 +37,8 @@
       "source": "base",
       "code": "analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : La génération des 14 choix sur un stock construit passe. L’ordre réel de sélection n’est pas vérifié dans ce scénario."
     },
     {
       "id": "R-004",
@@ -45,7 +47,9 @@
       "source": "base",
       "code": "analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. La simulation acquiert un booster disponible, rend celui de la manche en cours, enregistre le passage et refuse un second passage."
     },
     {
       "id": "R-005",
@@ -54,7 +58,9 @@
       "source": "base",
       "code": "analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. À la sixième manche, aucun nouveau booster n’est attribué et le booster rendu ne peut pas rapporter une seconde fois."
     },
     {
       "id": "R-006",
@@ -405,7 +411,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 9 (cycle de puissance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. La matrice de charges vérifie la progression I → II, la priorité du bol I et la conservation des jetons."
     },
     {
       "id": "R-045",
@@ -414,7 +422,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 9 (cycle de puissance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. La matrice de charges vérifie la progression II → III après épuisement du bol I, y compris au cours d’une même charge."
     },
     {
       "id": "R-046",
@@ -423,7 +433,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 9 (cycle de puissance). Livret de base, p. 17, action 10 (charge passive).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. La charge est plafonnée par le nombre de déplacements réalisables ; un voisin peut offrir 3 alors qu’aucun déplacement n’est possible."
     },
     {
       "id": "R-047",
@@ -450,7 +462,8 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : L’offre d’un voisin dans le rayon est vérifiée ; il manque le cas contraire isolé à distance 3 dans ce script."
     },
     {
       "id": "R-050",
@@ -459,7 +472,8 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Un bâtiment voisin de puissance 3 est testé. La comparaison entre plusieurs bâtiments différents d’un même adversaire reste à isoler."
     },
     {
       "id": "R-051",
@@ -468,7 +482,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 17, action 10 (charge passive).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Décliner une offre laisse le score inchangé, même lorsqu’une charge est possible."
     },
     {
       "id": "R-052",
@@ -477,7 +493,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 17, action 10 (charge passive).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Trois déplacements coûtent 2 PV ; deux déplacements en coûtent 1. Le détail affiché correspond à la réaction appliquée."
     },
     {
       "id": "R-053",
@@ -486,7 +504,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 9 (cycle de puissance). Livret de base, p. 15, action 5 (payer puis appliquer le bonus).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Une montée payée par conversion de puissance applique la charge après avoir débité les jetons, pas sur les bols initiaux."
     },
     {
       "id": "R-054",
@@ -495,7 +515,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 10, phase I (revenus).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les lots de charge et de gain peuvent être pris dans plusieurs ordres sans être fusionnés. Le test obtient des états réellement distincts."
     },
     {
       "id": "R-055",
@@ -504,7 +526,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 8 (placement initial) et p. 17, action 10 (déclenchement en phase Actions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les poses proposées en phase de placement initial n’offrent aucune charge aux adversaires."
     },
     {
       "id": "R-056",
@@ -513,7 +537,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 17, action 10 (charge passive). Un joueur ayant passé peut encore charger.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Une réaction de charge est appliquée après le passage des Taklons ; elle ne rouvre pas de tour et l’état initial est préservé."
     },
     {
       "id": "R-057",
@@ -522,7 +548,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, pp. 12 et 20 (projet Gaia et pierre-esprit des Taklons) ; La Flotte perdue, p. 9 (exploration).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Une pierre défaussée disparaît ; une pierre dépensée pour Gaïa va en zone Gaïa et n’est pas assimilée à une défausse."
     },
     {
       "id": "R-058",
@@ -901,8 +929,9 @@
       "source": "base et extension",
       "code": "objectifs.py;boosters.py;report.py;plans.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie",
-      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV."
+      "status": "valide",
+      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Boosters et technologie active se cumulent ; la tuile recouverte est ignorée. Passage joué et implicite donnent le même score lors des revenus suivants.",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer). Livret de base, p. 24 (technologies de passage)."
     },
     {
       "id": "R-097",
@@ -913,7 +942,7 @@
       "test": "verifier_technologies.py",
       "status": "valide",
       "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante.\nAudit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les trois tuiles de revenu 6, 7 et 8 sont recouvertes par acquisition directe et par transition simulée : aucun retrait de ressource déjà acquise, disparition des seuls revenus et lots de charge concernés à la manche suivante.",
-      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Livret de base, p. 9, phase I (revenus)."
+      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Livret de base, p. 10, phase I (revenus)."
     },
     {
       "id": "R-098",
@@ -1316,7 +1345,9 @@
       "source": "base et extension",
       "code": "boosters.py;analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer). Livret de base, p. 23 (annexe IV) ; La Flotte perdue, p. 14 (annexe III).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les quatorze identifiants sont pris en charge ; les bonus de passage attendus de chacun sont vérifiés en manche 6, y compris les boosters sans bonus de passage."
     },
     {
       "id": "R-140",
@@ -1325,7 +1356,9 @@
       "source": "base et extension",
       "code": "boosters.py;analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer). Livret de base, p. 24 (technologies de passage).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les PV du booster rendu et d’une technologie de passage s’additionnent ; une technologie recouverte n’est pas comptée."
     },
     {
       "id": "R-141",
@@ -1343,7 +1376,9 @@
       "source": "base et extension",
       "code": "boosters.py;analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Le bonus du dernier passage augmente le score une seule fois ; l’évaluation finale ne le recompte pas."
     },
     {
       "id": "R-143",
@@ -1352,8 +1387,9 @@
       "source": "base et extension",
       "code": "boosters.py;report.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie",
-      "evidence": "Transition de revenu sur chacun des 14 boosters. Trois connaissances deviennent quatre avec le booster 3 et permettent une recherche directe."
+      "status": "valide",
+      "evidence": "Transition de revenu sur chacun des 14 boosters. Trois connaissances deviennent quatre avec le booster 3 et permettent une recherche directe.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les revenus des quatorze boosters sont isolés du plateau et comparés à leurs valeurs attendues ; la connaissance du booster rend une recherche payable dès la manche suivante.",
+      "reference_precise": "Livret de base, p. 10, phase I (revenus). Livret de base, p. 23 (annexe IV) ; La Flotte perdue, p. 14 (annexe III)."
     },
     {
       "id": "R-144",
@@ -1362,8 +1398,9 @@
       "source": "base et extension",
       "code": "boosters.py;report.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie",
-      "evidence": "Échange rejoué en manches 3 et 6, contrôle de la réserve commune, du booster rendu et du joueur passé."
+      "status": "valide",
+      "evidence": "Échange rejoué en manches 3 et 6, contrôle de la réserve commune, du booster rendu et du joueur passé.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Après échange, le nouveau booster ne figure plus dans la réserve et le booster rendu redevient disponible pour un autre joueur.",
+      "reference_precise": "Livret de base, p. 16, action 8 (Passer)."
     },
     {
       "id": "R-145",
@@ -1520,7 +1557,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 11, action gratuite des Xenos.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Une réserve de minerais permet le paiement en puissance sans puissance initiale avec l’extension ; le même paiement est impossible sans l’extension."
     },
     {
       "id": "R-162",
@@ -1556,7 +1595,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Institut des Ambas) ; p. 22 (mine de Planète perdue).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Échange Institut/mine, conservation des alliances, aucune offre de charge, impossibilité de cibler la Planète perdue et refus d’une deuxième utilisation."
     },
     {
       "id": "R-166",
@@ -1565,7 +1606,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Institut des Hadsch Hallas) ; p. 16, action 9.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Quatre crédits suffisent à fournir un QIC sans puissance initiale ; contrôle complémentaire avec et sans Institut via verifier_conversions.py."
     },
     {
       "id": "R-167",
@@ -1583,7 +1626,8 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Le gain de 3 connaissances et les exclusions liées aux artefacts-planet types passent pour les cas construits. Distinguer ces cas du bonus initial de terraformation et du comportement pour l’ensemble des types."
     },
     {
       "id": "R-169",
@@ -1592,7 +1636,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (Institut des Géodens) et p. 22 (Planète perdue).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Les placements de Planète perdue annoncent +3 connaissances uniquement pour les Géodens avec Institut. Rejeu complémentaire : le gain est effectivement appliqué dans ce cas, et absent sans Institut ou avec une autre faction. Ne couvre pas l’anticipation ni les minerais de mise en place."
     },
     {
       "id": "R-170",
@@ -1600,8 +1646,10 @@
       "title": "Bal T’aks : conversion gaiaformeur",
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_conversions.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (action gratuite des Bal T’aks).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py et python verifier_conversions.py réussi(s) sur 3d192b3. Sans puissance ni QIC, un Gaïaformeur disponible ouvre le paiement d’un QIC ; le chemin puis sa conversion en minerai sont vérifiés."
     },
     {
       "id": "R-171",
@@ -1610,7 +1658,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (Institut des Firaks).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Le laboratoire rendu redevient disponible, un comptoir est posé, la recherche progresse d’un niveau et une seconde action d’Institut est refusée."
     },
     {
       "id": "R-172",
@@ -1619,7 +1669,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (action de recherche des Bescods).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. La génération propose l’action personnelle, la piste sélectionnée progresse d’un niveau au rejeu et l’action consommée ne peut pas être rejouée."
     },
     {
       "id": "R-173",
@@ -1636,8 +1688,10 @@
       "title": "Nevlas : puissance doublée",
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_conversions.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (Institut des Nevlas).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py et python verifier_conversions.py réussi(s) sur 3d192b3. Le paiement valorise deux unités de puissance par jeton du bol III avec Institut ; vérifié également par deux conversions de minerai en chaîne."
     },
     {
       "id": "R-175",
@@ -1645,8 +1699,10 @@
       "title": "Itars : technologie en phase Gaia",
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_transitions.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 21 (Institut des Itars) ; p. 10 (phase Gaïa).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py et python verifier_transitions.py réussi(s) sur 3d192b3. Une acquisition consomme 4 jetons Gaïa ; avec 8 jetons il est possible d’acquérir deux technologies successives et de terminer sans jeton Gaïa."
     },
     {
       "id": "R-176",
@@ -1813,7 +1869,7 @@
       "code": "plans.py;report.py",
       "test": "verifier_transitions.py",
       "status": "test_identifie",
-      "evidence": "Revenus avant la phase Gaia, conversions terraniennes, deux acquisitions Itars avec huit jetons, retour de la puissance et absence de septième manche. Ordre de passage, remise à disposition des actions et absence de double versement du booster également couverts par verifier_plans.py. Les décisions facultatives sont évaluées localement."
+      "evidence": "Revenus avant la phase Gaia, conversions terraniennes, deux acquisitions Itars avec huit jetons, retour de la puissance et absence de septième manche. Ordre de passage, remise à disposition des actions et absence de double versement du booster également couverts par verifier_plans.py. Les décisions facultatives sont évaluées localement.\nAudit du 4 décembre 2026 sur 3d192b3 : Booster, ordre de passage et cas Gaïa Terraniens/Itars passent dans verifier_boosters.py, verifier_plans.py et verifier_transitions.py ; ce n’est pas une preuve de toutes les transitions de phases et de factions."
     },
     {
       "id": "R-194",
@@ -1822,8 +1878,9 @@
       "source": "base et extension",
       "code": "analyse.py;sequences.py;report.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie",
-      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu."
+      "status": "valide",
+      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les actions de terraformation, de portée et de Projet Gaïa disparaissent après consommation sur la branche simulée ; un ancien effet Projet Gaïa est refusé si le joueur ne possède plus le booster.",
+      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales). Livret de base, p. 23 (annexe IV) ; La Flotte perdue, p. 14 (annexe III)."
     },
     {
       "id": "R-195",
@@ -1833,7 +1890,7 @@
       "code": "actions.py;report.py",
       "test": "verifier_transitions.py",
       "status": "test_identifie",
-      "evidence": "Institut : charge et revenu propre à la faction (dont QIC Xenos, minerai Gleens, deux jetons Ambas/Bescods et charge six des Géants). Une charge de recherche qui passe de 2 à 3 remplace son lot sans toucher au lot de 4. Le revenu exporté reste intact."
+      "evidence": "Institut : charge et revenu propre à la faction (dont QIC Xenos, minerai Gleens, deux jetons Ambas/Bescods et charge six des Géants). Une charge de recherche qui passe de 2 à 3 remplace son lot sans toucher au lot de 4. Le revenu exporté reste intact.\nAudit du 4 décembre 2026 sur 3d192b3 : Les revenus d’Institut sont contrôlés pour sept factions, ainsi qu’un remplacement de lot de charge de recherche ; toutes les constructions ne sont pas couvertes."
     },
     {
       "id": "R-196",
@@ -2053,8 +2110,9 @@
       "source": "extension",
       "code": "report.py;plans.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie",
-      "evidence": "Transition de la manche 3 à la manche 4 avec phase Gaia immédiate ou différée. La tuile précédente sort du jeu même si son action reste disponible."
+      "status": "valide",
+      "evidence": "Transition de la manche 3 à la manche 4 avec phase Gaia immédiate ou différée. La tuile précédente sort du jeu même si son action reste disponible.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Une tuile de bricolage inutilisée quitte quand même la réserve au changement de manche, que la phase Gaïa soit appliquée ou différée.",
+      "reference_precise": "La Flotte perdue, p. 13 (sélection et retrait des tuiles des Tinkéroïdes)."
     },
     {
       "id": "R-218",
