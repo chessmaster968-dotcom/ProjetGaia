@@ -104,7 +104,7 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
+<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><button id="stop-plans" type="button" hidden>Interrompre l’anticipation</button><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
 <p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
 <button id="duel-effacer" type="button">Effacer la comparaison</button></section><p class="key">Les PV immédiats sont gagnés sur la piste de score. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs.</p><label><input type="checkbox" id="classement-complet"> Afficher toutes les variantes</label><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
@@ -750,7 +750,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-167');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-168');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -823,7 +823,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-167');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-168');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -917,7 +917,11 @@ byId('save-test-position').onclick=async()=>{
  finally{envoiTestEnCours=false;actualiserBoutonTest();}
 };
 let importActuel;
+let minuteriePlans;
+function arreterPlans(message){clearTimeout(minuteriePlans);worker?.terminate();byId('stop-plans').hidden=true;byId('sequences-status').textContent=message+' · Résultats déjà calculés conservés.';}
+byId('stop-plans').onclick=()=>arreterPlans('Anticipation interrompue');
 function resetImport(){
+ clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;
  importActuel=undefined;
  sourceTestPosition=undefined;actualiserBoutonTest();if(!envoiTestEnCours)retourEnregistrementTest('idle','');
  version++;
@@ -955,7 +959,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-167');
+  worker=new Worker('lecteur.js?v=gaia-168');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -974,7 +978,7 @@ async function analyserImport(file){
     afficherCoups(d,data.moves,data.decisions);
     status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';return
    }
-   if(data.type==='sequences'){afficherSequences(data);return}
+   if(data.type==='sequences'){afficherSequences(data);if(data.done||data.error){clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;}return}
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
    if(data.score){
     showScoring(d,data.score);
@@ -985,6 +989,8 @@ async function analyserImport(file){
    if(state.name==='statePlayerTurn'&&rows.length){
     byId('sequences-status').hidden=false;
     byId('sequences-status').textContent='Calcul des plans et des réponses adverses…';
+    byId('stop-plans').hidden=false;
+    minuteriePlans=setTimeout(()=>{if(current===version)arreterPlans('Limite de 120 secondes atteinte');},120000);
     worker.postMessage({type:'sequences',toutesSuites});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
@@ -1065,7 +1071,7 @@ function demanderPositionBga(url){
   window.postMessage({type:'projet-gaia:import-bga',id,url},location.origin);
  });
 }
-function afficherSequences({coups=[],traites,total,error}){
+function afficherSequences({coups=[],traites,total,error,done,nombre,modeLimite}){
  const status=byId('sequences-status');
  status.hidden=false;
  if(error){status.textContent='Calcul interrompu · '+error;return}
@@ -1078,9 +1084,9 @@ function afficherSequences({coups=[],traites,total,error}){
  const resultats=Object.values(notes).flatMap(Object.values);
  const comptes=resultats.filter(n=>n.plan!==undefined).length;
  const raisons=[...new Set(resultats.map(n=>n.raison_plan).filter(Boolean))];
- status.textContent=traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
+ status.textContent=done?('Anticipation bornée terminée · '+nombre+' coups examinés · '+comptes+' plans classés · Comparaisons approfondies de passage et variantes adverses non exhaustives.') : traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
   +(raisons.length?' · Hors classement : '+raisons.join(', '):'')
-  +(traites===total?' · Calcul terminé.':' · Calcul en cours…');
+  +(traites===total?' · Finalisation…':' · Calcul en cours…');
  render();
 }
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
