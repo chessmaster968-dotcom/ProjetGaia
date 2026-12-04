@@ -153,11 +153,12 @@ class Evaluation:
         capacite = (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur + 3*int(b.pierre>=0)
         cible = 7
         manque = lambda n: max(0, cible-n)**2
-        valeur = -.55*min(1, horizon/2)*manque(capacite)
+        valeur = -.55*manque(capacite)
         for tour in range(1, horizon+1):
             capacite += (self.nouveaux+self.directs)*self.multiplicateur
             valeur -= .30*.85**(tour-1)*manque(capacite)
-        return valeur
+        # Horizon stratégique : 100/80/60/40/20/0 % selon la manche.
+        return valeur*min(1, horizon/5)
 
     @lru_cache(maxsize=16384)
     def cycle(self, b, minerai=0):
