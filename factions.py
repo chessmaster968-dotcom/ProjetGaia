@@ -266,6 +266,23 @@ def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafon
     return selection
 
 
+def masques_hexagonaux(allowed):
+    """Un bit par case, une colonne tampon pour empêcher les retours de ligne."""
+    if not allowed:
+        return None
+    qmin=min(q for q,r in allowed); qmax=max(q for q,r in allowed)
+    rmin=min(r for q,r in allowed); rmax=max(r for q,r in allowed)
+    stride=rmax-rmin+2
+    if (qmax-qmin+1)*stride>4096:
+        return None
+    bits={node:1<<((qmax-node[0])*stride+rmax-node[1]) for node in allowed}
+    domaine=sum(bits.values())
+    def bord(mask):
+        return ((mask<<1)|(mask>>1)|(mask<<stride)|(mask>>stride)|
+                (mask<<(stride-1))|(mask>>(stride-1))) & domaine
+    return bits,bord
+
+
 def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
     pieces = dict(puissances)
     extension_ivits = bool(existing)
@@ -407,7 +424,9 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     def explorer_compact(budget):
         """Même faisceau automatique, avec ensembles représentés par des entiers."""
         # Bit le plus fort = première coordonnée dans l'ordre lexicographique.
-        bits = {node: 1 << i for i, node in enumerate(reversed(sorted(allowed)))}
+        hexagones = masques_hexagonaux(allowed)
+        bits = (hexagones[0] if hexagones else
+                {node: 1 << i for i, node in enumerate(reversed(sorted(allowed)))})
         coords = {bit: node for node, bit in bits.items()}
 
         def encoder(nodes):
@@ -446,7 +465,7 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 mask ^= bit
             return bord
 
-        bords_fermetures = {bit: union_voisins(mask) for bit, mask in closures.items()}
+        bord_etat = hexagones[1] if hexagones else union_voisins
 
         @lru_cache(maxsize=4096)
         def puissance_groupe(groupe):
@@ -459,15 +478,15 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
 
         init = ({encoder(grow_buildings(existing))} if extension_ivits
                 else {closures[bits[node]] for node in pieces})
-        frontier = {mask: union_voisins(mask) for mask in init}
+        frontier = init
         winners = {}
         limite = None
         plafond = 2000
         for cost in range(budget+1):
             if not frontier:
                 break
-            following = {}
-            for connected, bord in frontier.items():
+            following = set()
+            for connected in frontier:
                 buildings = connected & masque_pieces
                 satellites = connected & masque_espace
                 if puissance_groupe(buildings) >= threshold:
@@ -483,13 +502,13 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                                 break
                     if potentiel < threshold:
                         continue
-                    targets = bord & masque_espace & ~connected
+                    targets = bord_etat(connected) & masque_espace & ~connected
                     while targets:
                         bit = targets & -targets
                         nouveau = connected | closures[bit]
-                        # Union associative : le bord ne dépend pas du trajet
-                        # qui a conduit à cet ensemble de cases.
-                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        # Le bord dépend seulement de l'ensemble, pas de son
+                        # chemin. Le calculer une fois à l'expansion de l'état.
+                        following.add(nouveau)
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:
@@ -501,7 +520,7 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 # décroissants est exactement celui des tuples de coordonnées.
                 retenus = couper_frontiere_compacte(following, masque_pieces,
                                                        puissance_groupe, plafond)
-                following = {n: following[n] for n in retenus}
+                following = set(retenus)
             frontier = following
         # Le tri canonique final de chercher_routes est inchangé.
         return {decoder(g): [decoder(s) for s in routes]

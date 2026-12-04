@@ -14,7 +14,11 @@ ancien = {'__name__': 'factions_v38'}
 exec(compile(source, 'factions_v38.py', 'exec'), ancien)
 reference = ancien['chercher_routes']
 courant = factions.chercher_routes
-temps = [0., 0.]
+v43 = {'__name__': 'factions_v43'}
+source43 = subprocess.check_output(['git', 'show', 'e6e3fbf640d1882012dc7068b61879770dd90ef4:factions.py'], text=True)
+exec(compile(source43, 'factions_v43.py', 'exec'), v43)
+reference43 = v43['chercher_routes']
+temps = [0., 0., 0.]
 
 def comparer(*args):
     debut = perf_counter()
@@ -23,7 +27,10 @@ def comparer(*args):
     debut = perf_counter()
     b = courant(*args)
     temps[1] += perf_counter()-debut
-    assert a == b, (args, a, b)
+    debut = perf_counter()
+    c = reference43(*args)
+    temps[2] += perf_counter()-debut
+    assert a == b == c, (args, a, b, c)
     return b
 
 # Preuve exécutable de l'ordre compact sur un univers réduit : mêmes
@@ -77,7 +84,7 @@ for distance, maximum in [(4,6),(5,8)]:
     terrain = frozenset((q,r) for q in range(-5,2*distance+6) for r in range(-5,6)
                         if (q,r) not in dict(pieces))
     comparer(pieces,terrain,frozenset(),7,maximum)
-print('322 comparaisons géométriques exactes, coupe comprise ; secondes V38/courant :',temps,flush=True)
+print('322 comparaisons géométriques exactes, coupe comprise ; secondes V38/courant/V43 :',temps,flush=True)
 
 # Compare également les effets COMPLETS de génération, pas seulement les tracés.
 racine = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).parent
