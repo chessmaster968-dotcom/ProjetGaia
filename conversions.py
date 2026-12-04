@@ -56,6 +56,14 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
         return None
 
     def transitions(self,s):
+        # Les transitions dépendent uniquement de la réserve et des règles immuables.
+        yield from self.transitions_cache(s)
+
+    @lru_cache(maxsize=16384)
+    def transitions_cache(self,s):
+        return tuple(self.transitions_brutes(s))
+
+    def transitions_brutes(self,s):
         b=s.bols
         if b.ii>=2:
             yield 'sacrifier en bol II',replace(s,bols=replace(b,ii=b.ii-2,iii=b.iii+1,gaia=b.gaia+int(self.race==14)))
