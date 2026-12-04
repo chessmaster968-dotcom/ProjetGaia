@@ -371,7 +371,7 @@
       "test": "verifier_construction_regles.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). Livret de base, p. 22 (coûts par niveau).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Coûts de 6, 6, 4, 3 et 3 jetons vérifiés aux niveaux 1 à 5. À chaque niveau, la simulation déplace les jetons en zone Gaïa et refuse un paiement inférieur d’un jeton."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Coûts de 6, 6, 4, 3 et 3 jetons vérifiés aux niveaux 1 à 5. À chaque niveau, la simulation déplace les jetons en zone Gaïa et refuse un paiement inférieur d’un jeton.\nV48 candidate : contrôle de rejeu du coût courant et de la portée, y compris technologie de portée recouverte, absence d’origine ou de cible et actions immédiates de l’extension. Cas ajoutés à verifier_construction_regles.py ; exécution non encore observée. Ne pas considérer la régression nouvelle comme validée avant CI."
     },
     {
       "id": "R-035",
@@ -393,7 +393,7 @@
       "test": "verifier_puissance.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). La Flotte perdue, pp. 13–14 (action de T. F. Mars et booster Projet Gaïa).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet normal conserve le type transdimensionnel après l’action ; les deux projets immédiats transforment en Gaïa sans déplacer de jetons."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet normal conserve le type transdimensionnel après l’action ; les deux projets immédiats transforment en Gaïa sans déplacer de jetons.\nV48 candidate : contrôle de rejeu du coût courant et de la portée, y compris technologie de portée recouverte, absence d’origine ou de cible et actions immédiates de l’extension. Cas ajoutés à verifier_construction_regles.py ; exécution non encore observée. Ne pas considérer la régression nouvelle comme validée avant CI."
     },
     {
       "id": "R-037",
@@ -414,7 +414,7 @@
       "code": "analyse.py;sequences.py",
       "test": "verifier_puissance.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 : Les coûts de portée en QIC passent pour la construction ordinaire et les cas d’exploration vérifiés ; la ligne reste ouverte pour les autres familles et paiements combinés."
+      "evidence": "Audit du 4 décembre 2026 : Les coûts de portée en QIC passent pour la construction ordinaire et les cas d’exploration vérifiés ; la ligne reste ouverte pour les autres familles et paiements combinés.\nV48 candidate : contrôle de rejeu du coût courant et de la portée, y compris technologie de portée recouverte, absence d’origine ou de cible et actions immédiates de l’extension. Cas ajoutés à verifier_construction_regles.py ; exécution non encore observée. Ne pas considérer la régression nouvelle comme validée avant CI."
     },
     {
       "id": "R-039",
@@ -1317,8 +1317,10 @@
       "title": "Projet Gaia du T. F. Mars",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py;verifier_puissance.py",
+      "status": "test_identifie",
+      "evidence": "V48 candidate : contrôle de rejeu du coût courant et de la portée, y compris technologie de portée recouverte, absence d’origine ou de cible et actions immédiates de l’extension. Cas ajoutés à verifier_construction_regles.py ; exécution non encore observée. Ne pas considérer la régression nouvelle comme validée avant CI.",
+      "reference_precise": "La Flotte perdue, p. 14 (annexe II, projet Gaïa immédiat)."
     },
     {
       "id": "R-128",
