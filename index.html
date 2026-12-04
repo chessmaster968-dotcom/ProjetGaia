@@ -750,7 +750,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-168');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-169');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -823,7 +823,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-168');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-169');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -959,26 +959,28 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-168');
+  worker=new Worker('lecteur.js?v=gaia-169');
   const moteur=worker;
-  const attente=setTimeout(()=>{
+  let attente;
+  function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
    if(current!==version)return;
    moteur.terminate();
-   status.textContent=header+' — Le moteur n’a pas démarré dans les deux minutes. Vérifie la connexion puis réimporte le fichier.';
+   status.textContent=header+' — '+message+' : limite de 120 secondes atteinte. Résultats déjà disponibles conservés.';
    byId('import').value='';
-  },120000);
+  },120000);}
+  surveillerPhase('Chargement et génération des coups légaux');
   worker.onerror=(e)=>{clearTimeout(attente);if(current===version)status.textContent=header+' — Erreur du moteur : '+(e.message||'chargement interrompu');};
   worker.onmessage=({data})=>{
    if(current!==version)return;
-   clearTimeout(attente);
    try{
    if(data.type==='progression'){status.textContent=header+' — '+data.message;return}
    if(data.type==='coups'){
     modePlans=state.name==='statePlayerTurn';
     afficherCoups(d,data.moves,data.decisions);
-    status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';return
+    status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';surveillerPhase('Notation initiale');return
    }
    if(data.type==='sequences'){afficherSequences(data);if(data.done||data.error){clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;}return}
+   clearTimeout(attente);
    if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
    if(data.score){
     showScoring(d,data.score);
@@ -994,7 +996,9 @@ async function analyserImport(file){
     worker.postMessage({type:'sequences',toutesSuites});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
-   if(evaluees.length && state.name==='statePlayerTurn'){
+   if(!toutesSuites && state.name==='statePlayerTurn'){
+    const info=byId('urgence-info');info.hidden=false;info.textContent='Notation rapide : analyse des menaces réservée aux plans simulés.';
+   }else if(evaluees.length && state.name==='statePlayerTurn'){
     const menaces=evaluees.filter(note=>note.menace).length;
     const revalorisees=evaluees.filter(note=>note.urgence>0).length;
     const info=byId('urgence-info');
@@ -1015,7 +1019,7 @@ async function analyserImport(file){
     zone.textContent='Erreur d’affichage : '+err.message;
    }
   };
-  worker.postMessage(source);
+  worker.postMessage({source,rapide:!toutesSuites});
  }catch(err){if(current===version)status.textContent=err.message}
 }
 byId('mode-suites').onchange=()=>{
