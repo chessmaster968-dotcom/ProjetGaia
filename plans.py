@@ -16,6 +16,22 @@ from sequences import appliquer, diversifier, diversifier_plans
 LARGEUR = 8
 
 
+def composantes_politique(etat,pid,politique='historique',objectifs_arretes=None):
+    """Profil expérimental distinct de la présélection dynamique."""
+    base=composantes(etat,pid) if objectifs_arretes is None else composantes(etat,pid,objectifs_arretes=objectifs_arretes)
+    if politique=='reconstruction':
+        modele=Evaluation.position(etat,pid)
+        reserve=Reserve.joueur(etat['players'][pid])
+        base['puissance']=modele.cycle_reconstituable(reserve.bols,reserve.minerai)
+    return base
+
+
+def evaluation_politique(etat,pid,politique='historique'):
+    if politique!='reconstruction':
+        return evaluation(etat,pid)
+    return sum(composantes_politique(etat,pid,politique).values())
+
+
 def activer(etat, joueur):
     return {**etat,'gamestate':{**etat['gamestate'],'active_player':joueur}}
 
@@ -67,7 +83,7 @@ def cle_cache_plan(etat, terminal, passage, prolonger, cibles, politique='histor
 
 
 def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None,politique='historique'):
-    if politique not in ('historique','dynamique'):
+    if politique not in ('historique','dynamique','reconstruction'):
         raise ValueError('Politique de présélection inconnue')
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
@@ -130,7 +146,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
             continue
         if couverture is not None:
             couverture['simulees']+=1
-        score=evaluation(suivant,pid)
+        score=evaluation_politique(suivant,pid,politique)
         if alternatives is not None:
             alternatives.append((score,suivant,g+' · '+l))
         # Le passage reste légal mais ne peut être retenu à la place du gain gratuit.
@@ -214,7 +230,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
     if reperer_suite:
         suite=choisir(etat,pid,filtre=lambda e:not e['passe'])
         return {'cible':suite[1]['derniere_action']['id']} if suite else {}
-    depart=composantes(position,pid)
+    depart=composantes_politique(position,pid,politique)
     def bilan(fin,label,arrivee=None):
         trace=fin.get('derniere_action') or {}
         action=trace.get('action_commune')
@@ -224,7 +240,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 and position['board']['usedActions'][action]):
             return {'raison':'Suite illégale : action commune déjà utilisée dans la manche'}
         if arrivee is None:
-            arrivee=composantes(fin,pid)
+            arrivee=composantes_politique(fin,pid,politique)
         delta=delta_composantes(depart,arrivee)
         return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
                     transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
@@ -233,7 +249,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
     if terminal:
         if etat['board']['roundNum']==6:
             objectifs=objectifs_fin(etat)
-            final=composantes(etat,pid,objectifs_arretes=objectifs)
+            final=composantes_politique(etat,pid,politique,objectifs_arretes=objectifs)
             resultat=bilan(etat,'Fin de partie',final)
             decompte={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
             decompte['detail_objectifs']=[]
@@ -255,8 +271,8 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             return {'raison':'Revenu ou booster de la prochaine manche inconnu'}
         # Neutraliser la perception commune hors booster et le changement de manche.
         reference=prochaine_manche(etat,pid,0,ZERO)
-        neutre=composantes(reference,pid)
-        cloture=composantes(etat,pid)
+        neutre=composantes_politique(reference,pid,politique)
+        cloture=composantes_politique(etat,pid,politique)
         # Le revenu du booster est perçu dans l'ouverture réelle uniquement.
         cloture['booster']=0
         for k in depart:
@@ -270,7 +286,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         actif=activer(etat,pid)
         effets={}
         analyze(actif,effets,passage_seul=not prolonger)
-        avant_passage=composantes(actif,pid)
+        avant_passage=composantes_politique(actif,pid,politique)
         meilleur=None
         for (g,label),e in effets.items():
             if not e['passe']:
@@ -390,7 +406,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False,politique='hi
             if passe:
                 plan=simuler(etat,pid,passe,True,filtre,toutes_suites=toutes_suites,politique=politique)
                 if 'plan' in plan:
-                    score=plan['plan']+evaluation(etat,pid)-evaluation(position,pid)
+                    score=plan['plan']+evaluation_politique(etat,pid,politique)-evaluation_politique(position,pid,politique)
                     variantes.append(dict(score=round(score,2),booster=e['booster_suivant'],suite=plan['suite']))
         if not variantes:
             return
