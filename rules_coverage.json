@@ -1,5 +1,5 @@
 {
-  "version": 43,
+  "version": 44,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1918,8 +1918,10 @@
       "title": "État source non modifié lors de consommation d’artefact",
       "source": "base et extension",
       "code": "sequences.py;report.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_artefacts_effets.py",
+      "status": "valide",
+      "reference_precise": "La Flotte perdue p. 9, action 12 ; invariant du simulateur : ne modifier que la position projetée.",
+      "evidence": "Pour chacun des 13 artefacts, verifier_artefacts_effets.py (l. 49–59) rejoue l’action depuis une copie témoin et vérifie que l’état d’origine est intégralement inchangé pendant que le stock projeté est consommé. Réussi sur 1af0688 en local et à 14:00:51 UTC dans le job autonome CI V49 : https://github.com/chessmaster968-dotcom/ProjetGaia/actions/runs/47349433787/job/145097652635. Les jobs intégrés de cette exécution n’ont pas démarré leurs tests après l’échec du checkout externe."
     },
     {
       "id": "R-186",
