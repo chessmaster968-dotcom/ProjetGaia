@@ -243,6 +243,29 @@ def routes_alliances(puissances, space, existing, threshold, maximum):
     return chercher_routes(puissances,space,existing,threshold,maximum)
 
 
+def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafond):
+    """Même ordre diversifié : meilleur masque par groupe, puis autres masques."""
+    groupes = {}
+    for nodes in frontiere:
+        groupes.setdefault(nodes & masque_pieces, []).append(nodes)
+    representants = []
+    for groupe, nodes in groupes.items():
+        representants.append((puissance_groupe(groupe), max(nodes), groupe))
+    representants.sort(reverse=True)
+    selection = [n for _, n, _ in representants[:plafond]]
+    if len(selection) == plafond:
+        return selection
+    autres = {}
+    for puissance, premier, groupe in representants:
+        if len(groupes[groupe]) > 1:
+            autres.setdefault(puissance, []).extend(n for n in groupes[groupe] if n != premier)
+    for puissance in sorted(autres, reverse=True):
+        selection.extend(sorted(autres[puissance], reverse=True)[:plafond-len(selection)])
+        if len(selection) == plafond:
+            break
+    return selection
+
+
 def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
     pieces = dict(puissances)
     extension_ivits = bool(existing)
@@ -476,18 +499,9 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 # satellites, puissances strictement positives, réseau fixe.
                 # Il n'existe donc pas de cas préfixe. L'ordre des masques
                 # décroissants est exactement celui des tuples de coordonnées.
-                tries = sorted(following, key=lambda n: (
-                    -puissance_groupe(n & masque_pieces), -n))
-                groupes = set()
-                divers, autres = [], []
-                for nodes in tries:
-                    groupe = nodes & masque_pieces
-                    if groupe not in groupes:
-                        groupes.add(groupe)
-                        divers.append(nodes)
-                    else:
-                        autres.append(nodes)
-                following = {n: following[n] for n in (divers + autres)[:plafond]}
+                retenus = couper_frontiere_compacte(following, masque_pieces,
+                                                       puissance_groupe, plafond)
+                following = {n: following[n] for n in retenus}
             frontier = following
         # Le tri canonique final de chercher_routes est inchangé.
         return {decoder(g): [decoder(s) for s in routes]
