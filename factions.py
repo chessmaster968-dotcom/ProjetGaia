@@ -244,25 +244,28 @@ def routes_alliances(puissances, space, existing, threshold, maximum):
 
 
 def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafond):
-    """Même ordre diversifié : meilleur masque par groupe, puis autres masques."""
-    groupes = {}
+    """Même ordre diversifié, sans listes temporaires par groupe."""
+    if plafond <= 0:
+        return []
+    meilleurs = {}
     for nodes in frontiere:
-        groupes.setdefault(nodes & masque_pieces, []).append(nodes)
-    representants = []
-    for groupe, nodes in groupes.items():
-        representants.append((puissance_groupe(groupe), max(nodes), groupe))
-    representants.sort(reverse=True)
+        groupe = nodes & masque_pieces
+        ancien = meilleurs.get(groupe, -1)
+        if nodes > ancien:
+            meilleurs[groupe] = nodes
+    representants = sorted(
+        ((puissance_groupe(g), n, g) for g, n in meilleurs.items()),
+        reverse=True)
     selection = [n for _, n, _ in representants[:plafond]]
     if len(selection) == plafond:
         return selection
-    autres = {}
-    for puissance, premier, groupe in representants:
-        if len(groupes[groupe]) > 1:
-            autres.setdefault(puissance, []).extend(n for n in groupes[groupe] if n != premier)
-    for puissance in sorted(autres, reverse=True):
-        selection.extend(sorted(autres[puissance], reverse=True)[:plafond-len(selection)])
-        if len(selection) == plafond:
-            break
+    # Le rang des autres états ne dépend que de la puissance et du masque.
+    # nlargest évite un tri complet de la frontière, sans changer l'ordre.
+    from heapq import nlargest
+    puissances = {g: p for p, _, g in representants}
+    autres = ((puissances[n & masque_pieces], n) for n in frontiere
+              if n != meilleurs[n & masque_pieces])
+    selection.extend(n for _, n in nlargest(plafond-len(selection), autres))
     return selection
 
 
