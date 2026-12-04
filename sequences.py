@@ -31,6 +31,16 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     joueur = position['players'][pid]
     if statut_adverse(joueur)=='a passé':
         return None
+    if coup.get('artefact'):
+        # Une offre calculée avant le tour adverse peut être périmée.
+        # L'accès personnel au Crépuscule et le stock sont des préconditions.
+        artefact=int(coup['artefact'])
+        flotte=position['board'].get('lostFleet') or {}
+        twilight=next((v for v in flotte.get('ships',[]) if v['type']==18),None)
+        if (artefact in map(int,joueur['artifacts']) or not twilight
+                or pid not in map(str,twilight.get('playerIds',[]))
+                or artefact not in {int(x) for x in twilight.get('availArtifacts',[]) if x}):
+            return None
     booster_requis={13:1,14:2,15:14}.get(coup['action'])
     if booster_requis and joueur['boosterId']!=booster_requis:
         return None

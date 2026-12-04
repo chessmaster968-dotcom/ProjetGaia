@@ -102,6 +102,10 @@ def variation_revenu(position,p,coup,lots_charge=None):
             lots_charge.append(signe*charge)
         for i,v in enumerate((cr,ore,k,0,charge)):
             variation[i]+=v*signe
+    # La récompense de l'artefact 13 est un revenu, pas un gain immédiat.
+    if coup.get('artefact') == 13:
+        variation[1]+=1
+        variation[2]+=1
     if coup['construction']:
         (q,r),batiment=coup['construction']
         case=position['map'][str(q)][str(r)]
@@ -143,7 +147,8 @@ def variation_revenu(position,p,coup,lots_charge=None):
 
 def actualiser_revenu(etat,apres,pid,effet):
     inc = (etat.get('income') or {}).get(pid)
-    if not inc or not (effet['construction'] or effet['tech'] or effet['piste']):
+    artefact=effet.get('artefact')
+    if not inc or not (effet['construction'] or effet['tech'] or effet['piste'] or artefact in (12,13)):
         return apres
     variations=[]
     cr,o,k,q,_,jetons,pv = variation_revenu(etat,etat['players'][pid],effet,variations)
@@ -161,5 +166,7 @@ def actualiser_revenu(etat,apres,pid,effet):
                     break
     lots=[lot for lot in lots if lot]+[v for v in variations if v>0]
     revenu=[max(0,a+b) for a,b in zip(inc[:4],(cr,o,k,q))]
-    revenu += [lots,list(inc[5])+([jetons] if jetons else []),inc[6],(inc[7] if len(inc)>7 else 0)+pv]
+    # L'artefact 12 ajoute deux jetons neufs directement en bol III à chaque revenu.
+    directs=list(inc[6])+([2] if artefact==12 else [])
+    revenu += [lots,list(inc[5])+([jetons] if jetons else []),directs,(inc[7] if len(inc)>7 else 0)+pv]
     return {**apres,'income':{**etat['income'],pid:revenu}}
