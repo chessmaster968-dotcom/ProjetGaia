@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE
 from factions import cohabitation_possible, poser_anneau, etendre_alliance
 from evaluation import Evaluation, valeur, evaluation
 from conversions import Conversions, Reserve
@@ -55,13 +55,31 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 or (joueur['raceId']==5 and joueur.get('race5brainstonePos',0)<=0)):
             return None
         charge=(0,2,2,3)[len(cible['playerIds'])]
+    if groupe=='Institut Moweyds':
+        # Extension p. 13 : anneau sur un bâtiment personnel non équipé,
+        # institut construit, stock disponible et une utilisation par manche.
+        if (not fleet or joueur['raceId']!=17 or int(joueur['buildings']['9'])!=0
+                or joueur['hasUsedPiAction'] or not coup.get('anneau')):
+            return None
+        q,r=map(str,coup['anneau'])
+        case=position['map'].get(q,{}).get(r)
+        if not case or not case['planetType']:
+            return None
+        personnels=[b for b in case['buildings']
+                     if str(b['playerId'])==pid and b['buildingId']>=4]
+        if not personnels or any(b.get('hasRing') for b in personnels):
+            return None
+        if sum(bool(b.get('hasRing')) for row in position['map'].values()
+               for h in row.values() for b in h['buildings']
+               if str(b['playerId'])==pid)>=6:
+            return None
     if coup.get('artefact'):
         # Une offre calculée avant le tour adverse peut être périmée.
         # L'accès personnel au Crépuscule et le stock sont des préconditions.
         artefact=int(coup['artefact'])
         flotte=position['board'].get('lostFleet') or {}
         twilight=next((v for v in flotte.get('ships',[]) if v['type']==18),None)
-        if (artefact in map(int,joueur['artifacts']) or not twilight
+        if (not fleet or artefact in map(int,joueur['artifacts']) or not twilight
                 or pid not in map(str,twilight.get('playerIds',[]))
                 or artefact not in {int(x) for x in twilight.get('availArtifacts',[]) if x}):
             return None
@@ -83,6 +101,38 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     a_retourner=int(sommet)+int(bool(coup['cover']))
     if sum(bool(t['isGreen']) for t in joueur['fedTiles'])<a_retourner:
         return None
+    # Les offres réutilisées doivent encore correspondre à la portée et au
+    # coût actuels. Livret de base p. 12/22, extension p. 14.
+    if groupe in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
+        q,r=map(str,coup['cible'])
+        case=position['map'].get(q,{}).get(r)
+        if not case or case['planetType']!=9 or case['buildings'] or not joueur['numAvailGaiaformers']:
+            return None
+        normal=groupe=='Projet Gaia'
+        if normal:
+            if action not in (None,0,14,16,37):
+                return None
+            if action==16 and (not fleet or joueur['raceId']!=4):
+                return None
+            tokens=GAIA_COST[joueur['research'][4]]
+            if not tokens:
+                return None
+        else:
+            if not fleet or action!=(38 if groupe=='Projet Gaia via T. F. Mars' else 15):
+                return None
+            tokens=0
+        extra={14:3,16:2,37:3}.get(action,0)
+        reach=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
+            t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
+        dist=min((distance(case,h) for row in position['map'].values() for h in row.values()
+                  if any(str(b['playerId'])==pid and b['buildingId']>=3 for b in h['buildings'])),
+                 default=None)
+        if dist is None:
+            return None
+        qic=max(0,(dist-reach-extra+1)//2)
+        attendu=(0,0,int(action==37),qic,2*int(action==38),tokens,1)
+        if tuple(coup['cout'])!=attendu or bool(coup['vers_gaia'])!=normal:
+            return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
     paiements = moteur.premiers_paiements(tuple(coup['cout']),coup['vers_gaia'],coup['pierre_gaia'])
     if not paiements:
