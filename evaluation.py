@@ -410,7 +410,10 @@ COMPOSANTES_COURTES=('pv','recherche','objectifs','ressources','puissance','tech
 COMPOSANTES_COMPLETES=COMPOSANTES_COURTES+('revenu','booster')
 
 
-def composantes_courtes(position, pid, objectifs_arretes=None):
+def composantes_detaillees(position, pid, objectifs_arretes=None):
+    """Socle nommé : sépare les options stratégiques des revenus technologiques.
+    Le regroupement historique est assuré par l'adaptateur ci-dessous.
+    """
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
@@ -433,10 +436,19 @@ def composantes_courtes(position, pid, objectifs_arretes=None):
         if tuiles:
             metrics=compteurs(position,pid)[1]
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
-    return dict(zip(COMPOSANTES_COURTES,
-            (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
-             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
-             +(valeur_action_academie(joueur,manche)+potentiel_flotte(position,pid) if objectifs_arretes is None else 0))))
+    return dict(pv=joueur['score']+passage,recherche=poids*recherche,
+                objectifs=poids*objectifs,ressources=estimation.ressources(reserve),
+                puissance=estimation.cycle(reserve.bols,reserve.minerai),
+                technologies=sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')),
+                academies=valeur_action_academie(joueur,manche) if objectifs_arretes is None else 0,
+                flotte=potentiel_flotte(position,pid) if objectifs_arretes is None else 0)
+
+
+def composantes_courtes(position,pid,objectifs_arretes=None):
+    detail=composantes_detaillees(position,pid,objectifs_arretes)
+    # Préserver exactement le parenthésage historique et les six clés.
+    detail['technologies']+=detail.pop('academies')+detail.pop('flotte')
+    return detail
 
 
 def valeur(position,pid,objectifs_arretes=None):
