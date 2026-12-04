@@ -1,5 +1,5 @@
 {
-  "version": 39,
+  "version": 40,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -104,8 +104,10 @@
       "title": "Mine sur planète libre",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une case vide, accessible et habitable génère une mine et reçoit le bâtiment au rejeu ; refus si occupée ou impayable."
     },
     {
       "id": "R-011",
@@ -113,8 +115,10 @@
       "title": "Coût de mine",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. La mine ordinaire coûte 2 crédits et 1 minerai. Sous l’un ou l’autre seuil sans conversion, génération et rejeu refusent."
     },
     {
       "id": "R-012",
@@ -122,8 +126,10 @@
       "title": "Stock de mines",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Construction avec une mine en réserve, stock décrémenté, aucune proposition avec réserve vide."
     },
     {
       "id": "R-013",
@@ -131,8 +137,10 @@
       "title": "Coût de comptoir",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le comptoir coûte 6 crédits et 2 minerais sans voisin adverse éligible."
     },
     {
       "id": "R-014",
@@ -140,8 +148,10 @@
       "title": "Réduction de coût du comptoir par voisinage",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Voisin adverse à distance 2 : 3 crédits ; à distance 3 ou si le voisin est à soi : 6 crédits. Le coût en minerai reste 2."
     },
     {
       "id": "R-015",
@@ -149,8 +159,10 @@
       "title": "Stock de comptoirs",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le stock de comptoirs est débité ; génération et rejeu refusent à stock nul."
     },
     {
       "id": "R-016",
@@ -158,8 +170,10 @@
       "title": "Amélioration mine vers comptoir",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une mine est remplacée par un comptoir ; le coût, le retour de la mine et le débit du stock sont vérifiés."
     },
     {
       "id": "R-017",
@@ -167,8 +181,10 @@
       "title": "Amélioration comptoir vers laboratoire",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un comptoir est remplacé par un laboratoire pour 5 crédits et 3 minerais, à travers un choix de technologie sans gain immédiat."
     },
     {
       "id": "R-018",
@@ -176,8 +192,10 @@
       "title": "Amélioration comptoir vers institut",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un comptoir est remplacé par un Institut pour 6 crédits et 4 minerais."
     },
     {
       "id": "R-019",
@@ -185,8 +203,10 @@
       "title": "Amélioration laboratoire vers académie",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le laboratoire peut être remplacé par chacune des deux académies ; elles coûtent chacune 6 crédits et 6 minerais."
     },
     {
       "id": "R-020",
@@ -194,8 +214,10 @@
       "title": "Stock de laboratoires",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le stock de laboratoires est débité ; génération et rejeu refusent à stock nul."
     },
     {
       "id": "R-021",
@@ -203,8 +225,10 @@
       "title": "Stock d’académies",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Pour chaque académie, le stock correspondant est débité ; génération et rejeu refusent si cet emplacement n’est plus disponible."
     },
     {
       "id": "R-022",
@@ -212,8 +236,10 @@
       "title": "Retour du bâtiment remplacé",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Après chaque branche d’amélioration, le stock du bâtiment remplacé augmente de 1 et la carte source reste intacte."
     },
     {
       "id": "R-023",
@@ -221,8 +247,10 @@
       "title": "Interdiction de construire sur planète occupée",
       "source": "base",
       "code": "analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un Terran ne peut pas construire sur ses propres bâtiments ou sur ceux d’un adversaire, y compris au rejeu d’une ancienne offre. Les exceptions (Lantides et réservation Gaïa) sont suivies séparément."
     },
     {
       "id": "R-024",
@@ -230,8 +258,10 @@
       "title": "Planète perdue hors stock de mines",
       "source": "base",
       "code": "analyse.py;sequences.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier_technologies.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 22, Navigation niveau 5 (Planète perdue).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. La mine de Planète perdue est placée alors que le stock de mines est à zéro et n’en retire aucune."
     },
     {
       "id": "R-025",
@@ -239,8 +269,10 @@
       "title": "Interdiction de réutiliser une amélioration devenue invalide",
       "source": "base",
       "code": "analyse.py;sequences.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Améliorer un bâtiment).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un ancien coup d’amélioration est refusé après remplacement de la mine ou épuisement du stock du bâtiment visé."
     },
     {
       "id": "R-026",
@@ -248,8 +280,10 @@
       "title": "Distance hexagonale",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine). Section Portée : chemin le plus court.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Six couples de coordonnées vérifient les distances hexagonales, y compris diagonales et symétrie."
     },
     {
       "id": "R-027",
@@ -257,8 +291,10 @@
       "title": "Portée de navigation",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Les six niveaux de Navigation sont testés à la distance maximale et une case au-delà, sans QIC."
     },
     {
       "id": "R-028",
@@ -266,8 +302,10 @@
       "title": "Extension de portée par QIC",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine). Un QIC augmente la portée de deux.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Depuis une portée de 1, un QIC permet d’atteindre les distances 2 et 3, mais pas 4. Le QIC figure dans le coût généré."
     },
     {
       "id": "R-029",
@@ -275,8 +313,10 @@
       "title": "Coût en étapes de terraformation",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, pp. 11–12, action 1 (habitabilité et étapes).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Les sept types ordinaires sont testés contre les coûts attendus de 0, 1, 2 ou 3 étapes de la roue du Terran."
     },
     {
       "id": "R-030",
@@ -284,8 +324,10 @@
       "title": "Réduction du coût par recherche",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, pp. 12 et 22 (coût selon le niveau Terraformation).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le prix par étape est vérifié sur les six niveaux de recherche et les sept types ordinaires, en plus du coût de la mine."
     },
     {
       "id": "R-031",
@@ -293,8 +335,10 @@
       "title": "Planète Gaia disponible",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Sur une planète Gaïa vide, 1 QIC est ajouté au coût de mine d’un Terran ; la construction n’est pas proposée si ce QIC manque. Les exceptions de factions et la réservation sont distinctes."
     },
     {
       "id": "R-032",
@@ -302,8 +346,10 @@
       "title": "Projet Gaia sur transdimensionnelle",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet est créé sur une transdimensionnelle et refusé, en génération et au rejeu, si le terrain change ou si la case est occupée."
     },
     {
       "id": "R-033",
@@ -311,8 +357,10 @@
       "title": "Disponibilité du gaiaformeur",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le projet requiert un Gaïaformeur disponible, le retire de la réserve et est refusé si ce Gaïaformeur manque."
     },
     {
       "id": "R-034",
@@ -320,8 +368,10 @@
       "title": "Coût en jetons du projet Gaia",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). Livret de base, p. 22 (coûts par niveau).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Coûts de 6, 6, 4, 3 et 3 jetons vérifiés aux niveaux 1 à 5. À chaque niveau, la simulation déplace les jetons en zone Gaïa et refuse un paiement inférieur d’un jeton."
     },
     {
       "id": "R-035",
@@ -329,8 +379,10 @@
       "title": "Réservation de planète par gaiaformeur",
       "source": "base",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). Livret de base, p. 11 (réservation).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le Gaïaformeur occupe la case pendant le projet et empêche un autre projet ; les offres périmées sont rejetées."
     },
     {
       "id": "R-036",
@@ -339,7 +391,9 @@
       "source": "base",
       "code": "analyse.py;sequences.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). La Flotte perdue, pp. 13–14 (action de T. F. Mars et booster Projet Gaïa).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet normal conserve le type transdimensionnel après l’action ; les deux projets immédiats transforment en Gaïa sans déplacer de jetons."
     },
     {
       "id": "R-037",
@@ -347,8 +401,10 @@
       "title": "Mine sur planète réservée",
       "source": "base",
       "code": "analyse.py;sequences.py",
-      "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "test": "verifier_construction_regles.py;verifier_puissance.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 11, action 1 (Construire une mine). Section Planète Gaïa avec Gaïaformeur.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py et python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une planète réservée au propriétaire ignore les contraintes de portée et d’habitabilité, rend le Gaïaformeur à la construction et est refusée pour un autre joueur."
     },
     {
       "id": "R-038",
@@ -357,7 +413,8 @@
       "source": "base",
       "code": "analyse.py;sequences.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 : Les coûts de portée en QIC passent pour la construction ordinaire et les cas d’exploration vérifiés ; la ligne reste ouverte pour les autres familles et paiements combinés."
     },
     {
       "id": "R-039",
@@ -365,8 +422,10 @@
       "title": "Astéroïde",
       "source": "extension",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 10, action 1 (astéroïde).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une mine d’astéroïde est proposée seulement avec un Gaïaformeur disponible ; aucun crédit ni minerai n’est débité et le Gaïaformeur quitte la réserve."
     },
     {
       "id": "R-040",
@@ -374,8 +433,9 @@
       "title": "Proto-planète",
       "source": "extension",
       "code": "analyse.py;factions.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 : Le coût de trois étapes et le bonus de 6 PV d’une mine en cours de partie passent. Le placement initial sans bonus n’est pas démontré par ce test."
     },
     {
       "id": "R-041",
@@ -1426,8 +1486,10 @@
       "title": "Égalités de classement",
       "source": "base et extension",
       "code": "objectifs.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_plans.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs finaux et égalités).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une égalité pour la première place attribue 15 PV à chacun et laisse 6 PV à la troisième place. Un second cas vérifie une égalité déplacée par le dernier coup adverse."
     },
     {
       "id": "R-148",
@@ -1435,8 +1497,10 @@
       "title": "Objectif distance et absence de bâtiments requis",
       "source": "base et extension",
       "code": "objectifs.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_distance_ip.py",
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 15 (objectif Distance Institut–Académie).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_distance_ip.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Sans les deux bâtiments, le score est nul ; l’Académie ouvre le score, une égalité partage les places et la distance suit la portée hexagonale."
     },
     {
       "id": "R-149",
@@ -1508,7 +1572,8 @@
       "source": "base et extension",
       "code": "plans.py;evaluation.py;objectifs.py",
       "test": "verifier_plans.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 : Les composants passage, recherche et objectifs du décompte passent, dont une place modifiée après un dernier coup adverse. Cela ne démontre pas à lui seul tout le décompte final."
     },
     {
       "id": "R-157",
@@ -1990,8 +2055,9 @@
       "source": "BGA",
       "code": "plans.py;evaluation.py;report.py",
       "test": "verifier_plans.py",
-      "status": "test_identifie",
-      "evidence": "Indicateurs de passage booléens, numériques et texte, bonus unique, ordre de réouverture et fin sans septième manche. Si le dernier rival passe à la 32e réponse, le plan est terminé. Le détail du score simulé distingue piste de PV, recherche, objectifs finaux et ressources converties."
+      "status": "valide",
+      "evidence": "Indicateurs de passage booléens, numériques et texte, bonus unique, ordre de réouverture et fin sans septième manche. Si le dernier rival passe à la 32e réponse, le plan est terminé. Le détail du score simulé distingue piste de PV, recherche, objectifs finaux et ressources converties.\nAudit du 4 décembre 2026 : python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Le dernier passage à la limite du nombre de réponses termine la partie, même avec les marqueurs de type chaîne de l’export BGA ; PV de passage, recherche et objectifs sont contrôlés.",
+      "reference_precise": "Livret de base, pp. 16–18 (dernier passage, fin de manche et décompte)."
     },
     {
       "id": "R-206",
