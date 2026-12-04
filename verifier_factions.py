@@ -171,6 +171,7 @@ for artefact in (1,2):
 d,p=position(15)
 for tuile, gain in [(2,{}),(3,{'qic':1}),(5,{'connaissance':3}),(6,{'qic':2})]:
     p['activeTinkerTokenId']=tuile
+    d['board']['roundNum']=2 if tuile<=3 else 4
     effets={}
     analyze(d,effets,ignorer_alliances=True)
     action=next(e for (g,_),e in effets.items() if g=='Bricolage')
@@ -294,3 +295,120 @@ for motif in ('deja_equipe','sans_batiment','sans_institut','autre_faction','six
     assert appliquer(invalide,'Institut Moweyds',offre) is None,motif
     assert invalide==avant,motif
 print('R-179 : pose valide, puissance +2, 7 rejets et immutabilité.')
+
+# Rejeu des pouvoirs de faction sur un état qui a changé depuis la génération.
+for race,g in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),(12,'Bescods')]:
+    d,p=position(race)
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        case['buildings'][0]['buildingId']=6
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in effets.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    assert appliquer(d,g,offre) is not None,g
+    assert d==avant,g
+    motifs=['autre_faction','deja_utilise']
+    if race!=12:
+        motifs.append('sans_institut')
+    if race==6:
+        motifs.extend(['mine_perdue','mine_absente','institut_absent'])
+    elif race==8:
+        motifs.extend(['six_stations','portee_perimee'])
+    elif race==11:
+        motifs.extend(['sans_comptoir','laboratoire_absent'])
+    else:
+        motifs.append('piste_non_minimale')
+    for motif in motifs:
+        invalide=deepcopy(d)
+        j=invalide['players']['1']
+        if motif=='autre_faction':
+            j['raceId']=3
+        elif motif=='deja_utilise':
+            j['hasUsedPiAction']=1
+        elif motif=='sans_institut':
+            j['buildings']['9']=1
+        elif race==6:
+            type_cible=9 if motif=='institut_absent' else 4
+            cible=next(invalide['map'][str(q)][str(r)] for q,r in offre['lieux']
+                       if any(b['playerId']==1 and b['buildingId']==type_cible
+                              for b in invalide['map'][str(q)][str(r)]['buildings']))
+            if motif=='mine_perdue':
+                cible['planetType']=10
+            else:
+                cible['buildings']=[b for b in cible['buildings'] if b['playerId']!=1]
+        elif motif=='six_stations':
+            q,r=next(iter(offre['lieux']))
+            cible=invalide['map'][str(q)][str(r)]
+            cases=[h for row in invalide['map'].values() for h in row.values()
+                   if h is not cible and h['planetType']==0 and not h['buildings']][:6]
+            assert len(cases)==6
+            for h in cases:
+                h['buildings']=[{'playerId':1,'buildingId':3,'isPartOfFed':0}]
+        elif motif=='portee_perimee':
+            # Offre générée alors qu'une origine était proche ; les origines
+            # sont maintenant toutes absentes, donc la cible est inaccessible.
+            for row in invalide['map'].values():
+                for h in row.values():
+                    h['buildings']=[b for b in h['buildings'] if b['playerId']!=1]
+        elif motif=='sans_comptoir':
+            j['buildings']['5']=0
+        elif motif=='laboratoire_absent':
+            q,r=map(str,offre['construction'][0])
+            invalide['map'][q][r]['buildings']=[]
+        elif motif=='piste_non_minimale':
+            j['research'][offre['piste']]+=1
+        avant=deepcopy(invalide)
+        assert appliquer(invalide,g,offre) is None,(g,motif)
+        assert invalide==avant,(g,motif)
+    if race==12:
+        p['buildings']['9']=1
+        assert appliquer(d,g,offre) is not None,'Bescods : pouvoir indépendant de l’institut'
+print('R-165/167/171/172 : quatre transitions, 19 rejets et immutabilité.')
+
+
+# R-177 : les six tuiles de bricolage, et les offres périmées au rejeu.
+for tuile in range(1,7):
+    d,p=position(15)
+    p.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8,power=[4,4,0,0])
+    d['board']['roundNum']=2 if tuile<=3 else 4
+    p['remainingTinkerTokens']=[t for t in range(1,7) if t!=tuile]
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    variantes=[e for (g,_),e in offres.items() if g=='Bricolage']
+    assert variantes,tuile
+    assert all(e['tuile_bricolage']==tuile and e['action']==45 for e in variantes)
+    offre=variantes[0]
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Bricolage',offre)
+    assert suite['players']['1']['hasUsedPiAction'] and d==avant,tuile
+    assert appliquer(suite,'Bricolage',offre) is None
+    if tuile in (1,4):
+        assert offre['construction'] and offre['construction'][1]==4
+        assert suite['players']['1']['buildings']['4']==p['buildings']['4']-1
+    else:
+        assert not offre['construction']
+    for motif in ('autre_faction','sans_institut','sans_tuile','autre_tuile','mauvaise_moitie','deja_utilise','sans_extension'):
+        invalide=deepcopy(d)
+        j=invalide['players']['1']
+        if motif=='autre_faction':
+            j['raceId']=3
+        elif motif=='sans_institut':
+            j['buildings']['9']=1
+        elif motif=='sans_tuile':
+            j['activeTinkerTokenId']=0
+        elif motif=='autre_tuile':
+            j['activeTinkerTokenId']=next(t for t in (range(1,4) if tuile<=3 else range(4,7)) if t!=tuile)
+        elif motif=='mauvaise_moitie':
+            invalide['board']['roundNum']=4 if tuile<=3 else 2
+        elif motif=='deja_utilise':
+            j['hasUsedPiAction']=1
+        else:
+            invalide['board']['config']['lostFleet']=False
+        avant=deepcopy(invalide)
+        assert appliquer(invalide,'Bricolage',offre) is None,(tuile,motif)
+        assert invalide==avant,(tuile,motif)
+        if motif!='autre_tuile':
+            assert 'Bricolage' not in analyze(invalide,ignorer_alliances=True),(tuile,motif)
+print('R-177 : six tuiles, six transitions, 42 refus au rejeu et immutabilité.')

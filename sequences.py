@@ -55,6 +55,62 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 or (joueur['raceId']==5 and joueur.get('race5brainstonePos',0)<=0)):
             return None
         charge=(0,2,2,3)[len(cible['playerIds'])]
+    # Livret de base p. 20-21, appendice I : vérifier les pouvoirs
+    # personnels sur l'état courant, avant de calculer les paiements.
+    races_institut={'Institut Ambas':6,'Institut Ivits':8,'Institut Firaks':11}
+    if groupe in races_institut:
+        if (joueur['raceId']!=races_institut[groupe] or int(joueur['buildings']['9'])!=0
+                or joueur['hasUsedPiAction']):
+            return None
+    if groupe=='Institut Ambas':
+        types=[]
+        for coord in coup['lieux']:
+            q,r=map(str,coord)
+            case=position['map'].get(q,{}).get(r)
+            if not case or case['planetType']==10:
+                return None
+            types.extend(b['buildingId'] for b in case['buildings']
+                         if str(b['playerId'])==pid and b['buildingId'] in (4,9))
+        if len(coup['lieux'])!=2 or sorted(types)!=[4,9]:
+            return None
+    if groupe=='Institut Ivits':
+        if len(coup['lieux'])!=1:
+            return None
+        q,r=map(str,next(iter(coup['lieux'])))
+        case=position['map'].get(q,{}).get(r)
+        if not case or case['planetType'] or any(b['buildingId']==3 for b in case['buildings']):
+            return None
+        personnels=[(h,b) for row in position['map'].values() for h in row.values()
+                     for b in h['buildings'] if str(b['playerId'])==pid]
+        if sum(b['buildingId']==3 for _,b in personnels)>=6:
+            return None
+        portee=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
+            t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
+        dist=min((distance(case,h) for h,b in personnels if b['buildingId']>=3),default=None)
+        if dist is None or tuple(coup['cout'])!=(0,0,0,max(0,(dist-portee+1)//2),0,0,0):
+            return None
+    if groupe=='Institut Firaks':
+        if not coup['construction'] or coup['construction'][1]!=5:
+            return None
+        q,r=map(str,coup['construction'][0])
+        case=position['map'].get(q,{}).get(r)
+        if (not case or case['planetType']==10 or not int(joueur['buildings']['5'])
+                or not any(str(b['playerId'])==pid and b['buildingId']==6 for b in case['buildings'])):
+            return None
+    if groupe=='Bescods':
+        piste=coup['piste']
+        if (joueur['raceId']!=12 or joueur['hasUsedPiAction'] or not 1<=piste<=6
+                or joueur['research'][piste]!=min(joueur['research'][1:])):
+            return None
+    if groupe=='Bricolage':
+        # Extension p. 13 : seule la tuile courante de la bonne moitié
+        # de partie peut être utilisée, une fois, avec l'institut construit.
+        tink=joueur.get('activeTinkerTokenId',0)
+        eligibles=range(1,4) if board_depart['roundNum']<=3 else range(4,7)
+        if (not fleet or joueur['raceId']!=15 or int(joueur['buildings']['9'])!=0
+                or joueur['hasUsedPiAction'] or position['gamestate']['name']!='statePlayerTurn'
+                or action!=45 or tink not in eligibles or coup.get('tuile_bricolage')!=tink):
+            return None
     if groupe=='Institut Moweyds':
         # Extension p. 13 : anneau sur un bâtiment personnel non équipé,
         # institut construit, stock disponible et une utilisation par manche.
