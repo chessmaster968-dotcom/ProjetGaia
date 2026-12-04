@@ -48,8 +48,10 @@ def main():
             for i in (0,1) if repetition%2==0 else (1,0):
                 module=ancien if i==0 else __import__('factions')
                 # Cold geometry cache for both; exclude cache state as a confounder.
-                for cache in (module.geometrie_alliances,module.distances_alliances):
-                    cache.cache_clear()
+                for nom_cache in ('voisinage_alliances','geometrie_alliances','distances_alliances'):
+                    cache=getattr(module,nom_cache,None)
+                    if cache is not None:
+                        cache.cache_clear()
                 debut=perf_counter()
                 actuel=module.chercher_routes(*args)
                 temps[i].append(perf_counter()-debut)
