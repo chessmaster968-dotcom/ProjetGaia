@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
-    const response = await fetch(name + '.py?v=gaia-167');
+    const response = await fetch(name + '.py?v=gaia-168');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -68,7 +68,8 @@ resultats.extend(sat for _,sat in routes)
             lot=[];dernier=performance.now();
           }
         });
-        py.runPython("from plans import plans_complets; plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n), effets,toutes_suites=toutes_suites); None");
+        const nombre=py.runPython("from plans import plans_complets; lignes_plan=plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n), effets,toutes_suites=toutes_suites,budget_secondes=75); len(lignes_plan)");
+        postMessage({type:'sequences',coups:lot,done:true,nombre,modeLimite:true});
       }catch(error){
         postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });
       }
