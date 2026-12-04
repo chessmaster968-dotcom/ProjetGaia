@@ -403,7 +403,14 @@ def potentiel_flotte(position,pid,explorer=None,reserve=None):
     return valeur
 
 
-def valeur(position, pid, objectifs_arretes=None):
+# Contrat des deux profils historiques. Le profil complet inclut les revenus
+# et le booster ; le profil court conserve exactement les six termes utilisés
+# par report et sequences. Aucune conversion implicite entre profils.
+COMPOSANTES_COURTES=('pv','recherche','objectifs','ressources','puissance','technologies')
+COMPOSANTES_COMPLETES=COMPOSANTES_COURTES+('revenu','booster')
+
+
+def composantes_courtes(position, pid, objectifs_arretes=None):
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
@@ -426,13 +433,20 @@ def valeur(position, pid, objectifs_arretes=None):
         if tuiles:
             metrics=compteurs(position,pid)[1]
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
-    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
-            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
-            +(valeur_action_academie(joueur,manche)+potentiel_flotte(position,pid) if objectifs_arretes is None else 0))
+    return dict(zip(COMPOSANTES_COURTES,
+            (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
+             sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
+             +(valeur_action_academie(joueur,manche)+potentiel_flotte(position,pid) if objectifs_arretes is None else 0))))
+
+
+def valeur(position,pid,objectifs_arretes=None):
+    """Adaptateur historique : tuple ordonné, sans revenu ni booster."""
+    return tuple(composantes_courtes(position,pid,objectifs_arretes).values())
 
 
 def composantes(etat,pid,objectifs_arretes=None):
-    pv,recherche,objectifs,ressources,cycle,technologies=valeur(etat,pid,objectifs_arretes)
+    base=composantes_courtes(etat,pid,objectifs_arretes)
+    pv,recherche,objectifs,ressources,cycle,technologies=base.values()
     p=etat['players'][pid]
     revenu=booster=0
     if etat['board']['roundNum']<6:
