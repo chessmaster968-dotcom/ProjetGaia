@@ -300,6 +300,38 @@ def potentiel_anneau(position,pid,coup):
     manque=max(0,6-anneaux-(6-position['board']['roundNum']))
     return .6 if manque else .3
 
+def gain_bricolage_expirant(position,pid):
+    """Gain gratuit certain, exprimé en ressources, sans recherche imbriquée."""
+    p=position['players'][pid]
+    if p['raceId']!=15 or a_passe(p) or p['buildings']['9'] or p['hasUsedPiAction']:
+        return {}
+    actions=position['board'].get('usedActions',[])
+    if len(actions)>45 and actions[45]:
+        return {}
+    tile=p.get('activeTinkerTokenId',0)
+    if tile==5:
+        return {'connaissance':min(3,max(0,15-p['knowledge']))}
+    if tile in (3,6):
+        return {'qic':1 if tile==3 else 2}
+    return {}
+
+
+def renoncement_immediat(position,details,notes):
+    """Plancher léger, applicable à tous les modes, sans explorer de branches."""
+    passages=notes.get('Passer',{})
+    pid=str(position['gamestate']['active_player'])
+    modele=Evaluation.position(position,pid)
+    reserve=Reserve.joueur(position['players'][pid])
+    gains=gain_bricolage_expirant(position,pid)
+    perte=max(0,modele.ressources(reserve.changer(**gains))-modele.ressources(reserve))
+    if not perte:
+        return
+    for n in passages.values():
+        n['renoncement_certain']={'penalite':round(perte,2),'gains':gains}
+        n['score']=round(n['score']-perte,2)
+        n['priorite']=round(n.get('priorite',n['score']+perte)-perte,2)
+
+
 def renoncement(position,details,notes,cibles_accessibles):
     from time import monotonic
     passages=notes.get('Passer',{})
