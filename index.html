@@ -345,7 +345,7 @@ function signatureDecision(r){
 }
 function variantesAffichables(rows,noteFor,plans,complet){
  // Une absence de plan est un résultat du calcul, pas une preuve d'illégalité.
- return plans&&!complet?rows.filter(r=>noteFor(r)?.plan!==undefined):rows;
+ return plans&&!complet?rows.filter(r=>noteFor(r)?.plan!==undefined||noteFor(r)?.gain_irrevocable):rows;
 }
 function render(){
  showMapTarget(highlighted);
@@ -355,7 +355,8 @@ function render(){
  const complet=byId('classement-complet').checked;
  const compares=variantesAffichables(rows,noteFor,plans,complet||group==='Académie');
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
- const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
+ const ordre=(a,b)=>Number(!!noteFor(a)?.passage_deconseille)-Number(!!noteFor(b)?.passage_deconseille)
+                    ||(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
  const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct')));
  const keys=new Set(filtered.flatMap(r=>r.cases));
@@ -414,9 +415,11 @@ function render(){
   const rang=el('td',classe?String(rangs.get(r)):'—');
   const contenu=el('td'),score=el('td');
   const {titre,effets}=presenterCoup(r.label);
-  const premier=plans && classement[0]===r && evaluation?.transition;
+  const premier=plans && classement[0]===r && evaluation?.transition && !evaluation?.passage_deconseille;
   contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(evaluation?.passage_deconseille)contenu.append(el('strong','Passage déconseillé : gain de faction définitivement perdu.','loss'));
+  if(evaluation?.gain_irrevocable)contenu.append(el('strong','Gain de faction gratuit à ne pas laisser expirer.','gain'));
   const variantes=groupes.get(signatureDecision(r))||[];
   if(!complet && variantes.length>1){
    const detail=panneau('variantes');
@@ -483,6 +486,7 @@ function render(){
   if(classe){
    score.append(el('strong',nombre.format(valeurAffichee(evaluation)),'move-score'+(valeurAffichee(evaluation)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
+   if(evaluation.renoncement_certain?.penalite>0)score.append(el('span','Perte certaine : '+Object.entries(evaluation.renoncement_certain.gains).map(([k,v])=>v+' '+k).join(', '),'loss'));
    if(!plans&&evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
    if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
@@ -750,7 +754,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-171');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-172');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -823,7 +827,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-171');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-172');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -959,7 +963,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-171');
+  worker=new Worker('lecteur.js?v=gaia-172');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
@@ -996,9 +1000,7 @@ async function analyserImport(file){
     worker.postMessage({type:'sequences',toutesSuites});
    }
    const evaluees=Object.values(notes).flatMap(Object.values);
-   if(!toutesSuites && state.name==='statePlayerTurn'){
-    const info=byId('urgence-info');info.hidden=false;info.textContent='Notation rapide : analyse des menaces réservée aux plans simulés.';
-   }else if(evaluees.length && state.name==='statePlayerTurn'){
+   if(evaluees.length && state.name==='statePlayerTurn'){
     const menaces=evaluees.filter(note=>note.menace).length;
     const revalorisees=evaluees.filter(note=>note.urgence>0).length;
     const info=byId('urgence-info');
@@ -1088,7 +1090,7 @@ function afficherSequences({coups=[],traites,total,error,done,nombre,modeLimite}
  const resultats=Object.values(notes).flatMap(Object.values);
  const comptes=resultats.filter(n=>n.plan!==undefined).length;
  const raisons=[...new Set(resultats.map(n=>n.raison_plan).filter(Boolean))];
- status.textContent=done?('Anticipation bornée terminée · '+nombre+' coups examinés · '+comptes+' plans classés · Comparaisons approfondies de passage et variantes adverses non exhaustives.') : traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
+ status.textContent=done?('Anticipation bornée terminée · '+nombre+' coups examinés · '+comptes+' plans classés · Comparaisons approfondies soumises au budget de calcul ; résultat non exhaustif.') : traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
   +(raisons.length?' · Hors classement : '+raisons.join(', '):'')
   +(traites===total?' · Finalisation…':' · Calcul en cours…');
  render();
