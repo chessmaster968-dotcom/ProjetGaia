@@ -8,6 +8,7 @@ from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
 from boosters import BOOST
+from factions import tuiles_bricolage, choisir_bricolage
 from notation import ordre_adverse, statut_adverse
 from report import prochaine_manche, resoudre_gaia, gain_bricolage_expirant
 from sequences import appliquer, diversifier, diversifier_plans
@@ -67,12 +68,11 @@ def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
 
 def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
     p=etat['players'][pid]
-    if p['raceId']==15 and not p.get('activeTinkerTokenId'):
-        eligibles=range(1,4) if etat['board']['roundNum']<=3 else range(4,7)
-        tuiles=[t for t in p.get('remainingTinkerTokens',[]) if t in eligibles]
+    if (etat['board'].get('config',{}).get('lostFleet') and p['raceId']==15
+            and not p.get('activeTinkerTokenId')):
         choix=[]
-        for t in tuiles:
-            joueur={**p,'activeTinkerTokenId':t,'remainingTinkerTokens':[x for x in p['remainingTinkerTokens'] if x!=t]}
+        for t in tuiles_bricolage(p,etat['board']):
+            joueur=choisir_bricolage(p,etat['board'],t)
             variantes=[]
             option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture)
             if option:
@@ -83,6 +83,9 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
             if alternatives is not None:
                 alternatives.extend(choix)
             return max(choix,key=lambda item:item[0])
+        # Choix obligatoire avant le premier tour : état incomplet ou aucune
+        # continuation compatible, pas de tour fictif sans tuile.
+        return None
     actif=activer(etat,pid)
     effets={}
     analyze(actif,effets)

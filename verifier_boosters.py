@@ -158,3 +158,44 @@ for marque in (1,True,'1','true'):
     assert points_passage(passe,pid)>0
     assert prochaine_manche(passe,pid,7,ZERO)['players'][pid]['score']==attendu
 print('Passage implicite ou déjà payé : même score à l’ouverture, revenus en PV inclus.')
+
+# R-176/R-217 : cycle complet, choix obligatoire, retrait même sans utilisation.
+from factions import tuiles_bricolage, choisir_bricolage
+from plans import meilleure_action
+cycle=deepcopy(brico)
+cycle['board']['roundNum']=1
+cycle['gamestate']['name']='statePlayerTurn'
+cycle['players'][jbr].update(activeTinkerTokenId=0,remainingTinkerTokens=list(range(1,7)),hasUsedPiAction=0)
+initial=deepcopy(cycle)
+for manche,tuile in enumerate((2,1,3,6,4,5),1):
+    p=cycle['players'][jbr]
+    assert cycle['board']['roundNum']==manche
+    attendues=set(range(1,4) if manche<=3 else range(4,7)).intersection(p['remainingTinkerTokens'])
+    assert set(tuiles_bricolage(p,cycle['board']))==attendues and tuile in attendues
+    phase={**cycle,'gamestate':{**cycle['gamestate'],'name':'stateIncomeChoice'}}
+    lignes=analyze(phase,ignorer_alliances=True)['Bricolage']
+    assert {int(label.split('Choisir la tuile ')[1].split(' ')[0]) for label,_,_ in lignes}==attendues
+    for t in range(1,7):
+        assert (choisir_bricolage(p,cycle['board'],t) is not None)==(t in attendues)
+    selection=choisir_bricolage(p,cycle['board'],tuile)
+    assert p['activeTinkerTokenId']==0 and tuile in p['remainingTinkerTokens']
+    assert selection['activeTinkerTokenId']==tuile and tuile not in selection['remainingTinkerTokens']
+    assert not tuiles_bricolage(selection,cycle['board'])
+    assert choisir_bricolage(selection,cycle['board'],tuile) is None
+    # Représentation BGA alternative : la tuile active peut encore figurer dans le stock.
+    selection['remainingTinkerTokens']=list(p['remainingTinkerTokens'])
+    selection['hasUsedPiAction']=int(manche%2==0)
+    cycle={**cycle,'players':{**cycle['players'],jbr:selection}}
+    if manche<6:
+        cycle=prochaine_manche(cycle,jbr,3,ZERO,differer_gaia=True)
+        assert cycle['players'][jbr]['activeTinkerTokenId']==0
+        assert cycle['players'][jbr]['hasUsedPiAction']==0
+        assert tuile not in cycle['players'][jbr]['remainingTinkerTokens']
+incomplet=deepcopy(initial)
+incomplet['players'][jbr]['remainingTinkerTokens']=[4,5,6]
+assert meilleure_action(incomplet,jbr) is None
+hors_extension=deepcopy(initial)
+hors_extension['board']['config']['lostFleet']=False
+assert not tuiles_bricolage(hors_extension['players'][jbr],hors_extension['board'])
+assert initial['players'][jbr]['remainingTinkerTokens']==list(range(1,7))
+print('R-176/R-217 : cycle de six manches, choix et retraits, refus des choix périmés et état incomplet.')

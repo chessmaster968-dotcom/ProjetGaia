@@ -56,7 +56,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -508,9 +508,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         else:
             fins=None
         if fleet and race==15 and not p.get('activeTinkerTokenId'):
-            eligible=range(1,4) if board['roundNum']<=3 else range(4,7)
-            for tile in p['remainingTinkerTokens']:
-                if tile in eligible: add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
+            for tile in tuiles_bricolage(p,board):
+                add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
         elif fins:
             for etat in fins: add('Revenus','Percevoir',fins=[etat])
         else:

@@ -15,6 +15,23 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+def tuiles_bricolage(joueur, board):
+    """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
+    manche=board['roundNum']
+    if (not board.get('config',{}).get('lostFleet') or joueur['raceId']!=15
+            or joueur.get('activeTinkerTokenId') or not 1<=manche<=6):
+        return ()
+    eligibles=range(1,4) if manche<=3 else range(4,7)
+    return tuple(t for t in joueur.get('remainingTinkerTokens',[]) if t in eligibles)
+
+
+def choisir_bricolage(joueur, board, tuile):
+    if tuile not in tuiles_bricolage(joueur,board):
+        return None
+    return {**joueur,'activeTinkerTokenId':tuile,
+            'remainingTinkerTokens':[t for t in joueur['remainingTinkerTokens'] if t!=tuile]}
+
+
 def conversions_gaia_terraniens(joueur):
     """Gains nets distincts, y compris le retour en bol II sans conversion."""
     budget=int(joueur['power'][0]) if institute(joueur) else 0

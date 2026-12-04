@@ -1,7 +1,7 @@
 {
-  "version": 52,
+  "version": 53,
   "date": "2026-12-04",
-  "base_commit": "03dd3aa5cc1ef6ec1f513fe1103528001560dbd5",
+  "base_commit": "a1497c52a6d7c280c8decb70eb48d1985fbc57d1",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -1840,9 +1840,11 @@
       "domain": "Factions",
       "title": "Tinkéroïdes : choix de période",
       "source": "extension",
-      "code": "analyse.py;factions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "code": "analyse.py;factions.py;plans.py",
+      "test": "verifier_factions.py;verifier_boosters.py",
+      "status": "test_identifie",
+      "reference_precise": "La Flotte perdue, p. 13, appendice I : trois tuiles par moitié, choix obligatoire au début de manche, retrait en fin de manche même sans usage.",
+      "evidence": " V56 : lecture de meilleure_action : si aucune tuile éligible ou aucune continuation, retombait sur un tour sans tuile. Choix centralisé et refus de la transition incomplète ; test du cycle des six manches, toutes les tuiles restantes, retraits et immutabilité ajouté, non encore exécuté. Le cycle de sélection réel BGA reste à confronter."
     },
     {
       "id": "R-177",
