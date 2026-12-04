@@ -182,3 +182,58 @@ d['map']['5']['0']['buildings'] = case(5,8,2,ADVERSAIRE)['buildings']
 assert not choix(d, 'Mine ordinaire', (5,0), 4)
 assert appliquer(d, 'Mine ordinaire', mine) is None
 print('Planète réservée : pas de QIC ni de portée pour le propriétaire, refus pour l’adversaire.')
+
+# Rejeu des offres périmées : portée, coût courant, accès aux projets immédiats.
+d, p = position()
+d['map'] = {'0': {'0': case(0, batiment=4)}, '4': {'0': case(4,9)}}
+p.update(boosterId=14, numAvailGaiaformers=1, power=[0,6,0,2], qic=3,
+         techs=[{'techId':41,'isCovered':0,'isActionUsed':0}])
+p['research'][4]=1
+d['board']['config']['lostFleet']=True
+for action in (15,38):
+    d['board']['usedActions'][action]=0
+next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)['playerIds']=[int(PID)]
+def projets_cibles(d):
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    return {(g,e['action']):e for (g,_),e in effets.items()
+            if g in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia')
+            and e['cible']==(4,0)}
+familles=(('Projet Gaia',None),('Projet Gaia via T. F. Mars',38),('Booster Projet Gaia',15))
+offres=projets_cibles(d)
+for famille in familles:
+    g,a=famille
+    e=offres[famille]
+    assert e['cout'][3]==1 and appliquer(d,g,e) is not None, famille
+    # Une technologie de portée recouverte ne peut plus financer cette cible à 1 QIC.
+    modifie=deepcopy(d)
+    modifie['players'][PID]['techs'][0]['isCovered']=1
+    avant=deepcopy(modifie)
+    assert appliquer(modifie,g,e) is None, (famille,'portee')
+    assert modifie==avant
+    nouveau=projets_cibles(modifie)[famille]
+    assert nouveau['cout'][3]==2 and appliquer(modifie,g,nouveau) is not None, famille
+    # Un Gaïaformeur placé n'est jamais une origine de portée.
+    sans_origine=deepcopy(d)
+    sans_origine['map']['0']['0']=case(0,8,2)
+    assert appliquer(sans_origine,g,e) is None, (famille,'origine')
+    absente=deepcopy(d)
+    del absente['map']['4']
+    assert appliquer(absente,g,e) is None, (famille,'cible absente')
+    if a is not None:
+        sans_flotte=deepcopy(d)
+        sans_flotte['board']['config']['lostFleet']=False
+        assert appliquer(sans_flotte,g,e) is None, famille
+        assert famille not in projets_cibles(sans_flotte), famille
+# Au niveau 1, l'ancienne offre à trois jetons du niveau 4 est illégale.
+avance=deepcopy(d)
+avance['players'][PID]['research'][4]=4
+ancien=projets_cibles(avance)[familles[0]]
+assert ancien['cout'][5]==3 and appliquer(avance,'Projet Gaia',ancien) is not None
+assert appliquer(d,'Projet Gaia',ancien) is None
+# Le rejeu au niveau 0 est également interdit, même avec une réserve construite.
+niveau_zero=deepcopy(d)
+niveau_zero['players'][PID]['research'][4]=0
+assert appliquer(niveau_zero,'Projet Gaia',offres[familles[0]]) is None
+assert familles[0] not in projets_cibles(niveau_zero)
+print('Rejeu des projets Gaïa : coût courant, portée, origine, cible absente et extension.')
