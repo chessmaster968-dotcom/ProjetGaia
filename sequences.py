@@ -102,6 +102,15 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if (joueur['raceId']!=12 or joueur['hasUsedPiAction'] or not 1<=piste<=6
                 or joueur['research'][piste]!=min(joueur['research'][1:])):
             return None
+    if groupe=='Bricolage':
+        # Extension p. 13 : seule la tuile courante de la bonne moitié
+        # de partie peut être utilisée, une fois, avec l'institut construit.
+        tink=joueur.get('activeTinkerTokenId',0)
+        eligibles=range(1,4) if board_depart['roundNum']<=3 else range(4,7)
+        if (not fleet or joueur['raceId']!=15 or int(joueur['buildings']['9'])!=0
+                or joueur['hasUsedPiAction'] or position['gamestate']['name']!='statePlayerTurn'
+                or action!=45 or tink not in eligibles or coup.get('tuile_bricolage')!=tink):
+            return None
     if groupe=='Institut Moweyds':
         # Extension p. 13 : anneau sur un bâtiment personnel non équipé,
         # institut construit, stock disponible et une utilisation par manche.

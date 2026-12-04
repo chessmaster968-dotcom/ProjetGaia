@@ -1,7 +1,7 @@
 {
-  "version": 50,
+  "version": 51,
   "date": "2026-12-04",
-  "base_commit": "99d9bb6964e71ab61baf03db5094d1b65ab8131a",
+  "base_commit": "b56530088cef7e8154d0d408246944c2dd465ede",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -1849,9 +1849,11 @@
       "domain": "Factions",
       "title": "Tinkéroïdes : action de bricolage",
       "source": "extension",
-      "code": "analyse.py;factions.py",
+      "code": "analyse.py;sequences.py;factions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "reference_precise": "La Flotte perdue, p. 13, appendice I, Tinkeroids : tuile courante, moitié de partie, institut et action 1×/manche.",
+      "evidence": "V55 : lecture V54 de appliquer : aucun contrôle du propriétaire, de l’institut ou de la tuile active avant paiement, seul hasUsedPiAction et occupation de l’action. Ajout du numéro de tuile dans la projection, validation du rejeu et cohérence génération/extension/moitié de partie. Six transitions et 42 refus programmés, pas encore exécutés. Choix de tuile et cycle de retrait à vérifier séparément ; aucune clôture."
     },
     {
       "id": "R-178",

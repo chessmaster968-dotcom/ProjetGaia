@@ -171,6 +171,7 @@ for artefact in (1,2):
 d,p=position(15)
 for tuile, gain in [(2,{}),(3,{'qic':1}),(5,{'connaissance':3}),(6,{'qic':2})]:
     p['activeTinkerTokenId']=tuile
+    d['board']['roundNum']=2 if tuile<=3 else 4
     effets={}
     analyze(d,effets,ignorer_alliances=True)
     action=next(e for (g,_),e in effets.items() if g=='Bricolage')
@@ -365,3 +366,49 @@ for race,g in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
         p['buildings']['9']=1
         assert appliquer(d,g,offre) is not None,'Bescods : pouvoir indépendant de l’institut'
 print('R-165/167/171/172 : quatre transitions, 19 rejets et immutabilité.')
+
+
+# R-177 : les six tuiles de bricolage, et les offres périmées au rejeu.
+for tuile in range(1,7):
+    d,p=position(15)
+    p.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8,power=[4,4,0,0])
+    d['board']['roundNum']=2 if tuile<=3 else 4
+    p['remainingTinkerTokens']=[t for t in range(1,7) if t!=tuile]
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    variantes=[e for (g,_),e in offres.items() if g=='Bricolage']
+    assert variantes,tuile
+    assert all(e['tuile_bricolage']==tuile and e['action']==45 for e in variantes)
+    offre=variantes[0]
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Bricolage',offre)
+    assert suite['players']['1']['hasUsedPiAction'] and d==avant,tuile
+    assert appliquer(suite,'Bricolage',offre) is None
+    if tuile in (1,4):
+        assert offre['construction'] and offre['construction'][1]==4
+        assert suite['players']['1']['buildings']['4']==p['buildings']['4']-1
+    else:
+        assert not offre['construction']
+    for motif in ('autre_faction','sans_institut','sans_tuile','autre_tuile','mauvaise_moitie','deja_utilise','sans_extension'):
+        invalide=deepcopy(d)
+        j=invalide['players']['1']
+        if motif=='autre_faction':
+            j['raceId']=3
+        elif motif=='sans_institut':
+            j['buildings']['9']=1
+        elif motif=='sans_tuile':
+            j['activeTinkerTokenId']=0
+        elif motif=='autre_tuile':
+            j['activeTinkerTokenId']=next(t for t in (range(1,4) if tuile<=3 else range(4,7)) if t!=tuile)
+        elif motif=='mauvaise_moitie':
+            invalide['board']['roundNum']=4 if tuile<=3 else 2
+        elif motif=='deja_utilise':
+            j['hasUsedPiAction']=1
+        else:
+            invalide['board']['config']['lostFleet']=False
+        avant=deepcopy(invalide)
+        assert appliquer(invalide,'Bricolage',offre) is None,(tuile,motif)
+        assert invalide==avant,(tuile,motif)
+        if motif!='autre_tuile':
+            assert 'Bricolage' not in analyze(invalide,ignorer_alliances=True),(tuile,motif)
+print('R-177 : six tuiles, six transitions, 42 refus au rejeu et immutabilité.')

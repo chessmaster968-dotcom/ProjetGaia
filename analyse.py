@@ -430,6 +430,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
                     'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
                     'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
+                if group=='Bricolage' and d['gamestate']['name']=='statePlayerTurn':
+                    projections[group,label]['tuile_bricolage']=p.get('activeTinkerTokenId',0)
                 if nature==4 and construit and cohabitation_possible(race,pid,construit):
                     projections[group,label]['cohabitation']=True
             results[group].append((label,cost,' → '.join(path) or 'direct'))
@@ -505,7 +507,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             fins=revenus(Bols.joueur(p),inc[4],inc[5],sum(inc[6]) if len(inc)>6 else 0)
         else:
             fins=None
-        if race==15 and not p.get('activeTinkerTokenId'):
+        if fleet and race==15 and not p.get('activeTinkerTokenId'):
             eligible=range(1,4) if board['roundNum']<=3 else range(4,7)
             for tile in p['remainingTinkerTokens']:
                 if tile in eligible: add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
@@ -585,7 +587,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if 15 in types_visites: modes.append(('Astéroïde via Éclipse',36,0,0,0,0))
     special_ready=not p['hasUsedPiAction']
     tink=p.get('activeTinkerTokenId',0)
-    if race==15 and pi and special_ready and tink in (1,4):
+    bricolage_disponible=(fleet and race==15 and pi and special_ready and phase=='statePlayerTurn'
+                          and tink in (range(1,4) if board['roundNum']<=3 else range(4,7)))
+    if bricolage_disponible and tink in (1,4):
         modes.append(('Bricolage',45,0,{1:1,4:3}[tink],0,0))
     reach=NAVIGATION_RANGE[p['research'][2]]+int(any(
         t['techId']==41 and not t.get('isCovered') for t in p['techs']))
@@ -714,7 +718,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         for track in pistes(d,pid):
             if p['research'][track]==min(p['research'][1:]):
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
-    if race==15 and pi and special_ready and free(45) and tink in (2,3,5,6):
+    if bricolage_disponible and free(45) and tink in (2,3,5,6):
         label, charge, gains = {
             2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
             5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
