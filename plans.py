@@ -3,7 +3,7 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation, potentiel_flotte
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -99,10 +99,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
         v=e.get('vaisseau')
         if item[0][0]=='Explorer' and v and v not in primes_exploration:
             primes_exploration[v]=potentiel_flotte(actif,pid,explorer=v)-potentiel_initial
-        cr,o,k,q,pw,jetons,_=e['cout']
-        return (e['pv']+e['pv_fin']+e.get('correction_distance',0)+e['recherche']+(primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0)
-                -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
-                +sum(e['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
+        return estimation_coup(e,primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0)
     tries=sorted(effets.items(),key=estimation,reverse=True)
     choix=diversifier_plans(((g,l,e) for (g,l),e in tries),LARGEUR)
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
@@ -216,7 +213,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             return {'raison':'Suite illégale : action commune déjà utilisée dans la manche'}
         if arrivee is None:
             arrivee=composantes(fin,pid)
-        delta={k:arrivee[k]-v for k,v in depart.items()}
+        delta=delta_composantes(depart,arrivee)
         return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
                     transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
                     fin=bilan_joueur(fin['players'][pid]),empreinte_finale=empreinte(fin),reponses=reponses)
