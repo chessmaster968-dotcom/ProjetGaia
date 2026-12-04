@@ -30,7 +30,7 @@ assert len(choix)==6 and {g for g,_,_ in choix}=={'Académie','Puissance','Insti
 
 # Rejouer l’export réel si son chemin est fourni.
 import sys
-if len(sys.argv)>1:
+if len(sys.argv)>1 and sys.argv[1]!='--profil':
     from notation import noter
     from sequences import anticiper
     position=json.loads(Path(sys.argv[1]).read_text())
@@ -74,7 +74,15 @@ assert choix[g,label]['choix_immediats']==('planète perdue',)
 avant=deepcopy(position)
 from time import monotonic
 debut=monotonic()
-plan=anticiper(position,{g:{label:{'score':0}}})
+# Diagnostic optionnel : profil réel du test de référence, sans modifier son budget.
+if '--profil' in sys.argv:
+    import cProfile
+    import pstats
+    profil=cProfile.Profile()
+    plan=profil.runcall(anticiper,position,{g:{label:{'score':0}}})
+    pstats.Stats(profil).strip_dirs().sort_stats('cumulative').print_stats(30)
+else:
+    plan=anticiper(position,{g:{label:{'score':0}}})
 print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
