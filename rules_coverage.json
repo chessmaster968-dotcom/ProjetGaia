@@ -1,5 +1,5 @@
 {
-  "version": 40,
+  "version": 41,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1011,7 +1011,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un institut et deux comptoirs adjacents ont une puissance de 7 et ouvrent une alliance sans satellite avec choix de tuile."
     },
     {
       "id": "R-099",
@@ -1019,8 +1021,10 @@
       "title": "Alliance avec satellite",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_alliances.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Deux groupes séparés sont reliés par une case de satellite ; une seconde position vérifie le placement de sept satellites et le stock de tuiles au rejeu."
     },
     {
       "id": "R-100",
@@ -1028,8 +1032,10 @@
       "title": "Coût des satellites",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_alliances.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un jeton par satellite dans une alliance standard ; les cas à cinq et sept satellites vérifient le coût, le refus sous le seuil et la réserve. Le paiement Ivits est séparé."
     },
     {
       "id": "R-101",
@@ -1037,8 +1043,10 @@
       "title": "Interdiction de satellite sur vaisseau",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_alliances.py",
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 10, action 4 (interdiction de poser un satellite sur un vaisseau).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Le trajet direct est refusé avec un vaisseau ; dans le scénario de détour, les quatre cases de vaisseau sont contournées."
     },
     {
       "id": "R-102",
@@ -1047,7 +1055,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. La position linéaire exige cinq satellites : payable avec cinq jetons, refusée à quatre."
     },
     {
       "id": "R-103",
@@ -1055,8 +1065,10 @@
       "title": "Paiement Ivits en QIC",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_alliances.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Ivits, alliance unique et extensions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un satellite Ivits coûte un QIC plutôt qu’un jeton. L’alliance initiale et une extension sont contrôlées avec paiement suffisant ou insuffisant."
     },
     {
       "id": "R-104",
@@ -1065,7 +1077,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Ivits, alliance unique et extensions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. L’extension d’un réseau Ivits par des pièces adjacentes atteint le seuil sans poser de satellite ; une deuxième tuile est attribuée à l’application."
     },
     {
       "id": "R-105",
@@ -1073,8 +1087,10 @@
       "title": "Agrandissement Ivits avec satellite",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_alliances.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Ivits, alliance unique et extensions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Le réseau existant est étendu au seuil suivant à travers un satellite payable. Le test vérifie aussi le changement de seuil selon le nombre de tuiles."
     },
     {
       "id": "R-106",
@@ -1083,7 +1099,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 20 (Ivits, alliance unique et extensions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. L’extension sans satellite coûte zéro, donne une tuile Alliance supplémentaire et décrémente le stock de la tuile choisie."
     },
     {
       "id": "R-107",
@@ -1091,8 +1109,10 @@
       "title": "Mine adjacente rejoignant une alliance",
       "source": "base et extension",
       "code": "factions.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier.py;verifier_transitions.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_transitions.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Une mine ordinaire ou Gaïa adjacente rejoint l’alliance sans nouveau jeton ; les structures propres contiguës se rattachent, pas les pièces adverses."
     },
     {
       "id": "R-108",
@@ -1101,7 +1121,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance). Livret de base, p. 24 (bonus de manche pour une alliance).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Dans la manche concernée, la tuile Alliance choisie et son bonus de manche sont cumulés, pour chaque option du catalogue. Ce contrôle ne recertifie pas à lui seul chaque valeur imprimée."
     },
     {
       "id": "R-109",
@@ -1111,7 +1133,7 @@
       "code": "factions.py",
       "test": "verifier_alliances.py",
       "status": "ecart",
-      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond. Classement automatique toujours borné. Recherche exhaustive désormais disponible sur sélection explicite (R-216). Version 29 : après saturation de la frontière générale, poursuite sélective à 2 000 états, priorité à la diversité des groupes puis à leur puissance. Scénario de régression à trois groupes ajouté, non exécuté dans cette session. Exhaustivité et performances non garanties. V38 candidate : R-109 : factions.py identique entre V33 et V37 ; copie locale isolée du faisceau à trois groupes : cas historique 6 satellites, maximum 934 états, aucune coupe ; nouveau cas 8 satellites, 4 888 états candidats à profondeur 4, coupe et trajet direct conservé. Le test candidat conserve le cas historique et ajoute le cas réellement saturé ; aucun changement de règle ni de limite de faisceau. L'exécution du test intégré reste à vérifier.  V38 (CI 47218501480) : verifier_alliances.py intégralement réussi, R-109/R-114 et tracés exacts contrôlés ; navigateur 2/2 (72, 160), seul verifier_anticipation.py échoue, y compris sur V33. V39 candidat aa63f20, branche v39-validation : optimisation géométrique sans changement du faisceau ; test d'équivalence stricte ajouté sur cette branche, CI 47229318975 en cours. Pas de fusion main, statuts inchangés."
+      "evidence": "Deux groupes : recherche du coût minimal dans le budget de satellites, jusqu’à 2 000 variantes ex æquo restituées. Cas reproduit : sept satellites nécessaires, budget de quatorze, aucun trajet trouvé auparavant. Écart ouvert pour la recherche générale et les ex æquo au-delà du plafond. Classement automatique toujours borné. Recherche exhaustive désormais disponible sur sélection explicite (R-216). Version 29 : après saturation de la frontière générale, poursuite sélective à 2 000 états, priorité à la diversité des groupes puis à leur puissance. Scénario de régression à trois groupes ajouté, non exécuté dans cette session. Exhaustivité et performances non garanties. V38 candidate : R-109 : factions.py identique entre V33 et V37 ; copie locale isolée du faisceau à trois groupes : cas historique 6 satellites, maximum 934 états, aucune coupe ; nouveau cas 8 satellites, 4 888 états candidats à profondeur 4, coupe et trajet direct conservé. Le test candidat conserve le cas historique et ajoute le cas réellement saturé ; aucun changement de règle ni de limite de faisceau. L'exécution du test intégré reste à vérifier.  V38 (CI 47218501480) : verifier_alliances.py intégralement réussi, R-109/R-114 et tracés exacts contrôlés ; navigateur 2/2 (72, 160), seul verifier_anticipation.py échoue, y compris sur V33. V39 candidat aa63f20, branche v39-validation : optimisation géométrique sans changement du faisceau ; test d'équivalence stricte ajouté sur cette branche, CI 47229318975 en cours. Pas de fusion main, statuts inchangés.\nAudit du 4 décembre 2026 : Le test reproduit des géométries où une partie de la recherche automatique est élaguée. La recherche ciblée et le classement automatique doivent rester distingués."
     },
     {
       "id": "R-110",
@@ -1121,7 +1143,7 @@
       "code": "factions.py;analyse.py",
       "test": "verifier_alliances.py",
       "status": "test_identifie",
-      "evidence": "Deux groupes : liaison de sept satellites, détour forcé de huit, routes équivalentes, budget insuffisant et bloc déjà suffisant. Contrôle complémentaire sur 128 petites cartes par énumération indépendante.\nAudit du 4 décembre 2026 sur 71a2b7e : Tests de minimalité réussis sur les positions construites. Pas de validation générale tant que les limites de l’énumération décrites en R-109 n’ont pas été levées."
+      "evidence": "Deux groupes : liaison de sept satellites, détour forcé de huit, routes équivalentes, budget insuffisant et bloc déjà suffisant. Contrôle complémentaire sur 128 petites cartes par énumération indépendante.\nAudit du 4 décembre 2026 sur 71a2b7e : Tests de minimalité réussis sur les positions construites. Pas de validation générale tant que les limites de l’énumération décrites en R-109 n’ont pas été levées.\nAudit du 4 décembre 2026 : Les minimums et détours des cas construits sont confirmés. Ne pas généraliser à toutes les géométries du classement automatique alors que R-109 reste ouvert."
     },
     {
       "id": "R-111",
@@ -1131,7 +1153,7 @@
       "code": "factions.py;analyse.py",
       "test": "verifier_alliances.py",
       "status": "test_identifie",
-      "evidence": "Cases des quatre vaisseaux (15 à 18) : le trajet traverse exclusivement des cases autorisées, les vaisseaux imposent un détour.\nAudit du 4 décembre 2026 sur 71a2b7e : Le détour autour des quatre cases de vaisseau passe. Cela ne démontre pas à lui seul tous les cas de liaison entre groupes ou alliances."
+      "evidence": "Cases des quatre vaisseaux (15 à 18) : le trajet traverse exclusivement des cases autorisées, les vaisseaux imposent un détour.\nAudit du 4 décembre 2026 sur 71a2b7e : Le détour autour des quatre cases de vaisseau passe. Cela ne démontre pas à lui seul tous les cas de liaison entre groupes ou alliances.\nAudit du 4 décembre 2026 : L’interdiction de poser un satellite sur un vaisseau est désormais validée séparément en R-101. Le rapport entre vaisseau et connexion de groupes ou d’alliances demande un scénario dédié."
     },
     {
       "id": "R-112",
@@ -1140,8 +1162,9 @@
       "source": "base et extension",
       "code": "factions.py;analyse.py",
       "test": "verifier_alliances.py",
-      "status": "test_identifie",
-      "evidence": "Astéroïde libre (type 11) sur le trajet direct : il faut contourner la case avec un satellite supplémentaire.\nAudit du 4 décembre 2026 sur 71a2b7e : Le détour autour d’une case astéroïde libre passe. Le rattachement précis au texte de la règle reste à établir avant validation."
+      "status": "valide",
+      "evidence": "Astéroïde libre (type 11) sur le trajet direct : il faut contourner la case avec un satellite supplémentaire.\nAudit du 4 décembre 2026 sur 71a2b7e : Le détour autour d’une case astéroïde libre passe. Le rattachement précis au texte de la règle reste à établir avant validation.\nAudit du 4 décembre 2026 : python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. La case planète astéroïde 11 non colonisée n’accepte pas de satellite ; le test impose un détour. Cela ne vise pas les cases de vide des tuiles Interspace.",
+      "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance). La Flotte perdue, p. 10, action 1 (l’astéroïde est un type de planète)."
     },
     {
       "id": "R-113",
@@ -1162,7 +1185,7 @@
       "code": "factions.py;analyse.py",
       "test": "verifier_alliances.py",
       "status": "test_identifie",
-      "evidence": "Scénarios ajoutés : rattachement transitif entre réseaux, voisin satellite, exclusion adverse, immutabilité et interdiction de nouvelle alliance adjacente. Tests non exécutés ; confirmation du texte officiel et contrôle des transitions de stock encore nécessaires. V38 (CI 47218501480) : verifier_alliances.py intégralement réussi, R-109/R-114 et tracés exacts contrôlés ; navigateur 2/2 (72, 160), seul verifier_anticipation.py échoue, y compris sur V33. V39 candidat aa63f20, branche v39-validation : optimisation géométrique sans changement du faisceau ; test d'équivalence stricte ajouté sur cette branche, CI 47229318975 en cours. Pas de fusion main, statuts inchangés.\nAudit du 4 décembre 2026 sur 71a2b7e : Le test de géométrie des alliances passe. La référence précise et la couverture des mutations de stock restent à rapprocher ; le statut reste inchangé."
+      "evidence": "Scénarios ajoutés : rattachement transitif entre réseaux, voisin satellite, exclusion adverse, immutabilité et interdiction de nouvelle alliance adjacente. Tests non exécutés ; confirmation du texte officiel et contrôle des transitions de stock encore nécessaires. V38 (CI 47218501480) : verifier_alliances.py intégralement réussi, R-109/R-114 et tracés exacts contrôlés ; navigateur 2/2 (72, 160), seul verifier_anticipation.py échoue, y compris sur V33. V39 candidat aa63f20, branche v39-validation : optimisation géométrique sans changement du faisceau ; test d'équivalence stricte ajouté sur cette branche, CI 47229318975 en cours. Pas de fusion main, statuts inchangés.\nAudit du 4 décembre 2026 sur 71a2b7e : Le test de géométrie des alliances passe. La référence précise et la couverture des mutations de stock restent à rapprocher ; le statut reste inchangé.\nAudit du 4 décembre 2026 : Les tests de rattachement transitif et d’interdiction de nouvelle alliance adjacente passent ; ce contrôle ne démontre ni les transitions de stocks ni tous les cas de réseaux séparés."
     },
     {
       "id": "R-115",
@@ -1508,8 +1531,10 @@
       "title": "Treize objectifs de manche",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 24 (annexe V). La Flotte perdue, pp. 14–15 (annexe IV, nouvelles tuiles de score).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Les treize identifiants sont vérifiés contre les barèmes de référence : 0 hors déclencheur et points corrects par occurrence aux manches 1, 3 et 6."
     },
     {
       "id": "R-150",
@@ -1517,8 +1542,10 @@
       "title": "Neuf objectifs finaux",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). La Flotte perdue, pp. 14–15 (annexe IV, nouvelles tuiles de score).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Les neuf objectifs concordent avec des compteurs et des PV attendus indépendants sur un plateau construit : sept premières places, deux deuxièmes places et le cas sans paire Institut–Académie."
     },
     {
       "id": "R-151",
@@ -1526,8 +1553,10 @@
       "title": "Compteurs de bâtiments",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). La Flotte perdue, p. 15 (annexe VII, artefacts-mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Six pièces physiques et deux artefacts-mine donnent huit bâtiments, mais seulement trois bâtiments en alliance. Satellites et station n’entrent pas dans le compteur de bâtiments."
     },
     {
       "id": "R-152",
@@ -1535,8 +1564,10 @@
       "title": "Compteurs de satellites",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). Livret de base, p. 20 (station spatiale des Ivits).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Deux satellites et une station donnent trois au même joueur ; le satellite adverse qui partage une case n’est compté que chez l’adversaire."
     },
     {
       "id": "R-153",
@@ -1544,8 +1575,10 @@
       "title": "Compteurs de types de planète",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). Livret de base, pp. 20 et 22 (Lantides et Planète perdue). La Flotte perdue, p. 15 (annexe VII, artefacts-mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Les doublons ne comptent qu’une fois et la Planète perdue compte comme type ; les artefacts ajoutent leurs types s’ils sont absents, et une mine partagée lantide n’ajoute pas le type."
     },
     {
       "id": "R-154",
@@ -1553,8 +1586,10 @@
       "title": "Compteurs de secteurs",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). La Flotte perdue, pp. 14–15 (annexe IV, nouvelles tuiles de score). La Flotte perdue, p. 15 (annexe VII, artefacts-mine).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Les secteurs ordinaires et lointains sont comptés séparément ; plusieurs structures du même secteur, une station et les artefacts non localisés ne gonflent pas le résultat."
     },
     {
       "id": "R-155",
@@ -1562,8 +1597,10 @@
       "title": "Compteurs de planètes Gaia",
       "source": "base et extension",
       "code": "objectifs.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_objectifs_regles.py",
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 18 (objectifs de fin). Livret de base, p. 20 (Lantides).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_objectifs_regles.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Une et deux planètes Gaïa sont distinguées ; une mine de cohabitation lantide n’ajoute pas une colonisation Gaïa."
     },
     {
       "id": "R-156",
@@ -1571,9 +1608,10 @@
       "title": "Décompte final complet",
       "source": "base et extension",
       "code": "plans.py;evaluation.py;objectifs.py",
-      "test": "verifier_plans.py",
-      "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 : Les composants passage, recherche et objectifs du décompte passent, dont une place modifiée après un dernier coup adverse. Cela ne démontre pas à lui seul tout le décompte final."
+      "test": "verifier_objectifs_regles.py;verifier_plans.py",
+      "status": "valide",
+      "evidence": "Audit du 4 décembre 2026 : Les composants passage, recherche et objectifs du décompte passent, dont une place modifiée après un dernier coup adverse. Cela ne démontre pas à lui seul tout le décompte final.\nAudit du 4 décembre 2026 : python verifier_objectifs_regles.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Calcul témoin indépendant de 88 PV : 50 au plateau après passage, 12 de recherche, 24 d’objectifs et 2 de ressources. Les réponses adverses jusqu’au dernier coup et le rang final sont aussi contrôlés par verifier_plans.py.",
+      "reference_precise": "Livret de base, pp. 16 et 18 (bonus de passage puis décompte final)."
     },
     {
       "id": "R-157",
@@ -1582,7 +1620,8 @@
       "source": "base et extension",
       "code": "evaluation.py;objectifs.py",
       "test": "verifier_neutre.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 : Les seuils neutres Types et Satellites et les scénarios à 2, 3 et 4 joueurs passent. Les seuils de toutes les autres tuiles ne sont pas contre-vérifiés par ce test."
     },
     {
       "id": "R-158",
@@ -1985,7 +2024,7 @@
       "code": "factions.py;analyse.py;sequences.py",
       "test": "verifier_transitions.py",
       "status": "test_identifie",
-      "evidence": "Une amélioration conserve l’appartenance à l’alliance et l’anneau. Une nouvelle structure qui relie un groupe de bâtiments à une alliance y rattache les bâtiments propres contigus ; les pièces adverses, les bâtiments isolés et l’export source sont préservés."
+      "evidence": "Une amélioration conserve l’appartenance à l’alliance et l’anneau. Une nouvelle structure qui relie un groupe de bâtiments à une alliance y rattache les bâtiments propres contigus ; les pièces adverses, les bâtiments isolés et l’export source sont préservés.\nAudit du 4 décembre 2026 : L’amélioration mine → comptoir conserve l’anneau et l’appartenance à l’alliance ; on ne généralise pas à toutes les améliorations."
     },
     {
       "id": "R-199",
@@ -2167,7 +2206,7 @@
       "code": "factions.py;index.html;lecteur.js",
       "test": "verifier_alliances.py",
       "status": "test_identifie",
-      "evidence": "Recherche à la demande, budget réel et stock de tuiles, obstacles, groupes adjacents, sous-ensemble suffisant, agrandissement Ivits. 12 870 variantes sur une carte témoin. Export 14 : huit tracés de cinq satellites vérifiés, sélection, annulation et relance dans Chromium."
+      "evidence": "Recherche à la demande, budget réel et stock de tuiles, obstacles, groupes adjacents, sous-ensemble suffisant, agrandissement Ivits. 12 870 variantes sur une carte témoin. Export 14 : huit tracés de cinq satellites vérifiés, sélection, annulation et relance dans Chromium.\nAudit du 4 décembre 2026 : La recherche ciblée rend les 12 870 variantes attendues dans la carte témoin et passe les tests de stock, obstacles et paiement. Cette preuve ne garantit ni toutes les cartes ni l’automatique."
     },
     {
       "id": "R-217",
