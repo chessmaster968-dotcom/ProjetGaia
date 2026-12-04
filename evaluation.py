@@ -188,6 +188,34 @@ class Evaluation:
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
 
 
+# Politique de notation historique, centralisée sans changement numérique.
+# Les profils sont explicites : ne pas les harmoniser sans test différentiel.
+def poids_objectifs(manche):
+    return (manche+2)/8
+
+
+def points_coup(coup,manche):
+    return coup['pv']+poids_objectifs(manche)*(coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche'])
+
+
+def estimation_coup(coup,prime_flotte=0):
+    """Filtre historique des suites : approximation économique, pas une note finale."""
+    cr,o,k,q,pw,jetons,_=coup['cout']
+    return (coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+prime_flotte
+            -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
+            +sum(coup['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
+
+
+def score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flotte):
+    """Composition historique de la note d'un paiement, sans arrondi intermédiaire."""
+    return immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
+
+
+def delta_composantes(avant,apres):
+    """Différence de deux états sur le même référentiel de composantes."""
+    return {k:apres[k]-v for k,v in avant.items()}
+
+
 def valeur_action_academie(joueur, manche):
     """Valeur d'option de l'action personnelle, hors décompte réglementaire."""
     if int(joueur['buildings']['8']):
@@ -278,7 +306,7 @@ def valeur(position, pid, objectifs_arretes=None):
             objectifs+=valeur_distance(scenarios,pid)+prime_distance_securisee(position,pid)
         else:
             objectifs+=obj['pv'][pid]
-    poids = (manche+2)/8
+    poids = poids_objectifs(manche)
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
     passage=0
