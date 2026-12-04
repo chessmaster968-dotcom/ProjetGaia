@@ -231,7 +231,11 @@ effets={}
 analyze(base,effets)
 for tid,attendu in [(6,[5,0,1,0,[2]]),(7,[4,1,0,0,[1,2]]),(8,[1,1,1,0,[1,2]])]:
     groupe,effet=next((g,e) for (g,_),e in effets.items() if e['tech']==13 and e['cover']==tid and not e['piste'])
-    simule,_=appliquer(base,groupe,effet)
+    # Isoler le recouvrement des conversions libres choisies par le classement.
+    from conversions import Conversions
+    journal_direct={}
+    simule,_=appliquer(base,groupe,effet,indice_paiement=0,journal=journal_direct)
+    assert journal_direct['paiement']==[] and not any(effet['cout'])
     acquis=prendre_avancee(base,pid,13,tid,0,[0])
     for etat in (acquis,simule):
         assert etat['income'][pid][:5]==attendu
@@ -240,6 +244,19 @@ for tid,attendu in [(6,[5,0,1,0,[2]]),(7,[4,1,0,0,[1,2]]),(8,[1,1,1,0,[1,2]])]:
         futur=prochaine_manche(etat,pid,0,ZERO)['players'][pid]
         assert [futur[k]-1 for k in ('gold','ore','knowledge')]==attendu[:3]
         assert futur['power'][3]==sum(attendu[4])
+        assert j['score']==p['score']+2*compteurs(base,pid)[1]['mines']
+    journal_optimise={}
+    optimise,_=appliquer(base,groupe,effet,journal=journal_optimise)
+    paiements=Conversions(p,True).premiers_paiements(tuple(effet['cout']),effet['vers_gaia'],effet['pierre_gaia'])
+    chemin,solde=paiements[journal_optimise['indice_paiement']]
+    solde=solde.changer(**effet['gains'])
+    j=optimise['players'][pid]
+    assert journal_optimise['paiement']==list(chemin)
+    assert (j['gold'],j['ore'],j['knowledge'],j['qic'])==(solde.credits,solde.minerai,solde.connaissance,solde.qic)
+    assert optimise['income'][pid][:5]==attendu and j['score']==acquis['players'][pid]['score']
+    futur=prochaine_manche(optimise,pid,0,ZERO)['players'][pid]
+    assert [futur[k]-j[k] for k in ('gold','ore','knowledge')]==attendu[:3]
+    print('Recouvrement',tid,': paiement optimisé',journal_optimise['paiement'])
 assert base['income'][pid][:5]==[5,1,1,0,[1,2]]
 print('Trois technologies de revenu recouvertes : réserves et perception suivante vérifiées.')
 

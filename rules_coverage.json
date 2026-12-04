@@ -1,5 +1,5 @@
 {
-  "version": 44,
+  "version": 45,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1019,7 +1019,7 @@
       "code": "objectifs.py;actions.py;sequences.py;report.py",
       "test": "verifier_technologies.py",
       "status": "valide",
-      "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante.\nAudit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les trois tuiles de revenu 6, 7 et 8 sont recouvertes par acquisition directe et par transition simulée : aucun retrait de ressource déjà acquise, disparition des seuls revenus et lots de charge concernés à la manche suivante.",
+      "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante.\nAudit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les trois tuiles de revenu 6, 7 et 8 sont recouvertes par acquisition directe et par transition simulée : aucun retrait de ressource déjà acquise, disparition des seuls revenus et lots de charge concernés à la manche suivante.\nRecontrôle du 4 décembre : verifier_technologies.py (revision du test V52) réussit sur le moteur cfa44e2. Acquisition directe et simulation sans conversion : réserves intactes. Le paiement optimisé journalise 1 minerai → 1 jeton en bol I sur chacun des recouvrements et le test vérifie les réserves résultantes, le score et les revenus suivants. CI autonome V52 : https://github.com/chessmaster968-dotcom/ProjetGaia/actions/runs/47382411216/job/145213722669 ; les jobs avec positions privées n’ont pas exécuté leurs tests.",
       "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Livret de base, p. 10, phase I (revenus)."
     },
     {
