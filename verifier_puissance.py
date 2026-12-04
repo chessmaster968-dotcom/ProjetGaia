@@ -235,10 +235,17 @@ for rang,charge in enumerate((0,2,2,3)):
     frais=exploration(d)
     assert frais['charge']==charge
     avant=deepcopy(d)
+    # Le paiement optimisé peut inclure des conversions libres (p. ex. minerai
+    # vers jeton I). Il doit être identique pour l'offre ancienne et fraîche.
     suite=appliquer(d,'Explorer',ancien)
     assert suite is not None
     assert suite==appliquer(d,'Explorer',frais),(rang,charge)
-    assert suite[0]['players']['1']['power']==[0,3-charge,charge,0],rang
+    # Isoler la charge du vaisseau en imposant le paiement direct, premier
+    # résultat du parcours BFS : aucun autre mouvement de jeton n'est attendu.
+    direct=appliquer(d,'Explorer',ancien,indice_paiement=0)
+    assert direct is not None and not direct[1],(rang,direct)
+    assert direct==appliquer(d,'Explorer',frais,indice_paiement=0),(rang,charge)
+    assert direct[0]['players']['1']['power']==[0,3-charge,charge,0],rang
     assert d==avant
 for motif in ('sans_extension','sans_navette','deja_explore','pv_insuffisants'):
     invalide=deepcopy(d)
