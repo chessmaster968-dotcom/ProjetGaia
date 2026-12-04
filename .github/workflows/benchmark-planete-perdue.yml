@@ -1,0 +1,35 @@
+name: Refonte A - benchmark apparié planète perdue
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - comparer_planete_perdue.py
+      - .github/workflows/benchmark-planete-perdue.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark-froid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Versions isolées, uniquement le changement du routeur 437fc58
+        run: |
+          git worktree add --detach /tmp/gaia-avant-routeur 4641f41a9ff02410ce59218cc870bab425af1354
+          git worktree add --detach /tmp/gaia-apres-routeur 437fc585df792b9b5a826aa5b96217ffbb177e4b
+      - name: Comparaison froide contrôlée et réelle, ordre alterné
+        run: |
+          python -m py_compile comparer_planete_perdue.py
+          timeout 1200s python comparer_planete_perdue.py --base /tmp/gaia-avant-routeur --candidat /tmp/gaia-apres-routeur --repetitions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-planete-perdue-publiques
+          path: bilan-planete-perdue.json
+          if-no-files-found: warn
