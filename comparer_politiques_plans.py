@@ -17,7 +17,7 @@ from factions import routes_alliances, geometrie_alliances, distances_alliances,
 from actions import decision_strategique
 from report import gain_bricolage_expirant
 
-def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
+def mesurer(position, largeur=10, passages=False, candidat='dynamique', horizon_commun=False):
     if candidat not in ('dynamique','reconstruction'):
         raise ValueError('Politique candidate inconnue')
     politiques=('historique',candidat)
@@ -93,7 +93,7 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
             premier=jouer(d,g,e)
             if premier is not None and candidat=='reconstruction':
                 assert cle_cache_plan(premier,False,False,False,(),politiques[0])!=cle_cache_plan(premier,False,False,False,(),politiques[1])
-            plan=simuler(d,pid,premier,e['passe'],politique=politique) if premier else {'raison':'Premier coup non simulable'}
+            plan=simuler(d,pid,premier,e['passe'],politique=politique,comparer_passage=horizon_commun and not e['passe']) if premier else {'raison':'Premier coup non simulable'}
             assert d==position, 'Position modifiée par la simulation'
             if 'plan' in plan:
                 assert abs(plan['plan']-sum(plan['composantes'].values()))<=0.011
@@ -140,7 +140,7 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
                 l['historique']['suite_est_passage']!=l[candidat]['suite_est_passage'] for l in sous)
     if passages and not protege and not par_horizon['passage']['examines']:
         raise ValueError('Aucun passage examiné malgré le mode passages')
-    return {'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
+    return {'horizon_commun':horizon_commun,'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
             'suites_differentes':sum(l['historique']['suite']!=l[candidat]['suite'] for l in communs),
             'reponses_differentes':sum(l['historique']['reponses']!=l[candidat]['reponses'] for l in communs),
             'bilan':bilan,'lignes':lignes}
@@ -151,9 +151,10 @@ if __name__=='__main__':
     p.add_argument('--largeur',type=int,default=10)
     p.add_argument('--detail-public',action='store_true')
     p.add_argument('--passages',action='store_true')
+    p.add_argument('--horizon-commun',action='store_true',help='Comparer passage immédiat et action puis passage, jusqu’à la prochaine manche')
     p.add_argument('--candidat',choices=('dynamique','reconstruction'),default='dynamique')
     a=p.parse_args()
-    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur,a.passages,a.candidat)
+    resultat=mesurer(json.loads(a.position.read_text(encoding='utf-8')),a.largeur,a.passages,a.candidat,a.horizon_commun)
     if not a.detail_public:
         resultat.pop('lignes')
         for v in resultat['bilan'].values():
