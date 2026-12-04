@@ -71,9 +71,30 @@ def mesurer(position):
                 'temps_tri_s':round(temps[nom],6)}
     return dict(coups=len(effets),simulables=len(oracle),temps_oracle_s=round(duree_oracle,6),profils=resultats)
 
+def scenarios(position):
+    """Stress tests de notation, non assimilés à des positions BGA observées."""
+    from copy import deepcopy
+    pid=str(position['gamestate']['active_player'])
+    yield 'original',position
+    for nom,modifications in (
+        ('minerai_rare',{'ore':1}),
+        ('credits_rares',{'gold':2}),
+        ('science_rare',{'knowledge':1}),
+        ('qic_rare',{'qic':0}),
+        ('ressources_abondantes',{'gold':20,'ore':10,'knowledge':10,'qic':5}),
+    ):
+        d=deepcopy(position)
+        d['players'][pid].update(modifications)
+        yield nom,d
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('positions',nargs='*',type=Path)
+    p.add_argument('--stress',action='store_true')
     args=p.parse_args()
     for path in args.positions or [Path('coup61.json'),Path('positions_temoin/briconautes_116.json')]:
-        print(path.name,json.dumps(mesurer(json.loads(path.read_text(encoding='utf-8'))),ensure_ascii=False),flush=True)
+        position=json.loads(path.read_text(encoding='utf-8'))
+        cas=scenarios(position) if args.stress else [('original',position)]
+        for nom,etat in cas:
+            print(path.name,nom,json.dumps(mesurer(etat),ensure_ascii=False),flush=True)
