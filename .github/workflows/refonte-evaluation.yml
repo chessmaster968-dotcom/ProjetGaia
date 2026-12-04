@@ -164,3 +164,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: timeout 360s python comparer_paiements_anticipation.py "${{ matrix.position }}" --stress
+
+  anticipation-reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison expérimentale reconstruction et réactions adverses
+        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --candidat reconstruction --passages --detail-public
