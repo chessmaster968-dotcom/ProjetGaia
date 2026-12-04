@@ -314,6 +314,12 @@ const actionsMenacees={
  39:'laboratoire du Crépuscule',40:'comptoir de la Rébellion',41:'recherche de l’Éclipse'
 };
 const facteursPlan={pv:'les points et bonus de passage',recherche:'la recherche',objectifs:'les objectifs finaux',ressources:'les ressources en réserve',puissance:'le cycle de puissance',technologies:'les revenus des technologies et les actions d’académie',revenu:'le prochain revenu',booster:'le revenu du booster'};
+function suiteLisible(n){
+ const titre=decrireTuiles(n.suite_plan.split(' · +')[0]);
+ const manche=n.transition_suite?.manche,depart=n.transition?.manche;
+ const prefixe=manche&&depart&&manche>depart?'Manche '+manche+' · après passage et revenus · ':manche?'Manche '+manche+' · ':'';
+ return prefixe+titre;
+}
 function actionLisible(r){
  const titre=presenterCoup(r.label).titre;
  if(r.group==='Académie'){
@@ -436,7 +442,7 @@ function render(){
   }
   if(evaluation?.plan!==undefined){
    if(premier){
-    contenu.append(el('span','Suite envisagée · '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'plan-suite'));
+    contenu.append(el('span','Suite envisagée · '+suiteLisible(evaluation),'plan-suite'));
     const facteurs=Object.entries(evaluation.composantes||{}).filter(([k])=>facteursPlan[k]).sort((a,b)=>b[1]-a[1]);
     const haut=facteurs[0],bas=facteurs.at(-1);
     if(haut?.[1]>0)contenu.append(el('p','Principal avantage du plan : '+facteursPlan[haut[0]]+' ('+nombre.format(haut[1])+' PV équiv.).'+(bas[1]<0?' Le principal recul concerne '+facteursPlan[bas[0]]+' ('+nombre.format(bas[1])+' PV équiv.).':''),'plan-raison'));
@@ -458,7 +464,7 @@ function render(){
    if(preparation?.index===evaluation.reponses.length)afficherPreparation();
    if(passage?.index===evaluation.reponses.length)afficherPassage();
    if(passage&&reactions!==contenu)contenu.append(el('small',(preparation?decrireTuiles(preparation.coup.split(' · +')[0])+' → ':'Après ton premier coup → ')+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
-   if(!premier)contenu.append(el('strong','Puis → '+decrireTuiles(evaluation.suite_plan.split(' · +')[0]),'move-title'));
+   if(!premier)contenu.append(el('strong','Puis → '+suiteLisible(evaluation),'move-title'));
   }
   if(evaluation?.alternative){
    const a=evaluation.alternative;
@@ -758,7 +764,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-174');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-175');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -772,7 +778,7 @@ function basculerDuel(r){
    const a=selectionDuel[i],b=selectionDuel[1-i],col=document.createElement('article');
    zone.append(col);texte(col,'h4',titre(a)+' → '+titre(b));
    const n=notes[a.group]?.[a.label];
-   if(n?.suite_plan)texte(col,'p','Suite retenue au classement après le premier coup : '+decrireTuiles(n.suite_plan));
+   if(n?.suite_plan)texte(col,'p','Suite retenue au classement après le premier coup : '+suiteLisible(n));
    if(v.raison){texte(col,'p',v.raison);return}
    texte(col,'strong',new Intl.NumberFormat('fr-FR',{signDisplay:'exceptZero',maximumFractionDigits:2}).format(v.note)+' PV équiv. pour cet ordre');
    v.traces.forEach((t,j)=>{
@@ -831,7 +837,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-174');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-175');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -960,7 +966,7 @@ async function analyserImport(file){
   if(!state.name && definition?.name)state.name=definition.name;
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
-  const header=['V174',player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
+  const header=['V175',player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
   status.textContent=header+' — Chargement du moteur…';
   byId('brico-protection').hidden=!protectionBricolage;
   byId('brico-protection').textContent=protectionBricolage?'Bricolage disponible : +'+protectionBricolage+' connaissances. Le passage est légal mais exclu du classement recommandé.':'';
@@ -971,7 +977,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-174');
+  worker=new Worker('lecteur.js?v=gaia-175');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
