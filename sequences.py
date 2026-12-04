@@ -43,6 +43,18 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             return None
     if statut_adverse(joueur)=='a passé':
         return None
+    charge=coup['charge']
+    if groupe=='Explorer':
+        # Livret extension p. 9 : la charge dépend de la place effectivement
+        # occupée, pas de celle libre au moment où le coup a été généré.
+        flotte=board_depart.get('lostFleet') or {}
+        cible=next((v for v in flotte.get('ships',[]) if v['type']==coup['vaisseau']),None)
+        if (not fleet or cible is None or pid in map(str,cible['playerIds'])
+                or len(cible['playerIds'])>=4 or not joueur.get('numShuttles',0)
+                or joueur['score']<(7 if joueur['raceId']==10 else 5)
+                or (joueur['raceId']==5 and joueur.get('race5brainstonePos',0)<=0)):
+            return None
+        charge=(0,2,2,3)[len(cible['playerIds'])]
     if coup.get('artefact'):
         # Une offre calculée avant le tour adverse peut être périmée.
         # L'accès personnel au Crépuscule et le stock sont des préconditions.
@@ -91,7 +103,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     b = replace(solde.bols, i=solde.bols.i+coup['jetons_i'], iii=solde.bols.iii+coup['jetons_iii'])
     if coup['pierre_gaia']:
         b=replace(b,pierre=0)
-    apres = b.charger(coup['charge'], True)[0].appliquer(joueur)
+    apres = b.charger(charge, True)[0].appliquer(joueur)
     apres.update(gold=solde.credits,ore=solde.minerai,knowledge=solde.connaissance,qic=solde.qic,
                  numAvailGaiaformers=solde.gaiaformeurs,score=joueur['score']+coup['pv'])
     board = dict(position['board'])
@@ -113,8 +125,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Explorer':
         flotte=board['lostFleet']
         cible=next((s for s in flotte['ships'] if s['type']==coup['vaisseau']),None)
-        if not cible or pid in map(str,cible['playerIds']) or not joueur['numShuttles'] or joueur['score']<(7 if joueur['raceId']==10 else 5):
-            return None
         apres['numShuttles']=joueur['numShuttles']-1
         board['lostFleet']={**flotte,'ships':[
             {**s,'playerIds':[*s['playerIds'],int(pid)]} if s is cible else s for s in flotte['ships']]}
