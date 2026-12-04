@@ -306,7 +306,7 @@ def gain_bricolage_expirant(position,pid):
     if p['raceId']!=15 or a_passe(p) or p['buildings']['9'] or p['hasUsedPiAction']:
         return {}
     actions=position['board'].get('usedActions',[])
-    if len(actions)>45 and actions[45]:
+    if len(actions)<=45 or actions[45]:
         return {}
     tile=p.get('activeTinkerTokenId',0)
     if tile==5:
@@ -327,7 +327,8 @@ def renoncement_immediat(position,details,notes):
     if not perte:
         return
     for n in passages.values():
-        n['renoncement_certain']={'penalite':round(perte,2),'gains':gains}
+        n['renoncement_certain']={'penalite':round(perte,2),'gains':gains,'action':'Bricolage','irrevocable':True}
+        n['passage_deconseille']=True
         n['score']=round(n['score']-perte,2)
         n['priorite']=round(n.get('priorite',n['score']+perte)-perte,2)
 
@@ -410,7 +411,7 @@ def renoncement(position,details,notes,cibles_accessibles):
         n['score']=round(n['score']-perte,2)
 
 
-def comparer_initiative(position,details,notes):
+def comparer_initiative(position,details,notes,rapide=False):
     """Valoriser la première ouverture disputée, puis comparer les plans de pose Moweyds."""
     from functools import lru_cache
     from notation import ordre_adverse, statut_adverse
@@ -450,7 +451,7 @@ def comparer_initiative(position,details,notes):
     def actions(j,booster):
         etat=ouverture(j,booster)
         choix={}
-        analyze(etat,choix)
+        analyze(etat,choix,ignorer_alliances=rapide)
         return etat,choix
 
     def cibles(etat,c):
@@ -480,9 +481,12 @@ def comparer_initiative(position,details,notes):
         etat,choix=actions(pid,booster)
         avant=sum(valeur(etat,pid))
         rang=[(0,frozenset(),'Conserver ses ressources')]
-        for (g,l),c in choix.items():
-            if c['passe']:
-                continue
+        candidats=[(g,l,c) for (g,l),c in choix.items() if not c['passe']]
+        if rapide:
+            # Comparer les cibles les plus prometteuses, sans désactiver l'initiative.
+            candidats.sort(key=lambda t: t[2]['pv']+t[2]['pv_fin']+t[2].get('correction_distance',0)+t[2]['recherche']+.4*sum(t[2]['gains'].values())-.3*t[2]['cout'][0]-.75*t[2]['cout'][1]-.8*t[2]['cout'][2],reverse=True)
+            candidats=candidats[:8]
+        for g,l,c in candidats:
             essai=appliquer(etat,g,c)
             if essai:
                 rang.append((sum(valeur(essai[0],pid))-avant,cibles(etat,c),g+' · '+l))
