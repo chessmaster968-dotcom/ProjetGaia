@@ -78,7 +78,7 @@
 <button type="button" id="forget-test-token" hidden>Oublier le jeton GitHub</button>
 <p id="save-test-status" role="status" aria-live="polite" style="font-weight:600;overflow-wrap:anywhere;margin:8px 0"></p>
 </div>
-<p id="decision" role="status"></p>
+<p id="decision" role="status"></p><p id="brico-protection" role="status" hidden style="font-weight:bold;color:#d49b32"></p>
 </section>
 <div id="witness">
 <div class="layout">
@@ -354,7 +354,7 @@ function render(){
  const noteFor=r=>notes[r.group]?.[r.label];
  const plans=modePlans;
  const complet=byId('classement-complet').checked;
- const compares=variantesAffichables(rows,noteFor,plans,complet||group==='Académie');
+ const compares=variantesAffichables(rows,noteFor,plans,complet||group==='Académie').slice();
  if(protectionBricolage>0){for(const r of rows)if(r.group==='Bricolage'&&!compares.includes(r))compares.push(r);}
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
  const passageProtege=r=>!!noteFor(r)?.passage_deconseille||(protectionBricolage>0&&r.group==='Passer');
@@ -388,7 +388,8 @@ function render(){
   }
   retenus.sort(ordre);
  }
- const visible=complet?candidats:group==='Académie'?representants:retenus;
+ const visible=(complet?candidats:group==='Académie'?representants:retenus).filter(r=>complet||group==='Passer'||!passageProtege(r));
+ if(protectionBricolage>0&&!group&&!selected){const brico=representants.find(r=>r.group==='Bricolage');if(brico&&!visible.includes(brico))visible.unshift(brico);}
  byId('count').textContent=visible.length+(complet?' variantes affichées / ':' décisions affichées / ')+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
@@ -400,7 +401,7 @@ function render(){
   return node;
  }
  const classement=complet?compares.slice().sort(ordre):visible;
- const rangs=new Map(classement.map((r,i)=>[r,i+1]));
+ const rangs=new Map(classement.filter(r=>!passageProtege(r)).map((r,i)=>[r,i+1]));
  for(const r of visible){
   // Conserver le <details> du coup pendant les mises à jour successives du classement.
   function panneau(nom,classe='move-details'){
@@ -415,7 +416,7 @@ function render(){
   const evaluation=noteFor(r);
   const item=el('tr',undefined,'move');
   const classe=valeurAffichee(evaluation)!==undefined;
-  const rang=el('td',classe?String(rangs.get(r)):'—');
+  const rang=el('td',classe&&!passageProtege(r)?String(rangs.get(r)??'—'):'—');
   const contenu=el('td'),score=el('td');
   const {titre,effets}=presenterCoup(r.label);
   const premier=plans && classement[0]===r && evaluation?.transition && !passageProtege(r);
@@ -757,7 +758,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-173');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-174');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -830,7 +831,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-173');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-174');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -930,7 +931,7 @@ byId('stop-plans').onclick=()=>arreterPlans('Anticipation interrompue');
 function resetImport(){
  clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;
  importActuel=undefined;
- protectionBricolage=0;
+ protectionBricolage=0;byId('brico-protection').hidden=true;
  sourceTestPosition=undefined;actualiserBoutonTest();if(!envoiTestEnCours)retourEnregistrementTest('idle','');
  version++;
  worker?.terminate();
@@ -959,8 +960,10 @@ async function analyserImport(file){
   if(!state.name && definition?.name)state.name=definition.name;
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
-  const header=['V173',player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
+  const header=['V174',player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
   status.textContent=header+' — Chargement du moteur…';
+  byId('brico-protection').hidden=!protectionBricolage;
+  byId('brico-protection').textContent=protectionBricolage?'Bricolage disponible : +'+protectionBricolage+' connaissances. Le passage est légal mais exclu du classement recommandé.':'';
   if(!player){
    const fin=['stateScoring','gameEnd'].includes(state.name);
    status.textContent=header+(fin?' — Décompte final ou partie terminée.':' — Aucun joueur actif individuel dans cet export.');
@@ -968,7 +971,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-173');
+  worker=new Worker('lecteur.js?v=gaia-174');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
