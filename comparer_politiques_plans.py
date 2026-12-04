@@ -63,6 +63,18 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
         if not any(g==famille for g,l in choix):
             cle=next((c for c in sorted(effets,key=priorite,reverse=True) if c[0]==famille and not effets[c]['passe']),None)
             if cle: choix.append(cle)
+    if candidat=='reconstruction':
+        # Cover the mechanism being tested even if historical ranking rejects it.
+        for famille in ('Artefact','Alliance'):
+            cle=next((c for c in sorted(effets,key=priorite,reverse=True)
+                      if c[0]==famille and effets[c]['cout'][5] and not effets[c]['passe']),None)
+            if cle is not None and cle not in choix:
+                choix.append(cle)
+        for gain in ('minerai','credits'):
+            cle=next((c for c in sorted(effets,key=priorite,reverse=True)
+                      if c[0]=='Puissance' and effets[c]['gains'].get(gain,0)>0),None)
+            if cle is not None and cle not in choix:
+                choix.append(cle)
     if passages:
         choix.extend(c for c in sorted(effets,key=priorite,reverse=True) if effets[c]['passe'] and not protege)
     lignes=[]
