@@ -1,0 +1,61 @@
+name: Refonte A - comparaison différentielle publique
+on:
+  push:
+    branches: [refonte-evaluation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  equivalence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - position: coup61.json
+            mode: "--plans"
+          - position: positions_temoin/briconautes_116.json
+            mode: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Référence immuable
+        run: git worktree add --detach /tmp/gaia-reference e6c77d5ba280d909143071d22da6d6f15a6ba371
+      - name: Compilation
+        run: python -m compileall -q .
+      - name: Comparaison des résultats
+        run: |
+          python comparer_notation_refonte.py --base /tmp/gaia-reference --position "${{ matrix.position }}" --timeout 600 ${{ matrix.mode }} --detail-public
+  regressions-publiques:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: git worktree add --detach /tmp/gaia-reference e6c77d5ba280d909143071d22da6d6f15a6ba371
+      - name: Vérifications ciblées avant et après
+        shell: bash
+        run: |
+          status=0
+          for engine in /tmp/gaia-reference "$GITHUB_WORKSPACE"; do
+            (
+              cd "$engine"
+              result=0
+              for test in verifier_economie.py verifier_resilience_puissance.py verifier_potentiel_flotte.py verifier_puissance.py verifier_plans.py; do
+                echo "::group::$engine / $test"
+                timeout 120s python "$test" || { echo "::error::$test en échec ou interrompu ($?)"; result=1; }
+                echo "::endgroup::"
+              done
+              exit "$result"
+            ) || status=1
+          done
+          exit "$status"
