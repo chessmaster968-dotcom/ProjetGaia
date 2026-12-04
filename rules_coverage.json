@@ -1,5 +1,5 @@
 {
-  "version": 37,
+  "version": 38,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -531,7 +531,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 9 (actions gratuites avant/après l’action principale et conversions). P. 21, pouvoir des Bal T’aks.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Une mine est proposée après la chaîne Gaïaformeur → QIC → minerai, malgré l’absence de minerai ou de QIC au départ."
     },
     {
       "id": "R-059",
@@ -540,7 +542,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 9 (actions gratuites avant/après l’action principale et conversions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Un même coût de mine est payable par deux chemins qui laissent des réserves différentes : conserver 1 QIC ou conserver 3 puissances. Les états finaux ne sont pas dupliqués."
     },
     {
       "id": "R-060",
@@ -549,7 +553,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 9 (actions gratuites avant/après l’action principale et conversions).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Dans la phase de conversion après l’action principale, seules les conversions et la fin de tour sont proposées ; aucune deuxième action principale."
     },
     {
       "id": "R-061",
@@ -558,7 +564,8 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Les cas de décompte et de conversion en fin de partie passent, y compris les stocks pleins et plusieurs pouvoirs de faction. Le moment exact de chaque conversion n’est pas démontré par ces tests de valorisation."
     },
     {
       "id": "R-062",
@@ -567,7 +574,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 15, action 5 (4 connaissances), et p. 16, action 9 (conversions dans la limite des ressources).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Une recherche est générée et applicable avec 4 connaissances, puis retirée et refusée au rejeu avec 3, faute de conversion suffisante. Un seul QIC ne paie pas à la fois un minerai et un crédit."
     },
     {
       "id": "R-063",
@@ -576,7 +585,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 9 (actions gratuites avant/après l’action principale et conversions). P. 21, Institut planétaire des Nevlas.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Avec l’Institut, 3 jetons du bol III produisent 2 minerais via deux conversions à 3 puissances. Vérification complémentaire sur la même position : paiement refusé sans Institut."
     },
     {
       "id": "R-064",
@@ -585,7 +596,9 @@
       "source": "base",
       "code": "conversions.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 9 (actions gratuites avant/après l’action principale et conversions). P. 20, Institut planétaire des Hadsch Hallas.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Avec l’Institut, 4 connaissances deviennent 4 crédits puis 1 QIC. Vérification complémentaire sur la même position : paiement refusé sans Institut."
     },
     {
       "id": "R-065",
@@ -774,7 +787,8 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Acquisition de plusieurs tuiles et effets immédiats testés ; les conditions des différentes voies d’acquisition ne sont pas toutes démontrées par ce script."
     },
     {
       "id": "R-086",
@@ -783,7 +797,8 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Des cas positifs et des refus passent (tuile avancée prise par un autre joueur ou colonne devenue inaccessible). Ne pas assimiler ces cas à la validation complète des prérequis, y compris l’exception de La Flotte perdue."
     },
     {
       "id": "R-087",
@@ -792,7 +807,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Un recouvrement par tuile avancée désactive la tuile standard.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Le recouvrement est porté par la tuile acquise et une action de technologie recouverte est refusée ; le retrait des revenus des tuiles 6, 7 et 8 est également vérifié."
     },
     {
       "id": "R-088",
@@ -801,7 +818,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Interdiction de reprendre une tuile possédée, même recouverte.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Le rejeu refuse la même tuile standard après acquisition ainsi qu’après recouvrement par une avancée."
     },
     {
       "id": "R-089",
@@ -810,7 +829,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales personnelles, une fois par manche).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les quatre actions de technologie sont proposées lorsqu’elles sont disponibles ; après usage, seule l’action consommée disparaît, et son rejeu est refusé. Une action recouverte est refusée. Le renouvellement de manche est suivi séparément."
     },
     {
       "id": "R-090",
@@ -819,7 +840,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 10, action 3, et p. 13, annexe II (technologies standard de vaisseau).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Après acquisition sur le vaisseau, la tuile standard est indisponible pour le propriétaire mais reste visible pour un autre joueur disposant de sa propre navette."
     },
     {
       "id": "R-091",
@@ -828,7 +851,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Livret de base, p. 15, action 5 (niveau 5).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. La prise d’une avancée suivie d’une montée simultanée au niveau 5 retourne deux jetons distincts déjà possédés ; le jeton gagné au sommet reste vert."
     },
     {
       "id": "R-092",
@@ -837,7 +862,8 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : La mine bonus est créée dans plusieurs scénarios BGA construits. Vérifier séparément les conditions de chaque tuile et leur restitution dans le texte de référence."
     },
     {
       "id": "R-093",
@@ -846,7 +872,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "valide",
+      "reference_precise": "La Flotte perdue, p. 10, action 4, et p. 15, annexe VI (jeton Alliance offrant une technologie).",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Le jeton du vaisseau est revendiqué avant la technologie, peut être retourné pour acquérir l’avancée, et la tuile disponible est retirée du plateau."
     },
     {
       "id": "R-094",
@@ -883,8 +911,9 @@
       "source": "base et extension",
       "code": "objectifs.py;actions.py;sequences.py;report.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie",
-      "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante."
+      "status": "valide",
+      "evidence": "Recouvrement des technologies 6, 7 et 8 testé par acquisition directe et simulation. Vérification des réserves immédiates, des lots de charge et du revenu effectivement perçu à la manche suivante.\nAudit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les trois tuiles de revenu 6, 7 et 8 sont recouvertes par acquisition directe et par transition simulée : aucun retrait de ressource déjà acquise, disparition des seuls revenus et lots de charge concernés à la manche suivante.",
+      "reference_precise": "Livret de base, p. 13, action 3 (Acquérir une tuile Technologie). Livret de base, p. 9, phase I (revenus)."
     },
     {
       "id": "R-098",
@@ -1460,7 +1489,8 @@
       "source": "base et extension",
       "code": "analyse.py;notation.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Laboratoire, tuile et recherche : les gains de PV distincts sont vérifiés en génération et en rejeu, avec et sans technologie de bonus Recherche. L’ensemble des effets simultanés du simulateur n’est pas couvert."
     },
     {
       "id": "R-159",
@@ -1480,7 +1510,8 @@
       "source": "base et extension",
       "code": "analyse.py;factions.py;sequences.py;objectifs.py",
       "test": "verifier_transitions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Une mine lantide en cohabitation passe avec le bon coût, le bonus de connaissances, les compteurs et l’impossibilité d’une amélioration. Les autres cas, notamment planète perdue et variantes d’extension selon le nombre de joueurs, ne sont pas couverts par ce scénario."
     },
     {
       "id": "R-161",
@@ -1842,7 +1873,7 @@
       "code": "auditer_export.py;plans.py;conversions.py",
       "test": "verifier_transitions.py",
       "status": "test_identifie",
-      "evidence": "Rejeu entre les exports 5 et 6, coups BGA 72 et 75 : sacrifice en bol II puis conversion de la pierre-esprit avec puissance en un QIC. Concordance de tous les champs comparés, y compris les ressources, les bols, la carte, le plateau, la phase et l’ordre de jeu. Le test détecte également un écart de score injecté. Le chemin observé est compatible avec ces états ; l’export ne fournit pas le journal intermédiaire."
+      "evidence": "Rejeu entre les exports 5 et 6, coups BGA 72 et 75 : sacrifice en bol II puis conversion de la pierre-esprit avec puissance en un QIC. Concordance de tous les champs comparés, y compris les ressources, les bols, la carte, le plateau, la phase et l’ordre de jeu. Le test détecte également un écart de score injecté. Le chemin observé est compatible avec ces états ; l’export ne fournit pas le journal intermédiaire.\nAudit du 4 décembre 2026 sur b519d8f : Le script passe la comparaison sur un état construit et détecte un écart de score injecté. Le résultat ne généralise pas les comparaisons entre exports BGA."
     },
     {
       "id": "R-200",
@@ -1891,8 +1922,9 @@
       "source": "BGA",
       "code": "conversions.py;analyse.py;sequences.py",
       "test": "verifier_conversions.py",
-      "status": "test_identifie",
-      "evidence": "Tests en réserve vide puis au seuil exact pour chacun des sept coûts. Un QIC ne peut financer simultanément un minerai et un crédit. Recherche légale à quatre connaissances, retirée des choix et refusée au rejeu à trois sans conversion suffisante."
+      "status": "valide",
+      "evidence": "Tests en réserve vide puis au seuil exact pour chacun des sept coûts. Un QIC ne peut financer simultanément un minerai et un crédit. Recherche légale à quatre connaissances, retirée des choix et refusée au rejeu à trois sans conversion suffisante.\nAudit du 4 décembre 2026 : python verifier_conversions.py réussi sur b519d8f. Sept composantes de paiement testées à réserve vide et au seuil exact. Le test refuse de dépenser deux fois le même QIC et rejette une recherche devenue impayable en génération et au rejeu.",
+      "reference_precise": "Livret de base, p. 15, action 5 (4 connaissances), et p. 16, action 9 (conversions dans la limite des ressources). Contrôle logiciel en génération et au rejeu."
     },
     {
       "id": "R-205",
