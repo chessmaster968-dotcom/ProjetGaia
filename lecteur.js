@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
-    const response = await fetch(name + '.py?v=gaia-168');
+    const response = await fetch(name + '.py?v=gaia-169');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -76,7 +76,9 @@ resultats.extend(sat for _,sat in routes)
       return;
     }
     postMessage({type:'progression', message:'Recherche des coups légaux…'});
-    py.globals.set('export_bga', data);
+    py.globals.set('export_bga', typeof data==='string'?data:data.source);
+    py.globals.set('notation_rapide', typeof data==='string'||data.rapide!==false);
+    py.globals.set('signaler_progression', message=>postMessage({type:'progression',message}));
     py.globals.set('signaler_coups', texte=>postMessage({type:'coups', ...JSON.parse(texte)}));
     const result = py.runPython(`
 import json
@@ -94,7 +96,7 @@ def decisions():
     for (g,l),e in effets.items():
         resultat.setdefault(g,{})[l]=decision_strategique(g,l,e)
     return resultat
-moves, notes = noter(position, diagnostics, lambda coups: signaler_coups(json.dumps({'moves':coups,'decisions':decisions()})), effets)
+moves, notes = noter(position, diagnostics, lambda coups: signaler_coups(json.dumps({'moves':coups,'decisions':decisions()})), effets, rapide=notation_rapide, progression=signaler_progression)
 for (g,l),e in effets.items():
     if l in notes.get(g,{}):
         notes[g][l]['id']=identifiant(g,e)
