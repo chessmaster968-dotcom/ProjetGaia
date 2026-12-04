@@ -10,7 +10,10 @@ from time import perf_counter
 from analyse import analyze
 from bga import lire_phase
 from notation import noter
-from plans import jouer, simuler
+from plans import jouer, simuler, composantes_politique, cle_cache_plan
+from evaluation import composantes, Evaluation
+from conversions import Reserve, Conversions
+from factions import routes_alliances, geometrie_alliances, distances_alliances, voisinage_alliances
 from actions import decision_strategique
 from report import gain_bricolage_expirant
 
@@ -20,6 +23,22 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
     politiques=('historique',candidat)
     position=lire_phase(position)
     pid=str(position['gamestate']['active_player'])
+    if candidat=='reconstruction':
+        # The candidate must only change the power component of an identical state.
+        for manche in (1,3,6):
+            d=deepcopy(position)
+            d['board']['roundNum']=manche
+            for j in d['players']:
+                h=composantes(d,j)
+                c=composantes_politique(d,j,candidat)
+                assert h==composantes_politique(d,j,'historique')
+                assert h.keys()==c.keys()
+                assert all(h[k]==c[k] for k in h if k!='puissance')
+                m=Evaluation.position(d,j)
+                r=Reserve.joueur(d['players'][j])
+                assert c['puissance']==m.cycle_reconstituable(r.bols,r.minerai)
+                if manche==6:
+                    assert c==h
     effets={}
     _,notes=noter(position,[],details=effets,rapide=True)
     def priorite(cle):
@@ -47,15 +66,23 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
     if passages:
         choix.extend(c for c in sorted(effets,key=priorite,reverse=True) if effets[c]['passe'] and not protege)
     lignes=[]
-    for g,l in choix:
+    for index,(g,l) in enumerate(choix):
         e=effets[g,l]
-        ligne={'groupe':g,'coup':l}
-        for politique in politiques:
+        ligne={'groupe':g,'coup':l,'terminal':bool(e['passe'])}
+        for politique in (politiques if index%2==0 else politiques[::-1]):
+            # Independent cold routing/payment caches; alternate execution order.
+            for cache in (routes_alliances,geometrie_alliances,distances_alliances,
+                          voisinage_alliances,Conversions.premiers_paiements,
+                          Conversions.temoin,Conversions.transitions_cache):
+                cache.cache_clear()
             debut=perf_counter()
             # Fresh independent input for each policy, identical first payment.
             d=deepcopy(position)
             premier=jouer(d,g,e)
+            if premier is not None and candidat=='reconstruction':
+                assert cle_cache_plan(premier,False,False,False,(),politiques[0])!=cle_cache_plan(premier,False,False,False,(),politiques[1])
             plan=simuler(d,pid,premier,e['passe'],politique=politique) if premier else {'raison':'Premier coup non simulable'}
+            assert d==position, 'Position modifiée par la simulation'
             if 'plan' in plan:
                 assert abs(plan['plan']-sum(plan['composantes'].values()))<=0.011
             ligne[politique]={'plan':plan.get('plan'),'suite':plan.get('suite'),
@@ -77,7 +104,7 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
     # Ne pas comparer directement des horizons différents : isoler le passage.
     par_horizon={}
     for nom,terminal in (('manche_courante',False),('passage',True)):
-        sous=[l for l in lignes if (l['groupe']=='Passer')==terminal]
+        sous=[l for l in lignes if l['terminal']==terminal]
         valides=[l for l in sous if all(l[p]['plan'] is not None for p in politiques)]
         par_horizon[nom]={'examines':len(sous),'comparables':len(valides),
             'non_comparables':len(sous)-len(valides),
