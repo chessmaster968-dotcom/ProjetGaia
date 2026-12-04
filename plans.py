@@ -3,7 +3,7 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes, penalite_risque_suite
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -336,8 +336,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         if risques:
             pire=min(risques,key=lambda r:r['plan'])
             brut=resultat['plan']
-            perte=max(0.,brut-pire['plan'])
-            penalite=round(.5*perte,2)
+            perte,penalite=penalite_risque_suite(brut,pire['plan'])
             resultat.update(plan=round(brut-penalite,2),plan_sans_risque=brut,
                 risque_suite=dict(pire,perte=round(perte,2),penalite=penalite,scenarios=len(risques)))
             resultat['composantes']['risque_adverse']=-penalite
