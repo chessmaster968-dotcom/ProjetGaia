@@ -73,6 +73,8 @@ g,label=next(cle for cle,e in choix.items() if cle[0]=='Recherche' and e['piste'
 assert choix[g,label]['choix_immediats']==('planète perdue',)
 avant=deepcopy(position)
 from time import monotonic
+from factions import routes_alliances
+cache_avant=routes_alliances.cache_info()
 debut=monotonic()
 # Diagnostic optionnel : profil réel du test de référence, sans modifier son budget.
 if '--profil' in sys.argv:
@@ -85,6 +87,8 @@ else:
     plan=anticiper(position,{g:{label:{'score':0}}})
 print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
+cache_apres=routes_alliances.cache_info()
+print('Cache alliances : hits',cache_apres.hits-cache_avant.hits,'misses',cache_apres.misses-cache_avant.misses,'taille',cache_apres.currsize,'capacité',cache_apres.maxsize,flush=True)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
 meilleure_action(position,pid,alternatives=reponses)
