@@ -5,7 +5,7 @@ from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE
 from factions import cohabitation_possible, poser_anneau, etendre_alliance
-from evaluation import Evaluation, valeur, evaluation
+from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
 from objectifs import technologies
@@ -415,12 +415,7 @@ def chercher(position, notes):
         analyze(position_active,effets)
         return position_active, effets
 
-    def estimer(coup):
-        if coup['passe']:
-            return 0
-        c,o,k,q,pw,tokens,_=coup['cout']
-        cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-        return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+    estimer=estimation_recherche_adverse
 
     def choisir(etat, joueur, menace=None):
         candidats_joueur=candidats(etat,joueur)
@@ -608,9 +603,7 @@ def anticiper(position, notes):
     def expire():
         return monotonic()-debut >= ANTICIPATION_BUDGET
 
-    def estimation(e):
-        c,o,k,q,pw,tokens,_ = e['cout']
-        return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+    estimation=estimation_anticipation
 
     def options(etat, alliances=False):
         effets = {}
