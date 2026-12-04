@@ -101,3 +101,13 @@ jobs:
           python-version: '3.12'
       - name: Comparaison des plans à premier coup identique
         run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --detail-public --passages
+  profil-anticipation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Profil Planète perdue (budget réel conservé)
+        run: timeout 120s python verifier_anticipation.py --profil
