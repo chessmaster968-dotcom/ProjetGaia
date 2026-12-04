@@ -179,6 +179,21 @@ print('Ivits horizons communs',json.dumps(horizons,ensure_ascii=False,default=st
 assert premier['players'][pid]['qic']==1 and force['transition_suite']['avant']['qic']==1
 assert all(h['plan'] is not None for h in horizons), horizons
 assert any(h['groupe']=='Passer' and h['suite'].startswith('Alliance') for h in horizons), horizons
+# Comparer la même action à deux coups, sans passage, avec ou sans variantes.
+# Le QIC conservé doit rendre accessible la suite alliance.
+avant_paiements=deepcopy(ivits)
+g,l=next(cle for cle in actions(ivits) if cle[0]=='Institut Ivits' and cle[1].startswith('Station (1, 0) ·'))
+notes_station={g:{l:{'score':0}}}
+historique=anticiper(ivits,notes_station)
+dynamique=anticiper(ivits,notes_station,comparer_paiements=True)
+print('Comparaison paiements Ivits',json.dumps({'historique':historique,'variantes':dynamique},ensure_ascii=False),flush=True)
+assert not historique['limite'] and not dynamique['limite']
+candidat=next(c for c in dynamique['coups'] if c['coup']==l)
+assert candidat['suite'].startswith('Alliance') and candidat['alliance']['qic']==1
+assert candidat['indice_paiement']==0 and candidat['paiement']==[]
+ancien=next(c for c in historique['coups'] if c['coup']==l)
+assert candidat['priorite']>=ancien.get('priorite',float('-inf'))
+assert ivits==avant_paiements
 pilote['qic']=0
 _,plan=tester_station([9,0,0,7],1)
 assert not plan.get('suite','').startswith('Alliance')
