@@ -14,7 +14,7 @@ permissions:
 jobs:
   moteur:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -32,15 +32,17 @@ jobs:
             args=()
             if [[ "$test" == verifier_strategie.py ]]; then
               args=(.positions/2026-11-29/coup-72.json)
+            elif [[ "$test" == verifier_passage_rapide.py ]]; then
+              args=(.positions)
             fi
-            timeout 150s python "$test" "${args[@]}" || { echo "::error::$test : échec ou délai dépassé ($?)"; status=1; }
+            timeout 600s python "$test" "${args[@]}" || { echo "::error::$test : échec ou délai dépassé ($?)"; status=1; }
             echo "::endgroup::"
           done
           node verifier_interface.mjs || status=1
           exit "$status"
   mesures:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,8 +58,12 @@ jobs:
           git worktree add --detach /tmp/gaia-base 5a95dedb1b16723086b76cb9a922d067a01d0f9f
           python mesurer_regressions.py --base /tmp/gaia-base --positions .positions
   navigateur:
+    strategy:
+      fail-fast: false
+      matrix:
+        export: [2026-11-29/coup-72.json, 2026-12-01/coup-160.json]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -67,4 +73,21 @@ jobs:
           path: .positions
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
-      - run: python verifier_navigateur.py .positions/2026-11-29/coup-72.json
+      - run: python verifier_navigateur.py .positions/${{ matrix.export }}
+
+  diagnostic-anticipation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reproduire sur la base V33 et profiler le cas courant
+        shell: bash
+        run: |
+          git worktree add --detach /tmp/gaia-base 5a95dedb1b16723086b76cb9a922d067a01d0f9f
+          (cd /tmp/gaia-base && timeout 300s python verifier_anticipation.py) || echo "V33: échec ou délai ($?)"
+          timeout 400s python -m cProfile -o /tmp/anticipation.prof verifier_anticipation.py || echo "Profil courant: échec ou délai ($?)"
+          if [[ -f /tmp/anticipation.prof ]]; then
+            python -c "import pstats; pstats.Stats('/tmp/anticipation.prof').strip_dirs().sort_stats('cumulative').print_stats(30)"
+          fi

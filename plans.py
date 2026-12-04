@@ -50,6 +50,20 @@ def empreinte(etat):
     return sha256(json.dumps([etat.get(k) for k in champs],sort_keys=True).encode()).hexdigest()
 
 
+def cle_transition(etat, label):
+    """Identité locale d'une transition, distincte de l'identifiant public du coup."""
+    trace=etat['derniere_action']
+    return (label, empreinte(etat), json.dumps(trace,sort_keys=True,ensure_ascii=False))
+
+
+def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
+    # Le plan prolongé expose le paiement du premier coup : ne jamais réutiliser
+    # un résultat avec un historique différent, même si le plateau est identique.
+    historique=(json.dumps(etat['derniere_action'],sort_keys=True,ensure_ascii=False)
+                if prolonger else None)
+    return (empreinte(etat),terminal,passage,prolonger,cibles,historique)
+
+
 def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
@@ -137,7 +151,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             cibles=variante['cibles']
             meilleure_action(etat,j,alternatives=choix,cibles=cibles)
             if action:
-                candidats=[c for c in choix if c[2]!=action[2] and c[1]['derniere_action']['id']!=action[1]['derniere_action']['id']
+                candidats=[c for c in choix if cle_transition(c[1],c[2])!=cle_transition(action[1],action[2])
                            and action[0]-c[0]<=1]
                 if not candidats:
                     return False
@@ -218,7 +232,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         # Même échéance que le passage immédiat, avec le booster encore disponible.
         actif=activer(etat,pid)
         effets={}
-        analyze(actif,effets)
+        analyze(actif,effets,passage_seul=not prolonger)
         avant_passage=composantes(actif,pid)
         meilleur=None
         for (g,label),e in effets.items():
@@ -248,15 +262,17 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             essais=[]
             for fin,label in choix:
                 trace=fin['derniere_action']
-                if trace['id'] in vus:
+                cle=cle_transition(fin,label)
+                if cle in vus:
                     continue
-                vus.add(trace['id'])
+                vus.add(cle)
                 branche=simuler(actif,pid,fin,False,comparer_passage=True,toutes_suites=toutes_suites)
                 if 'plan' not in branche:
                     continue
                 delta={k:v+avant_passage[k]-depart[k] for k,v in branche['composantes'].items()}
                 score=round(sum(delta.values()),2)
-                essais.append(dict(id=trace['id'],coup=label,plan=score,paiement=premier['derniere_action']['paiement']))
+                essais.append(dict(id=trace['id'],coup=label,plan=score,paiement=premier['derniere_action']['paiement'],
+                                   signature_suite=sha256(json.dumps(cle,ensure_ascii=False).encode()).hexdigest()))
                 if meilleur is None or score>meilleur['plan']:
                     passage=dict(branche['passage_intermediaire'])
                     passage['index']+=len(reponses)
@@ -300,7 +316,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
                 etat=choix[1]
         etat=activer(etat,pid)
         actions={}
-        analyze(etat,actions)
+        analyze(etat,actions,passage_seul=True)
         variantes=[]
         for (g,l),e in actions.items():
             if not e['passe']:
@@ -351,7 +367,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
                     reperes.add(cible)
             cibles=tuple(sorted(reperes))
         for apres in etats:
-            cle=(empreinte(apres),passage,prolonger,cibles)
+            cle=cle_cache_plan(apres,e['passe'],passage,prolonger,cibles)
             if cle not in cache:
                 cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites)
             plan=cache[cle]
@@ -362,12 +378,13 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
                 meilleure_valeur=valeur
         apres,plan=meilleur
         if essais:
-            # Une ligne par suite évaluée, avec le meilleur paiement de cette suite.
+            # Une ligne par transition distincte, avec son meilleur premier paiement.
             par_coup={}
             for essai in essais:
-                ancien=par_coup.get(essai['id'])
+                cle=essai['signature_suite']
+                ancien=par_coup.get(cle)
                 if ancien is None or (essai['plan'],-len(essai['paiement']))>(ancien['plan'],-len(ancien['paiement'])):
-                    par_coup[essai['id']]=essai
+                    par_coup[cle]=essai
             plan=dict(plan,suites_comparees=list(par_coup.values()),cibles_suite=cibles)
         return apres,plan
 

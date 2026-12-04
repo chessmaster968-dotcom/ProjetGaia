@@ -191,7 +191,17 @@ zone=frozenset((q,r) for q in range(-5,14) for r in range(-5,6)
 traces,limite=routes_alliances(groupes,zone,frozenset(),7,6)
 assert traces and all(len(sat)==6 for _,sat in traces)
 assert all(set(bat)==set(dict(groupes)) for bat,_ in traces)
-assert limite is not None and limite<6
+# Le cas à 6 satellites ne sature plus le faisceau : garder son contrôle.
+assert limite is None
+# Avec deux intervalles de cinq hexagones, la borne ne suffit pas à éviter
+# la saturation. Le trajet direct à huit satellites doit néanmoins survivre.
+groupes=(((0,0),3),((5,0),2),((10,0),2))
+zone=frozenset((q,r) for q in range(-5,16) for r in range(-5,6)
+               if (q,r) not in dict(groupes))
+traces,limite=routes_alliances(groupes,zone,frozenset(),7,8)
+assert traces and all(len(sat)==8 and set(bat)==set(dict(groupes)) for bat,sat in traces)
+assert limite is not None and limite<8
+assert any(set(sat)=={(q,0) for q in range(1,10) if q!=5} for _,sat in traces)
 print('Recherche sélective après saturation : alliance à trois groupes retrouvée.')
 
 # R-114 : rattachement transitif, deux réseaux existants, adversaire et immutabilité.

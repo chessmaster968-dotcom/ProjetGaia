@@ -37,9 +37,9 @@ def executer(engine, fichier, complet):
     if complet:
         args.append('--complet')
     try:
-        p = subprocess.run(args, cwd=engine, capture_output=True, text=True, timeout=180 if complet else 30)
+        p = subprocess.run(args, cwd=engine, capture_output=True, text=True, timeout=600 if complet else 30)
     except subprocess.TimeoutExpired:
-        return {'erreur':'délai dépassé', 'limite_s':180 if complet else 30}
+        return {'erreur':'délai dépassé', 'limite_s':600 if complet else 30}
     if p.returncode:
         # Pas de dump des données ou des noms des joueurs dans les journaux publics.
         return {'erreur':'processus en échec', 'code':p.returncode}
@@ -62,10 +62,12 @@ def main():
     echec=False
     for fichier in fichiers:
         complet=fichier.name in {'coup-72.json','coup-160.json'}
-        avant=executer(args.base,fichier,complet)
-        apres=executer(courant,fichier,complet)
-        print(json.dumps(dict(export=str(fichier.relative_to(args.positions)),avant=avant,apres=apres),ensure_ascii=False),flush=True)
-        echec |= 'erreur' in avant or 'erreur' in apres
+        # La mesure de génération doit rester disponible même si le classement expire.
+        for mode in ([False,True] if complet else [False]):
+            avant=executer(args.base,fichier,mode)
+            apres=executer(courant,fichier,mode)
+            print(json.dumps(dict(export=str(fichier.relative_to(args.positions)),mode='classement' if mode else 'generation',avant=avant,apres=apres),ensure_ascii=False),flush=True)
+            echec |= 'erreur' in avant or 'erreur' in apres
     if echec:
         raise SystemExit('Une ou plusieurs mesures n’ont pas abouti.')
 

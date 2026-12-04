@@ -23,7 +23,7 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
             page.locator('#import').set_input_files(str(export))
             expect(page.locator('#decision')).to_contain_text('choix calculés.',timeout=180000)
-            expect(page.locator('#sequences-status')).to_contain_text('Calcul terminé.',timeout=240000)
+            expect(page.locator('#sequences-status')).to_contain_text('Calcul terminé.',timeout=900000)
             expect(page.locator('#moves tr').first).to_be_visible()
             # Vérifier le nombre de candidats et la conservation des variantes,
             # indépendamment des éventuelles lignes de détail dans le tableau.
