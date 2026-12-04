@@ -46,6 +46,11 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
 
     @lru_cache(maxsize=8192)
     def temoin(self,cout,garder_pierre):
+        # Un paiement direct est le premier résultat du BFS historique.
+        # Éviter la création de la file et le calcul des transitions dans ce cas.
+        if (not garder_pierre or self.depart.bols.pierre>0) and self.possible(self.depart,cout):
+            if next(self.issues(self.depart,cout),None) is not None:
+                return (),self.depart.bols
         for chemin,avant,_ in self.parcours(cout,garder_pierre=garder_pierre):
             return chemin,avant.bols
         return None
