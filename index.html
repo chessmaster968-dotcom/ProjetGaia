@@ -169,14 +169,14 @@ const effetsTechnologie={
 function decrireTuiles(label){
  const bricolages=['','1 étape de terraformation offerte','Charger 4 puissances','Gagner 1 QIC',
   '3 étapes de terraformation offertes','Gagner 3 connaissances','Gagner 2 QIC'];
- return label.replace(/Choisir la tuile (\d+)/g,(texte,id)=>bricolages[id]?'Choisir le bricolage « '+bricolages[id]+' » (n° '+id+')':texte)
+ return label.replace(/(\(-?\d+,\s*-?\d+\)) · ([78]) · (?=technologie )/gi,(_,site,slot)=>site+' · Académie '+(slot==='7'?'gauche (revenu)':'droite (action)')+' · ').replace(/Choisir la tuile (\d+)/g,(texte,id)=>bricolages[id]?'Choisir le bricolage « '+bricolages[id]+' » (n° '+id+')':texte)
  .replace(/\b(technologie|recouvrir) (\d+)\b/gi,(texte,action,id)=>{
   const effet=effetsTechnologie[id];
   return effet?(action.toLowerCase()==='recouvrir'?'recouvrir « '+effet+' »':'Technologie « '+effet+' »')+' (n° '+id+')':texte;
  });
 }
 function presenterCoup(label){
- const parties=decrireTuiles(label).replace(/(\(-?\d+,\s*-?\d+\)) · ([78]) · (?=Technologie)/g,(_,site,slot)=>site+' · Académie '+(slot==='7'?'gauche (revenu)':'droite (action)')+' · ').split(' · ');
+ const parties=decrireTuiles(label).split(' · ');
  let fin=1;
  for(let i=1;i<parties.length;i++){
   if(/^Technologie «/.test(parties[i]))fin=Math.max(fin,i+2);
@@ -312,7 +312,7 @@ const actionsMenacees={
  37:'portée du Crépuscule',38:'projet Gaia du T. F. Mars',
  39:'laboratoire du Crépuscule',40:'comptoir de la Rébellion',41:'recherche de l’Éclipse'
 };
-const facteursPlan={pv:'les points et bonus de passage',recherche:'la recherche',objectifs:'les objectifs finaux',ressources:'les ressources en réserve',puissance:'le cycle de puissance',technologies:'les revenus des technologies',revenu:'le prochain revenu',booster:'le revenu du booster'};
+const facteursPlan={pv:'les points et bonus de passage',recherche:'la recherche',objectifs:'les objectifs finaux',ressources:'les ressources en réserve',puissance:'le cycle de puissance',technologies:'les revenus des technologies et les actions d’académie',revenu:'le prochain revenu',booster:'le revenu du booster'};
 function actionLisible(r){
  const titre=presenterCoup(r.label).titre;
  if(r.group==='Académie'){
@@ -384,7 +384,7 @@ function render(){
   }
   retenus.sort(ordre);
  }
- const visible=complet?candidats:retenus;
+ const visible=complet?candidats:group==='Académie'?representants:retenus;
  byId('count').textContent=visible.length+(complet?' variantes affichées / ':' décisions affichées / ')+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
@@ -569,7 +569,7 @@ function render(){
    for(const [nom,valeur] of [
     ['PV immédiats',evaluation.pv],['Recherche · PV finaux',evaluation.recherche],
     ['Objectifs finaux · PV projetés',evaluation.pv_fin+(evaluation.correction_distance??0)],['Ressources · référence fixe',evaluation.ressources_reference??evaluation.ressources],['Ajustement de rareté (inclus)',evaluation.correction_ressources??0],['Variation des ressources · total',evaluation.ressources],['Cycle de puissance estimé',evaluation.cycle],
-    ['Revenus futurs des technologies',evaluation.revenu_tech],['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
+    ['Revenus futurs des technologies',evaluation.revenu_tech],...(evaluation.valeur_academie!==undefined&&r.group==='Académie'?[['Revenus et actions d’académie',evaluation.valeur_academie]]:[]),['Effet sur la suite',evaluation.delta_suite],['Valeur du coup',evaluation.score],
     ['Urgence avant ton prochain tour',evaluation.urgence||0],
     ...(evaluation.anticipation!==undefined? [['Priorité avant anticipation',evaluation.priorite_initiale],['Gain du plan à deux actions',evaluation.plan],['Ajustement après comparaison',evaluation.anticipation],['Priorité finale',evaluation.priorite]]:[])
    ]){
