@@ -111,3 +111,19 @@ jobs:
           python-version: '3.12'
       - name: Profil Planète perdue (budget réel conservé)
         run: timeout 120s python verifier_anticipation.py --profil
+  equivalence-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: git worktree add --detach /tmp/gaia-avant-a5 23b20d04c98d8624b3146412c6a65cb1909b963a
+      - name: Comparaison exacte des tracés avant et après
+        run: timeout 360s python comparer_traces_refonte.py --base /tmp/gaia-avant-a5
+      - name: Régressions fonctionnelles alliances
+        if: always()
+        run: timeout 180s python verifier_alliances.py
