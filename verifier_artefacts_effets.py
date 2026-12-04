@@ -72,6 +72,9 @@ for art, delta in ATTENDUS.items():
     sans_extension = deepcopy(d)
     sans_extension['board']['config']['lostFleet'] = False
     assert not options(sans_extension,art)
+    avant_sans_extension = deepcopy(sans_extension)
+    assert appliquer(sans_extension,'Artefact',e) is None, (art,'extension désactivée')
+    assert sans_extension == avant_sans_extension
     for motif in ('navette','stock','acquis','jetons'):
         bloque = deepcopy(d)
         if motif=='navette':
