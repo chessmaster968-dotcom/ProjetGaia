@@ -216,6 +216,50 @@ def delta_composantes(avant,apres):
     return {k:apres[k]-v for k,v in avant.items()}
 
 
+# Les filtres historiques ont des profils distincts. Leur regroupement ici
+# ne doit pas masquer les différences de coefficients ni d'ordre d'addition.
+# Une harmonisation numérique sera évaluée séparément.
+def valeur_revenu_reference(revenu):
+    return sum(v*c for v,c in zip(revenu[:4],Evaluation.COEFFICIENTS))
+
+
+def cout_menace_reference(coup):
+    c,o,k,q,pw,tokens,_=coup['cout']
+    return 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
+
+
+def estimation_urgence(coup):
+    cout=cout_menace_reference(coup)
+    return (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
+            +0.4*sum(coup['gains'].values()))
+
+
+def estimation_recherche_adverse(coup):
+    if coup['passe']:
+        return 0
+    cout=cout_menace_reference(coup)
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+
+
+def estimation_anticipation(e):
+    c,o,k,q,pw,tokens,_=e['cout']
+    return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+
+
+def estimation_ouverture(coup):
+    c,o,k,q,*_=coup['cout']
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-.3*c-.75*o-.8*k-1.1*q
+
+
+def estimation_renoncement(c2):
+    cr,o,k,q,pw,tokens,_=c2['cout']
+    return c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
+
+
+def estimation_initiative(coup):
+    return coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+.4*sum(coup['gains'].values())-.3*coup['cout'][0]-.75*coup['cout'][1]-.8*coup['cout'][2]
+
+
 def valeur_action_academie(joueur, manche):
     """Valeur d'option de l'action personnelle, hors décompte réglementaire."""
     if int(joueur['buildings']['8']):
@@ -338,7 +382,7 @@ def composantes(etat,pid,objectifs_arretes=None):
             booster=.3*cr+.75*o+.8*k+1.1*q+.22*charge+.25*jetons
         inc=(etat.get('income') or {}).get(pid)
         if inc:
-            revenu=sum(v*c for v,c in zip(inc[:4],(.3,.75,.8,1.1)))
+            revenu=valeur_revenu_reference(inc)
             # Le revenu exporté contient déjà la prochaine perception de ces tuiles.
             for t in p['techs']:
                 if not t.get('isCovered'):
