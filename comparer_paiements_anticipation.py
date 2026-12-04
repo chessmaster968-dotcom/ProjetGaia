@@ -21,7 +21,7 @@ def mesurer(position):
         for cache in (routes_alliances,geometrie_alliances,distances_alliances,
                       Conversions.premiers_paiements,Conversions.temoin,Conversions.transitions_cache):
             cache.cache_clear()
-        diagnostic={}
+        diagnostic={'detail_scores':True}
         debut=perf_counter()
         resultat=anticiper(deepcopy(position),notes,diagnostic=diagnostic,comparer_paiements=variantes)
         sorties[nom]={'temps_s':round(perf_counter()-debut,6),'limite':resultat['limite'],
