@@ -1,7 +1,7 @@
 """Estimation de la réserve en équivalents PV, commune aux coups et aux suites."""
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from objectifs import REVENUS_TECH, scenarios_distance, valeur_distance, objectifs_fin, compteurs, EFFETS, gains_technologie
+from objectifs import REVENUS_TECH, scenarios_distance, valeur_distance, prime_distance_securisee, objectifs_fin, compteurs, EFFETS, gains_technologie
 from conversions import Reserve
 from boosters import BOOST, points_booster, points_passage
 from factions import a_passe, qic_income
@@ -196,7 +196,7 @@ def valeur(position, pid, objectifs_arretes=None):
     for obj in objectifs_fin(position) if objectifs_arretes is None else objectifs_arretes:
         if obj['id']==8 and objectifs_arretes is None:
             scenarios=scenarios_distance(position,obj['compteurs'])
-            objectifs+=valeur_distance(scenarios,pid)
+            objectifs+=valeur_distance(scenarios,pid)+prime_distance_securisee(position,pid)
         else:
             objectifs+=obj['pv'][pid]
     poids = (manche+2)/8
