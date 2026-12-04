@@ -147,6 +147,11 @@ print('Diagnostic Ivits station :',json.dumps({
     'suite':plan.get('suite'),'transition_suite':plan.get('transition_suite'),
     'plan':plan.get('plan'),'raison':plan.get('raison')
 },ensure_ascii=False,default=str),flush=True)
+# Vérifier la branche alliance indépendamment de la décision de passage.
+# Les deux horizons ne sont pas interchangeables.
+force=simuler(ivits,pid,premier,False,filtre_suite=lambda e:e['alliance'])
+print('Ivits alliance forcée',json.dumps(force,ensure_ascii=False,default=str),flush=True)
+assert force['suite'].startswith('Alliance avec satellites') and force['transition_suite']['apres']['qic']==0
 assert plan['suite'].startswith('Alliance avec satellites') and plan['transition_suite']['apres']['qic']==0
 assert premier['players'][pid]['qic']==1 and plan['transition_suite']['avant']['qic']==1
 pilote['qic']=0
