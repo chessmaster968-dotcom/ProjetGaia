@@ -102,3 +102,25 @@ assert appliquer(position,'Recherche',rech)
 p['knowledge']=3
 assert not appliquer(position,'Recherche',rech)
 assert not analyze(position,ignorer_alliances=True).get('Recherche')
+
+
+# Performance : une transition ne dépend pas de la réserve initiale.
+# Comparer ordre, libellés et états complets, y compris les bols et Gaia.
+from dataclasses import replace
+for race in (1,3,5,7,10,13,14,15):
+    joueur=deepcopy(temoin['players']['1'])
+    joueur.update(raceId=race,gold=7,ore=2,knowledge=2,qic=1,
+                  power=[0,2,4,3],race5brainstonePos=2 if race==5 else -1)
+    moteur=Conversions(joueur,True)
+    courant=moteur.depart
+    autre=moteur._replace(depart=replace(courant,credits=3))
+    attendu=tuple(moteur.transitions_brutes(courant))
+    assert tuple(moteur.transitions(courant))==attendu
+    hits=moteur.transitions_cache.cache_info().hits
+    assert tuple(autre.transitions(courant))==attendu
+    assert moteur.transitions_cache.cache_info().hits==hits+1
+    for cout in ((1,1,0,0,0,0,0),(0,0,0,0,4,0,0),(0,0,0,0,0,2,0)):
+        for garder in (False,True):
+            premier=next(moteur.parcours(cout,garder_pierre=garder),None)
+            assert moteur.temoin(cout,garder)==(None if premier is None else (premier[0],premier[1].bols))
+print('Cache mutualisé et témoin direct : équivalence sur huit factions.')
