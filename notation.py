@@ -231,7 +231,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                     meilleur = (net,label)
         return meilleur
 
-    from report import comparer, tresorerie, renoncement, comparer_initiative
+    from report import comparer, tresorerie, renoncement, comparer_initiative, renoncement_immediat
     notes = {}
     for index,(cle,coup) in enumerate(details.items(),1):
         if progression and (index==1 or index%5==0):
@@ -291,6 +291,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                 meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
                                   'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
+    renoncement_immediat(position,details,notes)
     if rapide:
         diagnostics.append('Notation rapide : paiements échantillonnés, projections d’alliances et comparaisons de passage approfondies omises.')
     else:
