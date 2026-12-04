@@ -200,6 +200,21 @@ class Evaluation:
         valeur+=acces+self.resilience_puissance(b)
         return valeur
 
+    def cycle_reconstituable(self, b, minerai=0):
+        """Comparer un état réel et des états reconstruits, à coût payé une fois.
+        L'accès, la résilience et le stock utilisent la même reconstruction.
+        Le modèle interne n'ajoute pas une deuxième reconstruction hypothétique.
+        """
+        meilleur=self.cycle(b,0)
+        if self.manche>=6:
+            return meilleur
+        cout=0.
+        for n in range(1,min(minerai,8)+1):
+            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
+            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            meilleur=max(meilleur,self.cycle(retabli,0)-cout)
+        return meilleur
+
     def total(self, reserve):
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
 
