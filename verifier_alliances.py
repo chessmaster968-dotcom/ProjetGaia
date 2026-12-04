@@ -118,6 +118,10 @@ ivits['board']['lostFleet']['ships']=[]
 for j,joueur in ivits['players'].items():
     if j!=pid:
         joueur['hasPassed']=1
+# Scénario de changement de manche : les rivaux ont effectivement passé.
+# Revenus synthétiques explicitement nuls, indépendants du témoin BGA.
+ivits['passOrder']=[j for j in ivits['players'] if j!=pid]
+ivits['income']={j:[0,0,0,0,[],[],[]] for j in ivits['players']}
 def ligne_ivits(batiments):
     return {str(q):{'0':case(q,0,bat)} for q,bat in enumerate(batiments)}
 def actions(etat):
