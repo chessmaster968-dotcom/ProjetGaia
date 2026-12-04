@@ -127,6 +127,17 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique'):
             par_horizon[nom][p]={'simulables':sum(l[p]['plan'] is not None for l in sous),
                 'temps_s':round(sum(l[p]['temps_s'] for l in sous),6),
                 'meilleur_score':max((l[p]['plan'] for l in valides),default=None)}
+    if candidat=='reconstruction':
+        for ligne in lignes:
+            # Expose mixed horizons explicitly: a second action that is a
+            # pass closes the current turn, not the next-round opening.
+            for p in politiques:
+                suite=ligne[p]['suite'] or ''
+                ligne[p]['suite_est_passage']=suite.startswith('Passer ·')
+        for nom,terminal in (('manche_courante',False),('passage',True)):
+            sous=[l for l in communs if l['terminal']==terminal]
+            par_horizon[nom]['suites_passage_differentes']=sum(
+                l['historique']['suite_est_passage']!=l[candidat]['suite_est_passage'] for l in sous)
     if passages and not protege and not par_horizon['passage']['examines']:
         raise ValueError('Aucun passage examiné malgré le mode passages')
     return {'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
