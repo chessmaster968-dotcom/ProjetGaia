@@ -754,7 +754,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                     if 'avant' in comparaison:
                         score = max(score,priorite)
                     resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)
-                if comparer_paiements:
+                if comparer_paiements or diagnostic is not None and diagnostic.get('detail_scores'):
                     if plan:
                         avant_detail=valeur(position,pid)
                         apres_detail=valeur(apres,pid)
@@ -762,6 +762,17 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                             'delta_premier':list(b-a for a,b in zip(avant_detail,apres_detail)),
                             'suite_attendue':attendu,'reference':reference_commune[0] if reference_commune else 0,
                             'ajustement':ajustement,'score_brut':total}
+                    if plan and diagnostic is not None and diagnostic.get('detail_scores'):
+                        # Rejouer uniquement la suite retenue pour attribuer le gain
+                        # brut aux six composantes ; le risque reste distinct.
+                        effet_suite=effets.get((g2,l2))
+                        suite_detail=appliquer(apres,g2,effet_suite) if effet_suite else None
+                        if suite_detail:
+                            fin_detail=valeur(suite_detail[0],pid)
+                            resultat['diagnostic_score']['delta_suite_brut']=[b-a for a,b in zip(apres_detail,fin_detail)]
+                            resultat['diagnostic_score']['reserve_avant_suite']=bilan_joueur(apres['players'][pid]) if 'bilan_joueur' in globals() else {k:apres['players'][pid][k] for k in ('gold','ore','knowledge','qic','power')}
+                            resultat['diagnostic_score']['reserve_apres_suite']={k:suite_detail[0]['players'][pid][k] for k in ('gold','ore','knowledge','qic','power')}
+                            resultat['diagnostic_score']['cout_suite']=effet_suite['cout']
                     resultat['indice_paiement']=indice
                     resultat['paiement']=list(essai[1])
                 if meilleur_resultat is None or resultat.get('priorite',float('-inf'))>meilleur_resultat.get('priorite',float('-inf')):
