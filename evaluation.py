@@ -292,6 +292,22 @@ def delta_academie(position,pid,coup):
     return delta
 
 
+def penalite_renoncement(valeur, deja_compte=0):
+    """Ne facturer que la fraction de renoncement non déjà comptabilisée."""
+    return round(max(0,valeur-max(0,deja_compte)),2)
+
+
+def prime_urgence(score,secours,poids):
+    """Priorité historique de sécurisation d'une cible disputée."""
+    return round(min(4,max(0,score-max(0,secours))*poids*0.5),2)
+
+
+def penalite_risque_suite(brut,repli):
+    """Perte et pénalité historiques de la contestation de la suite."""
+    perte=max(0.,brut-repli)
+    return perte,round(.5*perte,2)
+
+
 def delta_anticipation(continuation,reference,incomplet=False):
     """Coefficient historique : conservé jusqu'à calibration différentielle."""
     return 0 if incomplet else 0.65*(continuation-reference)
