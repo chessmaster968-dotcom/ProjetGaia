@@ -138,6 +138,12 @@ jobs:
   benchmark-cache-alliances:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        capacite: [256, 1024]
+    env:
+      GAIA_CACHE_BENCHMARK: ${{ matrix.capacite }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
