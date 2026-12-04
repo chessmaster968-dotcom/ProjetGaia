@@ -54,10 +54,10 @@ jobs:
           repository: chessmaster968-dotcom/ProjetGaia-positions
           ref: a2b6b212ae437fd72b5dd4f68658c55cc078cc51
           path: .positions
-      - name: Comparaison V39 / version courante
+      - name: Comparaison V40 / version courante
         shell: bash
         run: |
-          git worktree add --detach /tmp/gaia-base aa63f20255e1cf085610f6b0c70b0e1ce999f4c1
+          git worktree add --detach /tmp/gaia-base 8cae37ff12d0423dd5c27581cdc5d3ea0d43e8ad
           python mesurer_regressions.py --base /tmp/gaia-base --positions .positions
   navigateur:
     strategy:

@@ -403,7 +403,27 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         puissances_bits = {bits[node]: p for node, p in pieces.items()}
         adjacences = {bits[node]: encoder(v) for node, v in neighbors.items()}
         closures = {bits[node]: encoder(v) for node, v in fermetures.items()}
-        bornes = [{bits[node]: m for node, m in valeurs.items()} for valeurs in atteignables]
+        # Transposer la borne : un masque de cases par bâtiment atteignable.
+        # L'intersection avec l'état remplace l'union sur toutes ses cases.
+        bornes = []
+        for valeurs in atteignables:
+            masques = [0] * len(powers)
+            for node, potentiel in valeurs.items():
+                while potentiel:
+                    bit = potentiel & -potentiel
+                    masques[bit.bit_length()-1] |= bits[node]
+                    potentiel ^= bit
+            bornes.append(tuple(zip(masques, powers)))
+
+        def union_voisins(mask):
+            bord = 0
+            while mask:
+                bit = mask & -mask
+                bord |= adjacences[bit]
+                mask ^= bit
+            return bord
+
+        bords_fermetures = {bit: union_voisins(mask) for bit, mask in closures.items()}
 
         @lru_cache(maxsize=4096)
         def puissance_groupe(groupe):
@@ -414,16 +434,17 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 groupe ^= bit
             return total
 
-        frontier = ({encoder(grow_buildings(existing))} if extension_ivits
-                    else {closures[bits[node]] for node in pieces})
+        init = ({encoder(grow_buildings(existing))} if extension_ivits
+                else {closures[bits[node]] for node in pieces})
+        frontier = {mask: union_voisins(mask) for mask in init}
         winners = {}
         limite = None
         plafond = 2000
         for cost in range(budget+1):
             if not frontier:
                 break
-            following = set()
-            for connected in frontier:
+            following = {}
+            for connected, bord in frontier.items():
                 buildings = connected & masque_pieces
                 satellites = connected & masque_espace
                 if puissance_groupe(buildings) >= threshold:
@@ -431,20 +452,21 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                     if not routes or routes[0].bit_count() == cost:
                         routes.append(satellites)
                 elif cost < budget:
-                    masques = bornes[budget-cost]
-                    nodes = connected
-                    potentiel = bord = 0
-                    while nodes:
-                        bit = nodes & -nodes
-                        potentiel |= masques[bit]
-                        bord |= adjacences[bit]
-                        nodes ^= bit
-                    if puissance_masque(potentiel) < threshold:
+                    potentiel = 0
+                    for masque, puissance in bornes[budget-cost]:
+                        if connected & masque:
+                            potentiel += puissance
+                            if potentiel >= threshold:
+                                break
+                    if potentiel < threshold:
                         continue
                     targets = bord & masque_espace & ~connected
                     while targets:
                         bit = targets & -targets
-                        following.add(connected | closures[bit])
+                        nouveau = connected | closures[bit]
+                        # Union associative : le bord ne dépend pas du trajet
+                        # qui a conduit à cet ensemble de cases.
+                        following.setdefault(nouveau, bord | bords_fermetures[bit])
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:
@@ -465,7 +487,7 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         divers.append(nodes)
                     else:
                         autres.append(nodes)
-                following = set((divers + autres)[:plafond])
+                following = {n: following[n] for n in (divers + autres)[:plafond]}
             frontier = following
         # Le tri canonique final de chercher_routes est inchangé.
         return {decoder(g): [decoder(s) for s in routes]

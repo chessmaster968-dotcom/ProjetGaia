@@ -86,3 +86,8 @@ Reprise : vérifier la relance Chromium 160 et l'exécution V40 (aucun run visib
 ## 4 décembre 2026 – lot 8 : géométrie V40 validée
 
 V40, CI 47238306029 (8cae37f) : 322 comparaisons géométriques exactes contre V38, 512 sous-ensembles pour l'ordre compact, effets complets égaux sur 12 exports en phase de tour, 13/13 exports mesurés. Classement V39→V40 sur le même runner : 72, 116,361→59,635 s (127 lignes, meilleur 23,56) ; 160, 68,116→67,703 s (37 lignes, meilleur 2,13). Mesures uniques. Chromium 2/2 réussi. Le seul échec moteur reste verifier_anticipation.py sur la Planète perdue, préexistant V33 ; profil V40 : 25,002 s, sélection 0, limite=True, 132 explorations, explorer_compact dominant. La géométrie V40 et ses tests sont intégrés à main (sans changer les autres fichiers moteur, comparés à la branche candidate). Le défaut d'anticipation reste ouvert ; aucune suppression de variante. Déploiement Pages V38 47237779804 annulé ; vérifier celui du nouveau commit.
+
+
+## 4 décembre 2026 – lot 8 complément : V41 candidate
+
+V41 candidate : calcul du bord par union incrémentale, et transposition de la borne optimiste de puissance (intersection par bâtiment plutôt qu’union par case). Même ensemble de candidats, même ordre de faisceau et mêmes limites par construction ; validation intégrée à réaliser. 1 000 contrôles Python locaux isolés des deux identités et du seuil réussis, pas une exécution du moteur. Banc inchangé de 322 comparaisons exactes et 12 exports, mesures contre V40 sur le même runner. Planète perdue V40 non profilée : 20,219 s pour budget 12 s, sélection 0 ; objectif encore non atteint. Aucune variante supprimée. Clone local retenté, DNS github.com toujours indisponible.
