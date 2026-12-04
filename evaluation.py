@@ -139,6 +139,26 @@ class Evaluation:
                 manque+=prime*sum(.85**(m-self.manche) for m in range(self.manche,date))
         return -manque
 
+    def resilience_puissance(self, b):
+        """Prime de capacité durable (heuristique), distincte de la charge disponible.
+
+        Les jetons Gaia reviendront : leur transfert ne détruit pas le stock.
+        Le multiplicateur Nevlas et la pierre-esprit augmentent la capacité.
+        La rareté croît quadratiquement sous la capacité de référence de 7.
+        Les revenus de nouveaux jetons résorbent progressivement le déficit.
+        """
+        horizon = max(0, 6-self.manche)
+        if not horizon:
+            return 0.0
+        capacite = (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur + 3*int(b.pierre>=0)
+        cible = 7
+        manque = lambda n: max(0, cible-n)**2
+        valeur = -.55*min(1, horizon/2)*manque(capacite)
+        for tour in range(1, horizon+1):
+            capacite += (self.nouveaux+self.directs)*self.multiplicateur
+            valeur -= .30*.85**(tour-1)*manque(capacite)
+        return valeur
+
     @lru_cache(maxsize=16384)
     def cycle(self, b, minerai=0):
         if self.manche==6:
@@ -160,7 +180,7 @@ class Evaluation:
             cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
             retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
             acces=max(acces,self.valeur_acces(retabli)-cout)
-        valeur+=acces
+        valeur+=acces+self.resilience_puissance(b)
         return valeur
 
     def total(self, reserve):
