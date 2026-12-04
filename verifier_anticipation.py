@@ -30,7 +30,7 @@ assert len(choix)==6 and {g for g,_,_ in choix}=={'Académie','Puissance','Insti
 
 # Rejouer l’export réel si son chemin est fourni.
 import sys
-if len(sys.argv)>1 and sys.argv[1]!='--profil':
+if len(sys.argv)>1 and not sys.argv[1].startswith('--'):
     from notation import noter
     from sequences import anticiper
     position=json.loads(Path(sys.argv[1]).read_text())
@@ -89,6 +89,35 @@ print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
 cache_apres=routes_alliances.cache_info()
 print('Cache alliances : hits',cache_apres.hits-cache_avant.hits,'misses',cache_apres.misses-cache_avant.misses,'taille',cache_apres.currsize,'capacité',cache_apres.maxsize,flush=True)
+if '--cache' in sys.argv:
+    import sequences
+    from time import perf_counter
+    # Compare complete functional results, separately from the real-budget test.
+    # An external CI timeout remains mandatory.
+    horloge=sequences.monotonic
+    try:
+        sequences.monotonic=lambda:0
+        routes_alliances.cache_clear()
+        reference=None
+        for nom in ('froid','chaud','chaud_2'):
+            avant_cache=routes_alliances.cache_info()
+            t=perf_counter()
+            resultat=anticiper(position,{g:{label:{'score':0}}})
+            duree=perf_counter()-t
+            apres_cache=routes_alliances.cache_info()
+            assert any(c['coup']==label and c.get('suite') for c in resultat['coups'])
+            assert position==avant
+            if reference is None:
+                reference=resultat
+            else:
+                assert reference==resultat, 'Résultats différents selon état du cache'
+            print('Benchmark cache',nom,round(duree,3),'s',
+                  'hits',apres_cache.hits-avant_cache.hits,
+                  'misses',apres_cache.misses-avant_cache.misses,
+                  'taille',apres_cache.currsize,flush=True)
+    finally:
+        sequences.monotonic=horloge
+    sys.exit(0)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
 meilleure_action(position,pid,alternatives=reponses)
