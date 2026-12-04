@@ -595,7 +595,7 @@ def meilleure_suite(candidats, menaces):
     return max(plans,key=lambda plan:plan[0]) if plans else None
 
 
-def anticiper(position, notes):
+def anticiper(position, notes, diagnostic=None):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return {'coups': [], 'limite': False, 'selection': 0}
     pid = str(position['gamestate']['active_player'])
@@ -637,7 +637,11 @@ def anticiper(position, notes):
             return appliquer(etat,g,e)
         cle=(g,l)
         if cle not in transitions_initiales:
+            if diagnostic is not None:
+                diagnostic['transitions_nouvelles']=diagnostic.get('transitions_nouvelles',0)+1
             transitions_initiales[cle]=appliquer(etat,g,e)
+        elif diagnostic is not None:
+            diagnostic['transitions_reutilisees']=diagnostic.get('transitions_reutilisees',0)+1
         return transitions_initiales[cle]
 
     def suites(etat, effets):
