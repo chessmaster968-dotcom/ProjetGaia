@@ -294,3 +294,74 @@ for motif in ('deja_equipe','sans_batiment','sans_institut','autre_faction','six
     assert appliquer(invalide,'Institut Moweyds',offre) is None,motif
     assert invalide==avant,motif
 print('R-179 : pose valide, puissance +2, 7 rejets et immutabilité.')
+
+# Rejeu des pouvoirs de faction sur un état qui a changé depuis la génération.
+for race,g in [(6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),(12,'Bescods')]:
+    d,p=position(race)
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        case['buildings'][0]['buildingId']=6
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in effets.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    assert appliquer(d,g,offre) is not None,g
+    assert d==avant,g
+    motifs=['autre_faction','deja_utilise']
+    if race!=12:
+        motifs.append('sans_institut')
+    if race==6:
+        motifs.extend(['mine_perdue','mine_absente','institut_absent'])
+    elif race==8:
+        motifs.extend(['six_stations','portee_perimee'])
+    elif race==11:
+        motifs.extend(['sans_comptoir','laboratoire_absent'])
+    else:
+        motifs.append('piste_non_minimale')
+    for motif in motifs:
+        invalide=deepcopy(d)
+        j=invalide['players']['1']
+        if motif=='autre_faction':
+            j['raceId']=3
+        elif motif=='deja_utilise':
+            j['hasUsedPiAction']=1
+        elif motif=='sans_institut':
+            j['buildings']['9']=1
+        elif race==6:
+            type_cible=9 if motif=='institut_absent' else 4
+            cible=next(invalide['map'][str(q)][str(r)] for q,r in offre['lieux']
+                       if any(b['playerId']==1 and b['buildingId']==type_cible
+                              for b in invalide['map'][str(q)][str(r)]['buildings']))
+            if motif=='mine_perdue':
+                cible['planetType']=10
+            else:
+                cible['buildings']=[b for b in cible['buildings'] if b['playerId']!=1]
+        elif motif=='six_stations':
+            q,r=next(iter(offre['lieux']))
+            cible=invalide['map'][str(q)][str(r)]
+            cases=[h for row in invalide['map'].values() for h in row.values()
+                   if h is not cible and h['planetType']==0 and not h['buildings']][:6]
+            assert len(cases)==6
+            for h in cases:
+                h['buildings']=[{'playerId':1,'buildingId':3,'isPartOfFed':0}]
+        elif motif=='portee_perimee':
+            # Offre générée alors qu'une origine était proche ; les origines
+            # sont maintenant toutes absentes, donc la cible est inaccessible.
+            for row in invalide['map'].values():
+                for h in row.values():
+                    h['buildings']=[b for b in h['buildings'] if b['playerId']!=1]
+        elif motif=='sans_comptoir':
+            j['buildings']['5']=0
+        elif motif=='laboratoire_absent':
+            q,r=map(str,offre['construction'][0])
+            invalide['map'][q][r]['buildings']=[]
+        elif motif=='piste_non_minimale':
+            j['research'][offre['piste']]+=1
+        avant=deepcopy(invalide)
+        assert appliquer(invalide,g,offre) is None,(g,motif)
+        assert invalide==avant,(g,motif)
+    if race==12:
+        p['buildings']['9']=1
+        assert appliquer(d,g,offre) is not None,'Bescods : pouvoir indépendant de l’institut'
+print('R-165/167/171/172 : quatre transitions, 19 rejets et immutabilité.')

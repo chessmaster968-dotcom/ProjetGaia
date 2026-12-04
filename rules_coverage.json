@@ -1724,9 +1724,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "valide",
+      "status": "test_identifie",
       "reference_precise": "Livret de base, p. 20 (Institut des Ambas) ; p. 22 (mine de Planète perdue).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Échange Institut/mine, conservation des alliances, aucune offre de charge, impossibilité de cibler la Planète perdue et refus d’une deuxième utilisation."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Échange Institut/mine, conservation des alliances, aucune offre de charge, impossibilité de cibler la Planète perdue et refus d’une deuxième utilisation.\nV54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique."
     },
     {
       "id": "R-166",
@@ -1746,7 +1746,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "V54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique.",
+      "reference_precise": "Livret de base, p. 20, appendice I (Ivits)."
     },
     {
       "id": "R-168",
@@ -1787,9 +1789,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "valide",
+      "status": "test_identifie",
       "reference_precise": "Livret de base, p. 21 (Institut des Firaks).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Le laboratoire rendu redevient disponible, un comptoir est posé, la recherche progresse d’un niveau et une seconde action d’Institut est refusée."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. Le laboratoire rendu redevient disponible, un comptoir est posé, la recherche progresse d’un niveau et une seconde action d’Institut est refusée.\nV54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique."
     },
     {
       "id": "R-172",
@@ -1798,9 +1800,9 @@
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
-      "status": "valide",
+      "status": "test_identifie",
       "reference_precise": "Livret de base, p. 21 (action de recherche des Bescods).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. La génération propose l’action personnelle, la piste sélectionnée progresse d’un niveau au rejeu et l’action consommée ne peut pas être rejouée."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py réussi(s) sur 3d192b3. La génération propose l’action personnelle, la piste sélectionnée progresse d’un niveau au rejeu et l’action consommée ne peut pas être rejouée.\nV54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique."
     },
     {
       "id": "R-173",
