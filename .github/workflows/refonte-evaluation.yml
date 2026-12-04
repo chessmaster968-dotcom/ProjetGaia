@@ -124,6 +124,14 @@ jobs:
       - run: git worktree add --detach /tmp/gaia-avant-a5 23b20d04c98d8624b3146412c6a65cb1909b963a
       - name: Comparaison exacte des tracés avant et après
         run: timeout 360s python comparer_traces_refonte.py --base /tmp/gaia-avant-a5
-      - name: Régressions fonctionnelles alliances
+      - name: Régressions fonctionnelles alliances avant et après
         if: always()
-        run: timeout 180s python verifier_alliances.py
+        shell: bash
+        run: |
+          status=0
+          for engine in /tmp/gaia-avant-a5 "$GITHUB_WORKSPACE"; do
+            echo "::group::$engine"
+            (cd "$engine" && timeout 180s python verifier_alliances.py) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
