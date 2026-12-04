@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 from time import perf_counter
+from statistics import median
 
 def differences(a,b,path="$"):
     if type(a)!=type(b):
@@ -29,12 +30,14 @@ def differences(a,b,path="$"):
     elif a!=b:
         yield path,a,b
 
-def capture(root,source,script,limite,plans=False):
+def capture(root,source,script,limite,plans=False,complet=False):
     # The capture script must run against the requested worktree, not its own folder.
     env={**os.environ,"PYTHONPATH":str(root),"PYTHONHASHSEED":"0"}
     cmd=[sys.executable,"-c",script,str(source)]
     if plans:
         cmd.append('--plans')
+    if complet:
+        cmd.append('--complet')
     debut=perf_counter()
     sortie=subprocess.run(cmd,cwd=root,env=env,capture_output=True,text=True,timeout=limite)
     duree=perf_counter()-debut
@@ -49,17 +52,37 @@ def main():
     parser.add_argument("--position",nargs="+",type=Path,required=True)
     parser.add_argument("--timeout",type=int,default=300)
     parser.add_argument("--plans",action="store_true")
+    parser.add_argument("--complet",action="store_true")
+    parser.add_argument("--repetitions",type=int,default=1)
     parser.add_argument("--detail-public",action="store_true",help="Diagnostics détaillés réservés aux témoins publics")
     args=parser.parse_args()
+    if args.repetitions<1:
+        parser.error('--repetitions doit être positif')
     script=Path(__file__).with_name("capturer_notation.py").read_text()
     ok=True
     for p in args.position:
         try:
-            a,ta=capture(args.base.resolve(),p.resolve(),script,args.timeout,args.plans)
-            b,tb=capture(args.candidat.resolve(),p.resolve(),script,args.timeout,args.plans)
-            ecarts=list(differences(a,b))
+            a=b=None
+            temps_a,temps_b=[],[]
+            ecarts=[]
+            for i in range(args.repetitions):
+                # Alterner l’ordre pour limiter les effets de chauffe du runner.
+                premier,second=(args.base,args.candidat) if i%2==0 else (args.candidat,args.base)
+                x,tx=capture(premier.resolve(),p.resolve(),script,args.timeout,args.plans,args.complet)
+                y,ty=capture(second.resolve(),p.resolve(),script,args.timeout,args.plans,args.complet)
+                av,ap,tav,tap=(x,y,tx,ty) if i%2==0 else (y,x,ty,tx)
+                temps_a.append(tav)
+                temps_b.append(tap)
+                ecarts.extend(differences(av,ap,f'$essai{i+1}'))
+                if a is None:
+                    a,b=av,ap
+                else:
+                    ecarts.extend(differences(a,av,f'$stabilite_reference{i+1}'))
+                    ecarts.extend(differences(b,ap,f'$stabilite_candidat{i+1}'))
+            ta,tb=median(temps_a),median(temps_b)
             print(f"{p.name}: {len(a['coups'])} coups de référence; {len(a['transitions'])} transitions; "
-                  f"{len(a['plans'])} plans; {len(ecarts)} écarts; {ta:.3f}s -> {tb:.3f}s",flush=True)
+                  f"{len(a['plans'])} plans; {len(ecarts)} écarts; médiane {ta:.3f}s -> {tb:.3f}s "
+                  f"({args.repetitions} répétition(s), charge déterministe)",flush=True)
             if args.detail_public:
                 for path,x,y in ecarts[:20]:
                     print(path,repr(x)[:200],repr(y)[:200])
