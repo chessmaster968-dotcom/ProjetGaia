@@ -3,7 +3,8 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, delta_composantes, penalite_risque_suite, prolonger_composantes
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, estimation_coup_dynamique, delta_composantes, penalite_risque_suite, prolonger_composantes
+from conversions import Reserve
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -65,7 +66,9 @@ def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
     return (empreinte(etat),terminal,passage,prolonger,cibles,historique)
 
 
-def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
+def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None,politique='historique'):
+    if politique not in ('historique','dynamique'):
+        raise ValueError('Politique de présélection inconnue')
     p=etat['players'][pid]
     if p['raceId']==15 and not p.get('activeTinkerTokenId'):
         eligibles=range(1,4) if etat['board']['roundNum']<=3 else range(4,7)
@@ -74,7 +77,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
         for t in tuiles:
             joueur={**p,'activeTinkerTokenId':t,'remainingTinkerTokens':[x for x in p['remainingTinkerTokens'] if x!=t]}
             variantes=[]
-            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture)
+            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture,politique)
             if option:
                 for v,s,l in variantes:
                     action={**s['derniere_action'],'tuile_bricolage':t}
@@ -94,12 +97,17 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
     protege=protege and bool(brico)
     potentiel_initial=potentiel_flotte(actif,pid)
     primes_exploration={}
+    modele=Evaluation.position(actif,pid) if politique=='dynamique' else None
+    reserve=Reserve.joueur(p) if politique=='dynamique' else None
     def estimation(item):
         e=item[1]
         v=e.get('vaisseau')
         if item[0][0]=='Explorer' and v and v not in primes_exploration:
             primes_exploration[v]=potentiel_flotte(actif,pid,explorer=v)-potentiel_initial
-        return estimation_coup(e,primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0)
+        prime=primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0
+        if politique=='dynamique':
+            return estimation_coup_dynamique(actif,pid,item[0][0],e,modele,reserve,prime)
+        return estimation_coup(e,prime)
     tries=sorted(effets.items(),key=estimation,reverse=True)
     choix=diversifier_plans(((g,l,e) for (g,l),e in tries),LARGEUR)
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
