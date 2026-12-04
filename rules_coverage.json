@@ -1,5 +1,5 @@
 {
-  "version": 41,
+  "version": 42,
   "date": "2026-12-04",
   "base_commit": "79d3c7e64ae25852c12d98d7cc92435a98af84b6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -17,9 +17,9 @@
       "title": "Placement initial des mines",
       "source": "base",
       "code": "analyse.py",
-      "test": "verifier_factions.py",
+      "test": "verifier_factions.py;verifier_recherche_regles.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Les 18 factions sont exercées sur des positions construites ; cela ne démontre ni l’ordre complet des placements ni tous les bonus de recherche de mise en place."
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Les 18 factions sont exercées sur des positions construites ; cela ne démontre ni l’ordre complet des placements ni tous les bonus de recherche de mise en place.\nLot 6 : sur un état BGA construit de mise en place Géodens (terraformation 1 et solde comprenant le bonus), la lecture/génération n’ajoute pas deux minerais. Base p. 6 et 22 : le gain est immédiat au départ. Ne valide ni le placement dans l’ordre complet ni l’attribution par le serveur BGA."
     },
     {
       "id": "R-002",
@@ -793,17 +793,21 @@
       "title": "Paliers des six pistes (30 avancements)",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15 et appendice II p. 22.",
+      "evidence": "Audit du 4 décembre 2026 : Les 30 passages de niveau des six pistes sont générés puis rejoués, avec effets immédiats et vérification de la piste choisie uniquement. Pour l’activation des coûts et la portée, voir aussi les cas par niveau de verifier_construction_regles.py."
     },
     {
       "id": "R-077",
       "domain": "Recherche",
       "title": "Variantes Économie de l’extension",
-      "source": "base",
-      "code": "objectifs.py;analyse.py",
-      "test": "verifier.py",
-      "status": "test_identifie"
+      "source": "base et extension",
+      "code": "analyse.py;actions.py;report.py",
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Extension p. 6, tuile Économie recto/verso, et base appendice II p. 22.",
+      "evidence": "Audit du 4 décembre 2026 : Les deux faces remplacent uniquement les revenus des niveaux 3 et 4. Vérifié par génération, rejeu, remplacement des lots et perception à la manche suivante."
     },
     {
       "id": "R-078",
@@ -811,8 +815,10 @@
       "title": "Paiement de recherche",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15, action 5, « Research Progress ».",
+      "evidence": "Audit du 4 décembre 2026 : La recherche ordinaire coûte 4 connaissances et avance d’un niveau. Avec 3 connaissances et sans conversion possible, pas d’offre et refus du rejeu. La phase de recherche offerte est contrôlée en génération séparément."
     },
     {
       "id": "R-079",
@@ -820,8 +826,10 @@
       "title": "Interdiction de dépasser niveau cinq",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15 et appendice II p. 22, niveaux 0 à 5.",
+      "evidence": "Audit du 4 décembre 2026 : Chacune des six pistes déjà au niveau 5 rejette génération et rejeu d’un avancement supplémentaire."
     },
     {
       "id": "R-080",
@@ -829,8 +837,10 @@
       "title": "Exclusivité du sommet",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15, action 5 : premier et unique joueur au niveau 5.",
+      "evidence": "Audit du 4 décembre 2026 : Chacune des six pistes refuse le niveau 5 en génération et au rejeu si un adversaire occupe le sommet."
     },
     {
       "id": "R-081",
@@ -838,8 +848,10 @@
       "title": "Retournement de tuile Alliance au sommet",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15, action 5 : retourner une tuile Alliance verte au niveau 5.",
+      "evidence": "Audit du 4 décembre 2026 : Sur chaque piste, une tuile grise seule ne suffit pas ; avec deux vertes, une seule est retournée. En terraformation la tuile du plateau arrive ensuite."
     },
     {
       "id": "R-082",
@@ -847,8 +859,10 @@
       "title": "Bonus immédiat des pistes",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 15, charge en passant du niveau 2 au 3 ; appendice II p. 22, gains uniques.",
+      "evidence": "Audit du 4 décembre 2026 : Gains immédiats et bols vérifiés aux 30 paliers. Comprend la charge de 3 sur chaque piste, la tuile du sommet de terraformation, la pose perdue au sommet de navigation et le score Gaïa excluant un gaiaformeur non colonisé. Ne couvre pas le temps de calcul d’anticipation."
     },
     {
       "id": "R-083",
@@ -856,8 +870,10 @@
       "title": "Revenus des pistes",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base appendice II p. 22, Économie et Science ; extension p. 6.",
+      "evidence": "Audit du 4 décembre 2026 : Les lots Économie et Science sont remplacés à l’avancement et perçus à la manche suivante, y compris charge et PV imprimés. Leurs revenus cessent au niveau 5."
     },
     {
       "id": "R-084",
@@ -865,8 +881,10 @@
       "title": "Déblocage des gaiaformeurs",
       "source": "base",
       "code": "objectifs.py;analyse.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Base p. 12, disponibilité ; appendice II p. 22, piste Projet Gaia.",
+      "evidence": "Audit du 4 décembre 2026 : Réserve de gaiaformeurs incrémentée aux niveaux 1, 3 et 4 uniquement. Les gains des autres niveaux ne débloquent pas de gaiaformeur."
     },
     {
       "id": "R-085",
@@ -1362,8 +1380,10 @@
       "title": "Recherche de l’Éclipse",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_recherche_regles.py",
+      "status": "valide",
+      "reference_precise": "Extension p. 10, accès aux actions de vaisseau, et appendice II p. 14, recherche payée sur l’Éclipse.",
+      "evidence": "Audit du 4 décembre 2026 : Paiement de 2 connaissances et 3 puissances, un niveau, bonus et case consommée ; absence de navette, puissance insuffisante ou case occupée rejettent génération et rejeu. Au niveau 5 : une tuile verte nécessaire, retournée, et exclusivité vérifiée."
     },
     {
       "id": "R-133",
