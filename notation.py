@@ -113,7 +113,7 @@ def noter_planete_perdue(position, details):
     return {'Planète perdue': notes}
 
 
-def noter(position, diagnostics, coups_disponibles=None, details=None):
+def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=False, progression=None):
     if details is None:
         details = {}
     coups = analyze(position, details, diagnostics)
@@ -204,10 +204,10 @@ def noter(position, diagnostics, coups_disponibles=None, details=None):
     def suite(reserve, premier=None, reference=False):
         meilleur = (0, '')
         candidats=suites
-        if premier is not None and premier['amelioration'] and not reference:
+        if not rapide and premier is not None and premier['amelioration'] and not reference:
             nouvelles=alliances_apres(reserve,premier['amelioration'],premier['tech'],premier['cover'],premier['piste'])
             candidats=[(label,coup) for label,coup in suites if not coup['alliance']]+nouvelles
-        if premier and premier.get('anneau') and not reference:
+        if not rapide and premier and premier.get('anneau') and not reference:
             candidats=[option for option in suites if not option[1]['alliance']]+alliances_anneau(premier['anneau'])
         for label,coup in candidats:
             if premier is not None and (
@@ -232,14 +232,16 @@ def noter(position, diagnostics, coups_disponibles=None, details=None):
 
     from report import comparer, tresorerie, renoncement, comparer_initiative
     notes = {}
-    for cle,coup in details.items():
-        reference,reference_label = suite(depart,coup,reference=True)
+    for index,(cle,coup) in enumerate(details.items(),1):
+        if progression and (index==1 or index%5==0):
+            progression(f'Notation initiale : {index}/{len(details)}')
+        reference,reference_label = (0,'') if rapide else suite(depart,coup,reference=True)
         meilleur = None
-        for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],6,coup['pierre_gaia']):
+        for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],2 if rapide else 6,coup['pierre_gaia']):
             apres = effets(paye,coup)
             apres = max((replace(apres,bols=apres.bols.charger(coup['charge'],ordre)[0])
                          for ordre in (True,False)), key=valeur)
-            continuation,libelle = (0,'') if coup['passe'] or coup['incomplet'] else suite(apres,coup)
+            continuation,libelle = (0,'') if rapide or coup['passe'] or coup['incomplet'] else suite(apres,coup)
             immediate = 0 if coup['passe'] and manche==6 else points(coup)
             delta = valeur(apres)-valeur(depart)
             delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
@@ -275,10 +277,13 @@ def noter(position, diagnostics, coups_disponibles=None, details=None):
                 meilleur['mine']={'acces':coup['acces_mine'],'conversions':moteur.expliquer(chemin_retenu),
                                   'solde':solde_retenu.description(), 'qic_depart':depart.qic}
             notes.setdefault(cle[0],{})[cle[1]]=meilleur
-    cibles_accessibles=evaluer_urgence(position, notes)
-    comparer(position,details,notes,cibles_accessibles)
-    renoncement(position,details,notes,cibles_accessibles)
-    comparer_initiative(position,details,notes)
+    if rapide:
+        diagnostics.append('Notation rapide : paiements échantillonnés, projections d’alliances et comparaisons de passage approfondies omises.')
+    else:
+        cibles_accessibles=evaluer_urgence(position, notes)
+        comparer(position,details,notes,cibles_accessibles)
+        renoncement(position,details,notes,cibles_accessibles)
+        comparer_initiative(position,details,notes)
     return coups,notes
 
 def ordre_adverse(position):
