@@ -176,7 +176,7 @@ function decrireTuiles(label){
  });
 }
 function presenterCoup(label){
- const parties=decrireTuiles(label).split(' · ');
+ const parties=decrireTuiles(label).replace(/(\(-?\d+,\s*-?\d+\)) · ([78]) · (?=Technologie)/g,(_,site,slot)=>site+' · Académie '+(slot==='7'?'gauche (revenu)':'droite (action)')+' · ').split(' · ');
  let fin=1;
  for(let i=1;i<parties.length;i++){
   if(/^Technologie «/.test(parties[i]))fin=Math.max(fin,i+2);
@@ -317,8 +317,8 @@ function actionLisible(r){
  const titre=presenterCoup(r.label).titre;
  if(r.group==='Académie'){
   const elements=titre.split(' · ');
-  const site=elements[0],tech=elements.findIndex(x=>x.startsWith('Technologie «'));
-  if(tech>=0 && elements[tech+1])return 'Construire l’académie en '+site+' et progresser en '+elements[tech+1]+' · '+elements[tech].replace(/ \(n° \d+\)$/,'');
+  const site=elements[0],cote=elements.find(x=>x.startsWith('Académie ')),tech=elements.findIndex(x=>x.startsWith('Technologie «'));
+  if(tech>=0 && elements[tech+1])return 'Construire '+(cote?cote.toLowerCase():'l’académie')+' en '+site+' et progresser en '+elements[tech+1]+' · '+elements[tech].replace(/ \(n° \d+\)$/,'');
  }
  return r.group==='Puissance'?titre:r.group+' · '+titre;
 }
@@ -353,7 +353,7 @@ function render(){
  const noteFor=r=>notes[r.group]?.[r.label];
  const plans=modePlans;
  const complet=byId('classement-complet').checked;
- const compares=variantesAffichables(rows,noteFor,plans,complet);
+ const compares=variantesAffichables(rows,noteFor,plans,complet||group==='Académie');
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
  const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
@@ -486,7 +486,7 @@ function render(){
    if(!plans&&evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
    if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
-  }else score.append(el('span',plans?'Non classé':'—','score-unit'));
+  }else {score.append(el('span',plans?'Non classé':'—','score-unit'));if(plans&&evaluation?.score!==undefined)score.append(el('small','Note initiale : '+nombre.format(evaluation.score),'score-unit'));}
   const details=panneau('plan');
   details.append(el('summary',plans&&classe?'Détail du plan':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
@@ -750,7 +750,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-170');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-171');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -823,7 +823,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-170');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-171');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -959,7 +959,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-170');
+  worker=new Worker('lecteur.js?v=gaia-171');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
