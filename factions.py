@@ -266,19 +266,13 @@ def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafon
     return selection
 
 
-def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
-    pieces = dict(puissances)
-    extension_ivits = bool(existing)
-    allowed = space | pieces.keys() | (existing if extension_ivits else set())
-    neighbors = {key: {(key[0]+dq,key[1]+dr) for dq,dr in VOISINS} & allowed
+@lru_cache(maxsize=128)
+def geometrie_alliances(pieces_coords, space, existing):
+    """Topologie partagée entre budgets de satellites et puissances différentes."""
+    pieces = frozenset(pieces_coords)
+    allowed = space | pieces | existing
+    neighbors = {key: frozenset((key[0]+dq,key[1]+dr) for dq,dr in VOISINS) & allowed
                  for key in allowed}
-
-    def adjacent(nodes):
-        return set().union(*(neighbors[key] for key in nodes))
-
-    # La fermeture d'un ensemble ajoute uniquement les composantes de
-    # bâtiments contigus qui touchent cet ensemble. Pré-calculer ces
-    # composantes, puis la fermeture de chaque case, sans modifier la carte.
     composantes = {}
     for key in pieces:
         if key in composantes:
@@ -286,16 +280,26 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         groupe = {key}
         attente = [key]
         while attente:
-            for voisin in neighbors[attente.pop()] & pieces.keys() - groupe:
+            for voisin in neighbors[attente.pop()] & pieces - groupe:
                 groupe.add(voisin)
                 attente.append(voisin)
         groupe = frozenset(groupe)
         for batiment in groupe:
             composantes[batiment] = groupe
     fermetures = {
-        key: frozenset().union((key,), *(composantes[b] for b in voisins & pieces.keys()))
+        key: frozenset().union((key,), *(composantes[b] for b in voisins & pieces))
         for key, voisins in neighbors.items()
     }
+    return allowed, neighbors, fermetures
+
+
+def chercher_routes(puissances, space, existing, threshold, maximum, cible=None):
+    pieces = dict(puissances)
+    extension_ivits = bool(existing)
+    allowed, neighbors, fermetures = geometrie_alliances(frozenset(pieces),frozenset(space),frozenset(existing))
+
+    def adjacent(nodes):
+        return set().union(*(neighbors[key] for key in nodes))
 
     def grow_buildings(nodes):
         return frozenset().union(*(fermetures[key] for key in nodes))
