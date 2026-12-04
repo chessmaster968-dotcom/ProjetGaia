@@ -71,5 +71,19 @@ jobs:
             ) || status=1
           done
           exit "$status"
-      - name: Régression composition des plans (correctif explicite, candidat uniquement)
+  controles-candidat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Régression composition des plans
         run: python verifier_composition_plans.py
+      - name: Contrat des composantes
+        if: always()
+        run: python verifier_composantes_evaluation.py
+      - name: Comparaison des présélections
+        if: always()
+        run: python comparer_preselection.py
