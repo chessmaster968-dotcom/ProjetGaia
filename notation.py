@@ -4,9 +4,8 @@ from functools import lru_cache
 from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
-from evaluation import (Evaluation, valeur_action_academie, potentiel_flotte, poids_objectifs,
-                        points_coup, score_initial, valeur_revenu_reference, estimation_urgence)
-from actions import variation_revenu
+from evaluation import (Evaluation, potentiel_flotte, poids_objectifs,
+                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation)
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
 
@@ -242,19 +241,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
         if progression and (index==1 or index%5==0):
             progression(f'Notation initiale : {index}/{len(details)}')
         reference,reference_label = (0,'') if rapide else suite(depart,coup,reference=True)
-        valeur_academie=0.0
-        if cle[0]=='Académie':
-            if coup.get('construction'):
-                _,cote=coup['construction']
-                if manche<6:
-                    variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
-                    valeur_academie+=valeur_revenu_reference(variation)
-                if cote==8:
-                    futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
-                    valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
-            else:
-                futur={**joueur,'hasUsedAcademyAction':1}
-                valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+        valeur_academie=delta_academie(position,pid_flotte,coup) if cle[0]=='Académie' else 0.0
         meilleur = None
         for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],2 if rapide else 6,coup['pierre_gaia']):
             apres = effets(paye,coup)
@@ -263,7 +250,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
             continuation,libelle = (0,'') if rapide or coup['passe'] or coup['incomplet'] else suite(apres,coup)
             immediate = 0 if coup['passe'] and manche==6 else points(coup)
             delta = valeur(apres)-valeur(depart)
-            delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
+            delta_suite = delta_anticipation(continuation,reference,coup['incomplet'])
             revenu = estimation.revenu_technologie(coup['tech'])-estimation.revenu_technologie(coup['cover'])
             prime_flotte=0.0
             if cle[0]=='Explorer' and coup.get('vaisseau'):
