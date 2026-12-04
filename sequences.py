@@ -695,19 +695,24 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
         essai = appliquer_local(position,g,l,e)
         if not essai:
             continue
-        variantes=[(None,essai)]
-        if comparer_paiements:
-            # Même ensemble borné de paiements que la simulation des plans.
+        def variantes_paiement(initial):
+            # Évaluer d'abord le paiement historique, avant de dépenser
+            # le budget sur les conversions alternatives.
+            yield None,initial
+            if not comparer_paiements:
+                return
+            vus=[initial[0]]
             moteur=Conversions(joueur,bool(position['board'].get('config',{}).get('lostFleet')))
             paiements=moteur.premiers_paiements(tuple(e['cout']),e['vers_gaia'],e['pierre_gaia'])
             for indice in range(len(paiements)):
                 if expire():
-                    break
+                    return
                 variante=appliquer(position,g,e,indice_paiement=indice)
-                if variante is not None and not any(variante[0]==v[0] for _,v in variantes):
-                    variantes.append((indice,variante))
+                if variante is not None and not any(variante[0]==v for v in vus):
+                    vus.append(variante[0])
+                    yield indice,variante
         meilleur_resultat=None
-        for indice,essai in variantes:
+        for indice,essai in variantes_paiement(essai):
             if expire():
                 break
             apres = essai[0]
