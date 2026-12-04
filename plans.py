@@ -1,7 +1,8 @@
 """Plans de deux actions personnelles, avec réponses adverses sur le plateau simulé."""
 import json
 from hashlib import sha256
-from actions import identifiant, bilan_joueur, ZERO
+from time import monotonic
+from actions import identifiant, bilan_joueur, ZERO, decision_strategique
 from evaluation import Evaluation, composantes, evaluation
 from objectifs import objectifs_fin
 from puissance import Bols
@@ -335,7 +336,11 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
         ligne['comparaison_report']=bilan
 
 
-def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False):
+def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None):
+    debut=monotonic()
+    borne=budget_secondes is not None
+    def expire():
+        return borne and monotonic()-debut>=budget_secondes
     pid=str(position['gamestate']['active_player'])
     if effets is None:
         effets={}
@@ -367,6 +372,8 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
                     reperes.add(cible)
             cibles=tuple(sorted(reperes))
         for apres in etats:
+            if expire():
+                break
             cle=cle_cache_plan(apres,e['passe'],passage,prolonger,cibles)
             if cle not in cache:
                 cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites)
@@ -376,6 +383,8 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
             if meilleur is None or valeur>meilleure_valeur:
                 meilleur=apres,plan
                 meilleure_valeur=valeur
+        if meilleur is None:
+            return convenu,{'raison':'Budget de calcul atteint'}
         apres,plan=meilleur
         if essais:
             # Une ligne par transition distincte, avec son meilleur premier paiement.
@@ -389,17 +398,33 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
         return apres,plan
 
     lignes=[]
-    for g,l in sorted(effets,key=priorite,reverse=True):
+    selection=sorted(effets,key=priorite,reverse=True)
+    if borne and not toutes_suites:
+        signatures=set()
+        distincts=[]
+        for g,l in selection:
+            cle=json.dumps(decision_strategique(g,l,effets[g,l])['signature'],sort_keys=True)
+            if cle in signatures:
+                continue
+            signatures.add(cle)
+            distincts.append((g,l))
+            if len(distincts)==10:
+                break
+        selection=distincts
+    total=len(selection)
+    for g,l in selection:
+        if expire():
+            break
         e=effets[g,l]
         apres,plan=comparer_paiements(g,e)
         ligne=dict(groupe=g,coup=l,id=identifiant(g,e),transition=apres.get('derniere_action') if apres else None,**plan)
         lignes.append(ligne)
-        if signaler and len(lignes)<len(effets):
-            signaler(ligne,len(lignes),len(effets))
+        if signaler:
+            signaler(ligne,len(lignes),total)
     meilleure_note=max((l['plan'] for l in lignes if 'plan' in l),default=None)
     comparer_passage=any(l.get('plan')==meilleure_note and 'plan' in l and effets[l['groupe'],l['coup']]['passe']
                          for l in lignes)
-    if comparer_passage:
+    if comparer_passage and not borne:
         cache.clear()
         for ligne in lignes:
             if 'plan' not in ligne:
@@ -431,16 +456,21 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
             if signaler:
                 signaler(ligne,len(lignes)-1,len(lignes))
     for ligne in lignes:
+        if borne:
+            break
         e=effets[ligne['groupe'],ligne['coup']]
         if ligne['transition'] and e['alliance'] and e['cout'][5]:
             apres=jouer(position,ligne['groupe'],e,indice_paiement=ligne['transition']['indice_paiement'])
             b=Bols.joueur(apres['players'][pid])
             modele=Evaluation.position(apres,pid)
             ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
-    comparer_report(position,pid,effets,lignes,toutes_suites)
+    if not borne:
+        comparer_report(position,pid,effets,lignes,toutes_suites)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
     for r in classes:
+        if borne:
+            break
         if len(explores)>=3 or classes[0]['plan']-r['plan']>2:
             break
         if r['groupe'] in explores:
@@ -462,7 +492,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False)
             pire=min(variantes,key=lambda v:v['plan'])
             if pire['plan']!=r['plan'] or pire['suite']!=r['suite']:
                 r['alternative']=pire
-    if signaler and lignes:
+    if signaler and lignes and not borne:
         for ligne in lignes[:-1]:
             if comparer_passage or 'puissance_alliance' in ligne or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
                 signaler(ligne,len(lignes)-1,len(effets))
