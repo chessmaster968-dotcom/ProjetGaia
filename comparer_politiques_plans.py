@@ -138,9 +138,28 @@ def mesurer(position, largeur=10, passages=False, candidat='dynamique', horizon_
             sous=[l for l in communs if l['terminal']==terminal]
             par_horizon[nom]['suites_passage_differentes']=sum(
                 l['historique']['suite_est_passage']!=l[candidat]['suite_est_passage'] for l in sous)
+    if horizon_commun:
+        # Both routes reach the same next-round action (or final scoring).
+        # Keep the comparison explicit rather than using a mixed-horizon maximum.
+        comparaison_passage={}
+        for p in politiques:
+            groupes={}
+            for nom,terminal in (('immediat',True),('differe',False)):
+                valides=[l for l in communs if l['terminal']==terminal]
+                if valides:
+                    meilleur=max(valides,key=lambda l:l[p]['plan'])
+                    groupes[nom]=dict(coup=meilleur['coup'],score=meilleur[p]['plan'],
+                                      suite=meilleur[p]['suite'])
+            if len(groupes)==2:
+                groupes['avantage_differe']=round(groupes['differe']['score']-groupes['immediat']['score'],2)
+            comparaison_passage[p]=groupes
+        if passages and not protege:
+            assert all(len(comparaison_passage[p])==3 for p in politiques), 'Comparaison de passage incomplète à horizon commun'
+    else:
+        comparaison_passage=None
     if passages and not protege and not par_horizon['passage']['examines']:
         raise ValueError('Aucun passage examiné malgré le mode passages')
-    return {'horizon_commun':horizon_commun,'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
+    return {'horizon_commun':horizon_commun,'comparaison_passage':comparaison_passage,'par_horizon':par_horizon,'premiers_coups':len(lignes),'comparables':len(communs),
             'suites_differentes':sum(l['historique']['suite']!=l[candidat]['suite'] for l in communs),
             'reponses_differentes':sum(l['historique']['reponses']!=l[candidat]['reponses'] for l in communs),
             'bilan':bilan,'lignes':lignes}
