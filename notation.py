@@ -4,7 +4,7 @@ from functools import lru_cache
 from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
-from evaluation import Evaluation, valeur_action_academie, potentiel_flotte
+from evaluation import Evaluation, valeur_action_academie, potentiel_flotte, poids_objectifs, points_coup, score_initial
 from actions import variation_revenu
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
@@ -155,10 +155,10 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                     pierre=0 if coup['pierre_gaia'] else b.pierre)
         return replace(reserve.changer(**coup['gains']), bols=b)
 
-    poids_fin = (manche+2)/8
+    poids_fin = poids_objectifs(manche)
 
     def points(coup):
-        return coup['pv'] + poids_fin*(coup['pv_fin'] + coup.get('correction_distance',0) + coup['recherche'])
+        return points_coup(coup,manche)
 
     @lru_cache(maxsize=384)
     def paiements(reserve, cout, gaia, nombre, garder_pierre=False):
@@ -267,7 +267,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
             prime_flotte=0.0
             if cle[0]=='Explorer' and coup.get('vaisseau'):
                 prime_flotte=option_flotte(coup['vaisseau'],apres)-option_flotte(None,depart)
-            score = immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
+            score = score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flotte)
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
                 credits_retenus = apres.credits
