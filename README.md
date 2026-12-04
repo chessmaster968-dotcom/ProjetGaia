@@ -98,6 +98,8 @@ La notation du cycle est une estimation en équivalents PV. Elle combine le coû
 
 [Tableau de bord](coverage.html) · [Données](rules_coverage.json). Inventaire initial provisoire : les statuts distinguent code repéré, test repéré, écart et validation démontrée. Aucun statut validé sans référence précise, test et preuve d'exécution. À chaque changement de règle, mettre à jour les entrées concernées, sans écraser leurs identifiants. Exécuter `python verifier_couverture.py` pour contrôler la structure. Ce contrôle ne remplace pas l'exécution des tests métier.
 
+**Clôture d’un écart de règle.** Dans le même lot : répertorier l’ID et la référence exacte du livret, corriger la génération et le rejeu concernés, puis ajouter un test ciblé. Lorsque l’écart est reproductible, vérifier que le test échoue avant la correction et passe après. Consigner le scénario couvert, le résultat et le commit ou lien CI dans `rules_coverage.json`. Mettre la ligne à `valide` uniquement si tout son périmètre est démontré ; sinon noter ce qui a réussi et ce qui reste ouvert. Une position construite suffit pour tester une règle. Réserver les exports BGA aux écarts observés en partie ou aux contrôles d’import de bout en bout.
+
 
 ## Valorisation marginale des ressources
 
