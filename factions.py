@@ -1,6 +1,8 @@
 """Règles de faction appliquées à l'état BGA du joueur actif."""
 from collections import deque
 from functools import lru_cache
+from itertools import groupby
+from operator import itemgetter
 from conversions import Conversions
 
 NAMES = ('','Terraniens','Lantides','Xenos','Gleens','Taklons','Ambas','Hadsch Hallas',
@@ -256,12 +258,23 @@ def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafon
     selection = [n for _, n, _ in representants[:plafond]]
     if len(selection) == plafond:
         return selection
-    autres = {}
-    for puissance, premier, groupe in representants:
-        if len(groupes[groupe]) > 1:
-            autres.setdefault(puissance, []).extend(n for n in groupes[groupe] if n != premier)
-    for puissance in sorted(autres, reverse=True):
-        selection.extend(sorted(autres[puissance], reverse=True)[:plafond-len(selection)])
+    # Les représentants sont déjà triés par puissance décroissante. Ne
+    # matérialiser les états secondaires que pour les puissances nécessaires.
+    # Sur la frontière interne (dict), chaque masque est unique : remove et
+    # extend travaillent sur les listes temporaires, sans toucher à l'entrée.
+    uniques = isinstance(frontiere, (dict, set, frozenset))
+    for _, rang in groupby(representants, key=itemgetter(0)):
+        autres = []
+        for _, premier, groupe in rang:
+            nodes = groupes[groupe]
+            if len(nodes) > 1:
+                if uniques:
+                    nodes.remove(premier)
+                    autres.extend(nodes)
+                else:
+                    # Conserver la sémantique pour un itérable avec doublons.
+                    autres.extend(n for n in nodes if n != premier)
+        selection.extend(sorted(autres, reverse=True)[:plafond-len(selection)])
         if len(selection) == plafond:
             break
     return selection
