@@ -74,7 +74,8 @@
 <details id="save-test-settings"><summary>Authentification GitHub (envoi privé)</summary>
 <label for="save-test-token">Jeton GitHub limité au dépôt ProjetGaia-positions (Contents: lecture et écriture)</label>
 <input id="save-test-token" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton temporaire">
-<p>Le jeton est utilisé uniquement pour cet envoi, puis effacé. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
+<p>Le jeton est conservé uniquement en mémoire pendant cette session, puis oublié au rechargement ou à la fermeture de la page. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
+<button type="button" id="forget-test-token" hidden>Oublier le jeton GitHub</button>
 <p id="save-test-status" role="status"></p>
 </div>
 <p id="decision" role="status"></p>
@@ -853,11 +854,15 @@ byId('alliance-numero').onchange=e=>{
 let worker, version=0;
 let sourceTestPosition;
 let envoiTestEnCours=false;
+let jetonTestSession='';
+function oublierJetonTest(){jetonTestSession='';byId('save-test-token').value='';byId('forget-test-token').hidden=true;}
+byId('forget-test-token').onclick=()=>{oublierJetonTest();byId('save-test-status').textContent='Jeton oublié.';};
+window.addEventListener('pagehide',oublierJetonTest);
 function actualiserBoutonTest(){byId('save-test-position').disabled=!sourceTestPosition||envoiTestEnCours;}
 byId('save-test-position').onclick=async()=>{
  if(!sourceTestPosition||envoiTestEnCours)return;
  const zone=byId('save-test-status'), champ=byId('save-test-token');
- const token=champ.value.trim();
+ const token=champ.value.trim()||jetonTestSession;
  champ.value='';
  if(!token){byId('save-test-settings').open=true;champ.focus();zone.textContent='Renseigne ton jeton GitHub puis clique à nouveau.';return;}
  const source=sourceTestPosition;
@@ -866,7 +871,7 @@ byId('save-test-position').onclick=async()=>{
   const base='https://api.github.com/repos/chessmaster968-dotcom/ProjetGaia-positions';
   const headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   const meta=await fetch(base,{headers,cache:'no-store',redirect:'error'});
-  if(!meta.ok)throw Error('Accès au dépôt refusé (HTTP '+meta.status+').');
+  if(!meta.ok){if(meta.status===401||meta.status===403)oublierJetonTest();throw Error('Accès au dépôt refusé (HTTP '+meta.status+').');}
   const repo=await meta.json();
   if(repo.private!==true||repo.visibility!=='private')throw Error('Envoi bloqué : passe ProjetGaia-positions en privé dans GitHub.');
   const d=JSON.parse(source), now=new Date().toISOString();
@@ -876,8 +881,9 @@ byId('save-test-position').onclick=async()=>{
   let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   zone.textContent='Enregistrement de la position…';
   const res=await fetch(base+'/contents/'+path,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify({message:'Archive position de test Gaia',content:btoa(binary),branch:repo.default_branch})});
-  if(res.status!==201)throw Error('Enregistrement refusé (HTTP '+res.status+'). Vérifie les droits Contents du jeton.');
+  if(res.status!==201){if(res.status===401||res.status===403)oublierJetonTest();throw Error('Enregistrement refusé (HTTP '+res.status+'). Vérifie les droits Contents du jeton.');}
   const saved=await res.json();
+  jetonTestSession=token;byId('forget-test-token').hidden=false;byId('save-test-settings').open=false;
   zone.textContent='Position enregistrée : ';
   const link=document.createElement('a');link.href='https://github.com/chessmaster968-dotcom/ProjetGaia-positions/blob/'+encodeURIComponent(repo.default_branch)+'/'+path;link.target='_blank';link.rel='noopener noreferrer';link.textContent=path;zone.append(link);
  }catch(e){zone.textContent=e.message||'Enregistrement impossible.';}
