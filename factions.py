@@ -462,8 +462,6 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 mask ^= bit
             return bord
 
-        bords_fermetures = {bit: union_voisins(mask) for bit, mask in closures.items()}
-
         @lru_cache(maxsize=4096)
         def puissance_groupe(groupe):
             total = 0
@@ -475,15 +473,15 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
 
         init = ({encoder(grow_buildings(existing))} if extension_ivits
                 else {closures[bits[node]] for node in pieces})
-        frontier = {mask: union_voisins(mask) for mask in init}
+        frontier = init
         winners = {}
         limite = None
         plafond = 2000
         for cost in range(budget+1):
             if not frontier:
                 break
-            following = {}
-            for connected, bord in frontier.items():
+            following = set()
+            for connected in frontier:
                 buildings = connected & masque_pieces
                 satellites = connected & masque_espace
                 if puissance_groupe(buildings) >= threshold:
@@ -499,13 +497,13 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                                 break
                     if potentiel < threshold:
                         continue
-                    targets = bord & masque_espace & ~connected
+                    targets = union_voisins(connected) & masque_espace & ~connected
                     while targets:
                         bit = targets & -targets
                         nouveau = connected | closures[bit]
-                        # Union associative : le bord ne dépend pas du trajet
-                        # qui a conduit à cet ensemble de cases.
-                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        # Le bord dépend seulement du masque. Ne le calculer
+                        # que pour les états réellement retenus au tour suivant.
+                        following.add(nouveau)
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:
@@ -517,7 +515,7 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 # décroissants est exactement celui des tuples de coordonnées.
                 retenus = couper_frontiere_compacte(following, masque_pieces,
                                                        puissance_groupe, plafond)
-                following = {n: following[n] for n in retenus}
+                following = set(retenus)
             frontier = following
         # Le tri canonique final de chercher_routes est inchangé.
         return {decoder(g): [decoder(s) for s in routes]
