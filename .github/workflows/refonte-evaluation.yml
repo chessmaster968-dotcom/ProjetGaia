@@ -87,3 +87,17 @@ jobs:
       - name: Comparaison des présélections
         if: always()
         run: python comparer_preselection.py --stress
+  comparaison-plans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison des plans à premier coup identique
+        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --detail-public
