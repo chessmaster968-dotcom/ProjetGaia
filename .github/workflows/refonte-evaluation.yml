@@ -2,7 +2,17 @@ name: Refonte A - comparaison différentielle publique
 on:
   push:
     branches: [refonte-evaluation]
+    paths:
+      - '**.py'
+      - '**.js'
+      - '**.mjs'
+      - '**.json'
+      - 'index.html'
+      - '.github/workflows/refonte-evaluation.yml'
   workflow_dispatch:
+concurrency:
+  group: refonte-evaluation-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -15,8 +25,10 @@ jobs:
         include:
           - position: coup61.json
             mode: "--plans"
+          - position: coup61.json
+            mode: "--complet --plans"
           - position: positions_temoin/briconautes_116.json
-            mode: ""
+            mode: "--plans"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +42,7 @@ jobs:
         run: python -m compileall -q .
       - name: Comparaison des résultats
         run: |
-          python comparer_notation_refonte.py --base /tmp/gaia-reference --position "${{ matrix.position }}" --timeout 600 ${{ matrix.mode }} --detail-public
+          python comparer_notation_refonte.py --base /tmp/gaia-reference --position "${{ matrix.position }}" --timeout 240 --repetitions 3 ${{ matrix.mode }} --detail-public
   regressions-publiques:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -50,7 +62,7 @@ jobs:
             (
               cd "$engine"
               result=0
-              for test in verifier_economie.py verifier_resilience_puissance.py verifier_potentiel_flotte.py verifier_puissance.py verifier_plans.py; do
+              for test in verifier_economie.py verifier_resilience_puissance.py verifier_potentiel_flotte.py verifier_puissance.py verifier_plans.py verifier_report.py verifier_tempo.py verifier_anticipation.py; do
                 echo "::group::$engine / $test"
                 timeout 120s python "$test" || { echo "::error::$test en échec ou interrompu ($?)"; result=1; }
                 echo "::endgroup::"
