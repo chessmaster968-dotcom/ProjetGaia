@@ -69,7 +69,7 @@ if __name__=='__main__':
     source=Path(sys.argv[1])
     # En comparaison, neutraliser uniquement les horloges de coupe coopératives.
     # Les largeurs et plafonds de positions sont inchangés. Le timeout externe reste actif.
-    with patch('report.monotonic',return_value=0.), patch('sequences.monotonic',return_value=0.):
+    with patch('time.monotonic',return_value=0.), patch('sequences.monotonic',return_value=0.):
         resultat=capturer(json.loads(source.read_text(encoding='utf-8')),
                           '--plans' in sys.argv[2:], '--complet' in sys.argv[2:])
     print(json.dumps(resultat,sort_keys=True,ensure_ascii=False,allow_nan=False))
