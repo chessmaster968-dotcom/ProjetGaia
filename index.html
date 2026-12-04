@@ -334,12 +334,17 @@ function signatureDecision(r){
  // La signature est fournie par le moteur ; sans métadonnées, ne rien regrouper.
  return JSON.stringify(r.decision?.signature??[r.group,'choix',r.label]);
 }
+function variantesAffichables(rows,noteFor,plans,complet){
+ // Une absence de plan est un résultat du calcul, pas une preuve d'illégalité.
+ return plans&&!complet?rows.filter(r=>noteFor(r)?.plan!==undefined):rows;
+}
 function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
  const noteFor=r=>notes[r.group]?.[r.label];
  const plans=modePlans;
- const compares=plans?rows.filter(r=>noteFor(r)?.plan!==undefined):rows;
+ const complet=byId('classement-complet').checked;
+ const compares=variantesAffichables(rows,noteFor,plans,complet);
  const valeurAffichee=n=>plans?n?.plan:(n?.priorite??n?.score);
  const ordre=(a,b)=>(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
@@ -353,7 +358,6 @@ function render(){
   if(!groupes.has(cle))groupes.set(cle,[]);
   groupes.get(cle).push(r);
  }
- const complet=byId('classement-complet').checked;
  const representants=[...groupes.values()].map(v=>v[0]);
  // Garantir la meilleure décision et favoriser des familles différentes,
  // sans écarter une variante très supérieure au seuil de diversité.
@@ -397,7 +401,8 @@ function render(){
   }
   const evaluation=noteFor(r);
   const item=el('tr',undefined,'move');
-  const rang=el('td',evaluation?String(rangs.get(r)):'—');
+  const classe=valeurAffichee(evaluation)!==undefined;
+  const rang=el('td',classe?String(rangs.get(r)):'—');
   const contenu=el('td'),score=el('td');
   const {titre,effets}=presenterCoup(r.label);
   const premier=plans && classement[0]===r && evaluation?.transition;
@@ -466,16 +471,17 @@ function render(){
    if(!evaluation.transition)guide.append(el('p','Après paiement · '+mine.solde));
    contenu.append(guide);
   }
-  if(evaluation){
+  if(classe){
    score.append(el('strong',nombre.format(valeurAffichee(evaluation)),'move-score'+(valeurAffichee(evaluation)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
    if(!plans&&evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
    if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
    if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
-  }else score.append(el('span','—','score-unit'));
+  }else score.append(el('span',plans?'Non classé':'—','score-unit'));
   const details=panneau('plan');
-  details.append(el('summary',plans?'Détail du plan':'Pourquoi ce coup ?'));
+  details.append(el('summary',plans&&classe?'Détail du plan':'Pourquoi ce coup ?'));
   const explique=el('div',undefined,'explain');
+  if(plans&&!classe)explique.append(el('p',evaluation?.raison_plan||'Aucun plan calculé pour cette variante à ce stade. Ne pas interpréter comme un coup illégal.'));
   if(evaluation?.detail_pv && Object.keys(evaluation.detail_pv).length>1){
    const sources=Object.entries(evaluation.detail_pv).map(([source,pv])=>decrireTuiles(source)+' ('+nombre.format(pv)+' PV)');
    explique.append(el('p','PV immédiats du premier coup · '+sources.join(' + ')+' = '+nombre.format(evaluation.pv)+' PV'));
@@ -499,7 +505,7 @@ function render(){
     ?p.batiment+' en ('+p.site.join(', ')+') à '+p.distance+' hexagones de l’institut. '+p.actions+' action(s) de construction envisagée(s). Potentiel estimé : '+nombre.format(p.bonus)+' PV équiv.'
     :'Aucun site retenu pour la future académie.'));
   }
-  if(plans&&evaluation?.transition){
+  if(plans&&classe&&evaluation?.transition){
    const t=evaluation.transition;
    const stock=p=>p.credits+' crédits, '+p.minerai+' minerais, '+p.connaissance+' connaissances, '+p.qic+' QIC';
    const bols=p=>p.bols.slice(1).join('/')+' · Gaia '+p.bols[0]+(p.pierre>=0?' · pierre '+p.pierre:'');
@@ -649,7 +655,7 @@ function render(){
    explique.append(paiements);
   }
   details.append(explique);contenu.append(details);
-  if(plans && evaluation?.transition && positionAlliance){
+  if(plans && classe && evaluation?.transition && positionAlliance){
    const actif=selectionDuel.some(x=>x.group===r.group&&x.label===r.label);
    const bouton=el('button',actif?'Retirer de la comparaison':'Comparer l’ordre de deux actions','duel-choix');
    bouton.type='button';bouton.setAttribute('aria-pressed',String(actif));
@@ -735,7 +741,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-162');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-163');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -808,7 +814,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-162');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-163');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -874,7 +880,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-162');
+  worker=new Worker('lecteur.js?v=gaia-163');
   const moteur=worker;
   const attente=setTimeout(()=>{
    if(current!==version)return;
@@ -991,8 +997,8 @@ function afficherSequences({coups=[],traites,total,error}){
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=groupe[c.coup]??={};
-  if(c.plan!==undefined)Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,decompte_final:c.decompte_final,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});
-  else {delete n.plan;n.raison_plan=c.raison}
+  if(c.plan!==undefined){delete n.raison_plan;Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,decompte_final:c.decompte_final,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});}
+  else {delete n.plan;delete n.transition;n.raison_plan=c.raison}
  }
  const resultats=Object.values(notes).flatMap(Object.values);
  const comptes=resultats.filter(n=>n.plan!==undefined).length;

@@ -10,7 +10,7 @@ const harness=['const rows=[],notes={}; const status={}; const byId=()=>status; 
  extract(h,'function appendMove(','function afficherCoups('),
  extract(h,'function signatureDecision(','function render('),
  extract(h,'function afficherSequences(','function showExampleError('),
- 'return {rows,notes,appendMove,signatureDecision,afficherSequences};'].join('\n');
+ 'return {rows,notes,appendMove,signatureDecision,variantesAffichables,afficherSequences};'].join('\n');
 const api=new Function(harness)();
 const d1={signature:['Alliance','tracé',[[0,0],[3,0]],[[1,0],[2,0]]],cases:[[0,0],[1,0],[2,0],[3,0]]};
 const d2={signature:['Alliance','tracé',[[0,0],[3,0]],[[1,-1],[2,-1]]],cases:[[0,0],[1,-1],[2,-1],[3,0]]};
@@ -27,4 +27,14 @@ api.notes.Alliance={A:{id:'same'},B:{id:'same'}};
 api.afficherSequences({coups:[{groupe:'Alliance',coup:'A',id:'same',plan:10},{groupe:'Alliance',coup:'B',id:'same',plan:11}],traites:2,total:2});
 assert.equal(api.notes.Alliance.A.plan,10);
 assert.equal(api.notes.Alliance.B.plan,11);
-console.log('Interface : syntaxe et 6 assertions isolées OK.');
+const noteFor=r=>api.notes[r.group]?.[r.label];
+api.notes.Alliance[api.rows[0].label]={plan:5};
+api.notes.Alliance[api.rows[1].label]={raison_plan:'Non simulable'};
+assert.equal(api.variantesAffichables(api.rows,noteFor,true,false).length,1);
+assert.equal(api.variantesAffichables(api.rows,noteFor,true,true).length,5);
+assert.equal(api.variantesAffichables(api.rows,noteFor,false,false).length,5);
+api.afficherSequences({coups:[{groupe:'Alliance',coup:'B',raison:'Non simulable'}],traites:2,total:2});
+assert.equal(api.notes.Alliance.B.plan,undefined);
+api.afficherSequences({coups:[{groupe:'Alliance',coup:'B',plan:11}],traites:2,total:2});
+assert.equal(api.notes.Alliance.B.raison_plan,undefined);
+console.log('Interface : syntaxe et 11 assertions isolées OK.');

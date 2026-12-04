@@ -37,9 +37,26 @@ def main():
             assert 0<synthese<=min(10,total)
             page.locator('#classement-complet').check()
             exhaustive,total2=compte()
-            assert exhaustive==total2==total
+            assert exhaustive==total2 and total2>=total
+            # Le nombre exhaustif doit correspondre aux coups générés, pas
+            # uniquement aux plans classés. Simuler ensuite un résultat sans plan.
+            generes=page.evaluate('rows.length')
+            assert exhaustive==total2==generes
             page.locator('#classement-complet').uncheck()
             assert compte()==(synthese,total)
+            page.evaluate("""() => {
+                const r=rows.find(r=>notes[r.group]?.[r.label]?.plan!==undefined);
+                if(!r)throw Error('Aucun plan pour le test de non-classement');
+                const n=notes[r.group][r.label];
+                delete n.plan;
+                delete n.transition;
+                n.raison_plan='Non simulable (test)';
+                render();
+            }""")
+            page.locator('#classement-complet').check()
+            assert compte()==(generes,generes)
+            expect(page.locator('#moves .score-unit',has_text='Non classé').first).to_be_visible()
+            assert not page.locator('#moves .move-score',has_text='NaN').count()
             assert not erreurs, erreurs
             print(json.dumps(dict(decisions=synthese,variantes=total,chromium='OK')))
             browser.close()
