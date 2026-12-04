@@ -74,7 +74,7 @@
 <details id="save-test-settings"><summary>Authentification GitHub (envoi privé)</summary>
 <label for="save-test-token">Jeton GitHub limité au dépôt ProjetGaia-positions (Contents: lecture et écriture)</label>
 <input id="save-test-token" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton temporaire">
-<p>Le jeton est conservé uniquement en mémoire pendant cette session, puis oublié au rechargement ou à la fermeture de la page. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
+<p>Le jeton est conservé dans le stockage de session de cet onglet, y compris après actualisation. Il est accessible aux scripts de même origine ; utilise « Oublier le jeton GitHub » pour le supprimer explicitement. Il n’est pas enregistré dans le stockage permanent. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
 <button type="button" id="forget-test-token" hidden>Oublier le jeton GitHub</button>
 <p id="save-test-status" role="status"></p>
 </div>
@@ -854,10 +854,19 @@ byId('alliance-numero').onchange=e=>{
 let worker, version=0;
 let sourceTestPosition;
 let envoiTestEnCours=false;
+const cleJetonTest='projet-gaia:positions:token:v1';
 let jetonTestSession='';
-function oublierJetonTest(){jetonTestSession='';byId('save-test-token').value='';byId('forget-test-token').hidden=true;}
+let generationJetonTest=0;
+try{jetonTestSession=sessionStorage.getItem(cleJetonTest)||'';}catch{}
+byId('forget-test-token').hidden=!jetonTestSession;
+function oublierJetonTest(){
+ generationJetonTest++;
+ jetonTestSession='';
+ try{sessionStorage.removeItem(cleJetonTest);}catch{}
+ byId('save-test-token').value='';
+ byId('forget-test-token').hidden=true;
+}
 byId('forget-test-token').onclick=()=>{oublierJetonTest();byId('save-test-status').textContent='Jeton oublié.';};
-window.addEventListener('pagehide',oublierJetonTest);
 function actualiserBoutonTest(){byId('save-test-position').disabled=!sourceTestPosition||envoiTestEnCours;}
 byId('save-test-position').onclick=async()=>{
  if(!sourceTestPosition||envoiTestEnCours)return;
@@ -866,6 +875,7 @@ byId('save-test-position').onclick=async()=>{
  champ.value='';
  if(!token){byId('save-test-settings').open=true;champ.focus();zone.textContent='Renseigne ton jeton GitHub puis clique à nouveau.';return;}
  const source=sourceTestPosition;
+ const generation= generationJetonTest;
  envoiTestEnCours=true;actualiserBoutonTest();zone.textContent='Vérification du dépôt privé…';
  try{
   const base='https://api.github.com/repos/chessmaster968-dotcom/ProjetGaia-positions';
@@ -883,7 +893,12 @@ byId('save-test-position').onclick=async()=>{
   const res=await fetch(base+'/contents/'+path,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify({message:'Archive position de test Gaia',content:btoa(binary),branch:repo.default_branch})});
   if(res.status!==201){if(res.status===401||res.status===403)oublierJetonTest();throw Error('Enregistrement refusé (HTTP '+res.status+'). Vérifie les droits Contents du jeton.');}
   const saved=await res.json();
-  jetonTestSession=token;byId('forget-test-token').hidden=false;byId('save-test-settings').open=false;
+  if(generation===generationJetonTest){
+   jetonTestSession=token;
+   try{sessionStorage.setItem(cleJetonTest,token);}catch{}
+   byId('forget-test-token').hidden=false;
+   byId('save-test-settings').open=false;
+  }
   zone.textContent='Position enregistrée : ';
   const link=document.createElement('a');link.href='https://github.com/chessmaster968-dotcom/ProjetGaia-positions/blob/'+encodeURIComponent(repo.default_branch)+'/'+path;link.target='_blank';link.rel='noopener noreferrer';link.textContent=path;zone.append(link);
  }catch(e){zone.textContent=e.message||'Enregistrement impossible.';}
