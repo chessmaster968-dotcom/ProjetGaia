@@ -410,6 +410,22 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             distincts.append((g,l))
             if len(distincts)==10:
                 break
+        # Si une académie est retenue, comparer aussi l'autre côté sur
+        # le même laboratoire, lorsqu'il est légal. Réserver une des dix places.
+        premiere=next((cle for cle in distincts if cle[0]=='Académie'
+                       and effets[cle].get('construction')),None)
+        if premiere:
+            site,cote=effets[premiere]['construction']
+            autre=next((cle for cle in selection if cle[0]=='Académie'
+                        and effets[cle].get('construction')==(site,15-cote)),None)
+            if autre is not None and not any(effets[cle].get('construction')==(site,15-cote)
+                                            for cle in distincts if cle[0]=='Académie'):
+                if len(distincts)==10:
+                    # Préserver le meilleur coup, y compris si c'est l'académie retenue.
+                    retrait=next(i for i in range(len(distincts)-1,0,-1)
+                                 if distincts[i]!=premiere)
+                    distincts.pop(retrait)
+                distincts.insert(distincts.index(premiere)+1,autre)
         selection=distincts
     total=len(selection)
     for g,l in selection:
