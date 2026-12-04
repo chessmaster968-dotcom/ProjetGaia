@@ -663,7 +663,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if mode=='Portée normale' and 16 in types_visites and free(38):
                     add('Projet Gaia via T. F. Mars',xy+' · transformation immédiate',
                         q=range_cost(h),power=2,formers=1,planete=(h['q'],h['r']))
-                if mode=='Portée normale' and booster==14 and free(15):
+                if mode=='Portée normale' and fleet and booster==14 and free(15):
                     add('Booster Projet Gaia',xy+' · transformation immédiate',q=range_cost(h),formers=1,planete=(h['q'],h['r']))
                 n=GAIA_COST[p['research'][4]]
                 if n:
