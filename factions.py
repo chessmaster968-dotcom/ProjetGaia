@@ -253,10 +253,29 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     def adjacent(nodes):
         return set().union(*(neighbors[key] for key in nodes))
 
+    # La fermeture d'un ensemble ajoute uniquement les composantes de
+    # bâtiments contigus qui touchent cet ensemble. Pré-calculer ces
+    # composantes, puis la fermeture de chaque case, sans modifier la carte.
+    composantes = {}
+    for key in pieces:
+        if key in composantes:
+            continue
+        groupe = {key}
+        attente = [key]
+        while attente:
+            for voisin in neighbors[attente.pop()] & pieces.keys() - groupe:
+                groupe.add(voisin)
+                attente.append(voisin)
+        groupe = frozenset(groupe)
+        for batiment in groupe:
+            composantes[batiment] = groupe
+    fermetures = {
+        key: frozenset().union((key,), *(composantes[b] for b in voisins & pieces.keys()))
+        for key, voisins in neighbors.items()
+    }
+
     def grow_buildings(nodes):
-        while added := (adjacent(nodes) & pieces.keys()) - nodes:
-            nodes |= added
-        return frozenset(nodes)
+        return frozenset().union(*(fermetures[key] for key in nodes))
 
     if pieces and not extension_ivits:
         premier=grow_buildings({next(iter(pieces))})
@@ -290,6 +309,22 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     if cible is not None and any(not (cible | existing)<=couts.keys() for couts in distances.values()):
         return (),None
 
+    # Même borne optimiste que précédemment : union des bâtiments
+    # atteignables depuis AU MOINS une case de l'état. Un bit par bâtiment
+    # évite de refaire une boucle sur chaque bâtiment pour chaque état.
+    powers = tuple(pieces.values())
+    atteignables = []
+    for restant in range(maximum+1):
+        atteignables.append({
+            node: sum(1 << i for i, couts in enumerate(distances.values())
+                      if couts.get(node, maximum+1) <= restant)
+            for node in allowed
+        })
+
+    @lru_cache(maxsize=4096)
+    def puissance_masque(mask):
+        return sum(p for i, p in enumerate(powers) if mask & (1 << i))
+
     def explorer(budget):
         frontier = ({grow_buildings(set(existing))} if extension_ivits
                     else {grow_buildings({key}) for key in pieces})
@@ -309,11 +344,16 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         routes.append(satellites)
                 elif cost < budget:
                     restant = budget-cost
-                    if sum(pieces[key] for key, couts in distances.items()
-                           if any(couts.get(node, maximum+1) <= restant for node in connected)) < threshold:
+                    masques = atteignables[restant]
+                    masque = 0
+                    for node in connected:
+                        masque |= masques[node]
+                    if puissance_masque(masque) < threshold:
                         continue
-                    for target in sorted(adjacent(connected) & space - connected):
-                        following.add(grow_buildings(set(connected) | {target}))
+                    for target in adjacent(connected) & space - connected:
+                        # connected est déjà fermé : seule la nouvelle case
+                        # peut toucher une composante encore absente.
+                        following.add(connected | fermetures[target])
 
             if cible is not None and winners:
                 # Un sous-ensemble suffisant à coût inférieur exclut une liaison plus longue.
@@ -341,6 +381,96 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
             frontier = following
         return winners,limite
 
+    def explorer_compact(budget):
+        """Même faisceau automatique, avec ensembles représentés par des entiers."""
+        # Bit le plus fort = première coordonnée dans l'ordre lexicographique.
+        bits = {node: 1 << i for i, node in enumerate(reversed(sorted(allowed)))}
+        coords = {bit: node for node, bit in bits.items()}
+
+        def encoder(nodes):
+            return sum(bits[node] for node in nodes)
+
+        def decoder(mask):
+            nodes = []
+            while mask:
+                bit = mask & -mask
+                nodes.append(coords[bit])
+                mask ^= bit
+            return frozenset(nodes)
+
+        masque_pieces = encoder(pieces)
+        masque_espace = encoder(space)
+        puissances_bits = {bits[node]: p for node, p in pieces.items()}
+        adjacences = {bits[node]: encoder(v) for node, v in neighbors.items()}
+        closures = {bits[node]: encoder(v) for node, v in fermetures.items()}
+        bornes = [{bits[node]: m for node, m in valeurs.items()} for valeurs in atteignables]
+
+        @lru_cache(maxsize=4096)
+        def puissance_groupe(groupe):
+            total = 0
+            while groupe:
+                bit = groupe & -groupe
+                total += puissances_bits[bit]
+                groupe ^= bit
+            return total
+
+        frontier = ({encoder(grow_buildings(existing))} if extension_ivits
+                    else {closures[bits[node]] for node in pieces})
+        winners = {}
+        limite = None
+        plafond = 2000
+        for cost in range(budget+1):
+            if not frontier:
+                break
+            following = set()
+            for connected in frontier:
+                buildings = connected & masque_pieces
+                satellites = connected & masque_espace
+                if puissance_groupe(buildings) >= threshold:
+                    routes = winners.setdefault(buildings, [])
+                    if not routes or routes[0].bit_count() == cost:
+                        routes.append(satellites)
+                elif cost < budget:
+                    masques = bornes[budget-cost]
+                    nodes = connected
+                    potentiel = bord = 0
+                    while nodes:
+                        bit = nodes & -nodes
+                        potentiel |= masques[bit]
+                        bord |= adjacences[bit]
+                        nodes ^= bit
+                    if puissance_masque(potentiel) < threshold:
+                        continue
+                    targets = bord & masque_espace & ~connected
+                    while targets:
+                        bit = targets & -targets
+                        following.add(connected | closures[bit])
+                        targets ^= bit
+            if len(following) > plafond:
+                if limite is None:
+                    limite = cost
+                # A profondeur égale et puissance égale, aucun état distinct
+                # ne peut être un sous-ensemble de l'autre : même nombre de
+                # satellites, puissances strictement positives, réseau fixe.
+                # Il n'existe donc pas de cas préfixe. L'ordre des masques
+                # décroissants est exactement celui des tuples de coordonnées.
+                tries = sorted(following, key=lambda n: (
+                    -puissance_groupe(n & masque_pieces), -n))
+                groupes = set()
+                divers, autres = [], []
+                for nodes in tries:
+                    groupe = nodes & masque_pieces
+                    if groupe not in groupes:
+                        groupes.add(groupe)
+                        divers.append(nodes)
+                    else:
+                        autres.append(nodes)
+                following = set((divers + autres)[:plafond])
+            frontier = following
+        # Le tri canonique final de chercher_routes est inchangé.
+        return {decoder(g): [decoder(s) for s in routes]
+                for g, routes in winners.items()}, limite
+
     if cible is not None:
         for budget in range(maximum+1):
             winners,_=explorer(budget)
@@ -348,7 +478,10 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                 routes=sorted(tuple(sorted(route)) for route in winners.get(cible,()))
                 return tuple((tuple(sorted(cible)),sat) for sat in routes),None
         return (),None
-    winners,limite=explorer(maximum)
+    # Repli sur la référence pour toute géométrie hors des invariants
+    # (ex. entrées artificielles à puissance nulle ou cases superposées).
+    compact = not (space & (pieces.keys() | existing)) and all(p > 0 for p in pieces.values())
+    winners,limite=(explorer_compact(maximum) if compact else explorer(maximum))
     resultats = []
     for buildings, routes in sorted(winners.items(), key=lambda item: sorted(item[0])):
         for satellites in sorted(routes, key=sorted):
