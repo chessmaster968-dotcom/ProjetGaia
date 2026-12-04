@@ -4,6 +4,8 @@ on:
     branches: [refonte-evaluation]
     paths:
       - diagnostic_artefact_puissance.py
+      - verifier_reconstruction_puissance.py
+      - evaluation.py
       - .github/workflows/diagnostic-artefact.yml
   workflow_dispatch:
 permissions:
@@ -18,3 +20,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: timeout 120s python diagnostic_artefact_puissance.py
+  reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 120s python verifier_resilience_puissance.py
+      - if: always()
+        run: timeout 120s python verifier_reconstruction_puissance.py
