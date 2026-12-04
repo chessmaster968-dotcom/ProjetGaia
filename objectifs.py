@@ -212,19 +212,41 @@ def distribution_distance(position, pid):
 
 
 def prime_distance_securisee(position, pid):
-    """Départage stratégique hors décompte : distance déjà acquise, sans PV fictifs finaux."""
+    """Valeur heuristique de la distance acquise et des options encore ouvertes."""
     joueur = position['players'][pid]
-    if a_passe(joueur) and position['board']['roundNum']==6:
+    manche = position['board']['roundNum']
+    if manche==6 and a_passe(joueur):
         return 0.0
     structures = [(h['q'],h['r'],b['buildingId'])
                   for row in position['map'].values() for h in row.values()
-                  for b in h['buildings'] if str(b['playerId'])==pid and b['buildingId'] in (7,8,9)]
-    distance = max((max(abs(q-x),abs(r-y),abs(q-x+r-y))
-                    for q,r,b in structures if b==9
-                    for x,y,a in structures if a in (7,8)),default=0)
-    # La distance sécurisée évite de dépendre d'une seconde académie.
-    # Heuristique modérée : plafond de 3 PV équivalents, jamais au décompte.
-    return .5*min(6,distance)
+                  for b in h['buildings'] if str(b['playerId'])==pid and b['buildingId']>=4
+                  and (b['buildingId'] in (7,8,9) or
+                       (h['planetType']!=10 and not (joueur['raceId']==2 and
+                        any(str(t['playerId'])!=pid and t['buildingId']>=4 for t in h['buildings']))))]
+    ips=[(q,r) for q,r,b in structures if b==9]
+    academies=[(q,r) for q,r,b in structures if b in (7,8)]
+    if not ips or not academies:
+        return 0.0
+    def distance(q,r):
+        return max(max(abs(q-x),abs(r-y),abs(q-x+r-y)) for x,y in ips)
+    acquis=max(distance(q,r) for q,r in academies)
+    if len(academies)>=2:
+        return min(6,acquis)*0.75
+    # Une seconde académie est une option, non un acquis : décote selon
+    # la chaîne de construction et le temps restant, sans présumer les revenus.
+    etapes={5:1,4:2} if joueur['raceId']==12 else {6:1,5:2,4:3}
+    potentiel=0.0
+    horizon=max(0,6-manche)
+    for q,r,b in structures:
+        if b not in etapes:
+            continue
+        actions=etapes[b]
+        gain=max(0,min(6,distance(q,r))-min(6,acquis))
+        probabilite=min(.8,(horizon+.5)/(2*actions))
+        # Une académie seule coûte déjà six minerais et six crédits
+        # dans le cas standard ; les étapes intermédiaires ajoutent un coût.
+        potentiel=max(potentiel,gain*probabilite)
+    return .75*(min(6,acquis)+potentiel)
 
 
 def scenarios_distance(position, scores):
