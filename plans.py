@@ -26,7 +26,7 @@ def jouer(etat, groupe, effet, limite_placement=None, indice_paiement=None):
         return None
     apres,chemin=resultat
     pid=str(etat['gamestate']['active_player'])
-    return {**apres,'derniere_action':dict(id=identifiant(groupe,effet),joueur=pid,manche=etat['board']['roundNum'],**journal,
+    return {**apres,'derniere_action':dict(id=identifiant(groupe,effet),joueur=pid,manche=etat['board']['roundNum'],action_commune=effet.get('action'),**journal,
             complements=list(chemin[len(journal['paiement']):]),conflits=effet['conflits'],
             avant=bilan_joueur(etat['players'][pid]),apres=bilan_joueur(apres['players'][pid]))}
 
@@ -195,6 +195,13 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         return {'cible':suite[1]['derniere_action']['id']} if suite else {}
     depart=composantes(position,pid)
     def bilan(fin,label,arrivee=None):
+        trace=fin.get('derniere_action') or {}
+        action=trace.get('action_commune')
+        manche_suite=fin['board']['roundNum']
+        # Vérifier le calendrier indépendamment de la notation économique.
+        if (label!='Fin de partie' and action and manche_suite==position['board']['roundNum']
+                and position['board']['usedActions'][action]):
+            return {'raison':'Suite illégale : action commune déjà utilisée dans la manche'}
         if arrivee is None:
             arrivee=composantes(fin,pid)
         delta={k:arrivee[k]-v for k,v in depart.items()}
