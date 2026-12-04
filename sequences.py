@@ -628,6 +628,18 @@ def anticiper(position, notes):
             for conflit in e['conflits']:
                 menaces[conflit] = min(risque, menaces.get(conflit, 1))
 
+    # Les transitions depuis la position initiale servent à la fois de
+    # référence et de premiers coups. Réutiliser exactement le même résultat,
+    # sans partager de cache entre positions distinctes ni entre analyses.
+    transitions_initiales = {}
+    def appliquer_local(etat,g,l,e):
+        if etat is not position:
+            return appliquer(etat,g,e)
+        cle=(g,l)
+        if cle not in transitions_initiales:
+            transitions_initiales[cle]=appliquer(etat,g,e)
+        return transitions_initiales[cle]
+
     def suites(etat, effets):
         avant = sum(valeur(etat,pid))
         resultat = []
@@ -636,7 +648,7 @@ def anticiper(position, notes):
         for g,l,e in diversifier_plans(actions, ANTICIPATION_SUITE_MAX):
             if expire():
                 return None
-            essai = appliquer(etat,g,e)
+            essai = appliquer_local(etat,g,l,e)
             if essai:
                 gain = sum(valeur(essai[0],pid))-avant
                 risque = min((menaces.get(c,1) for c in e['conflits']),default=1)
@@ -676,7 +688,7 @@ def anticiper(position, notes):
         n = notes[g][l]
         if expire():
             break
-        essai = appliquer(position,g,e)
+        essai = appliquer_local(position,g,l,e)
         if not essai:
             continue
         apres = essai[0]
