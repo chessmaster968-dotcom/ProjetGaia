@@ -402,7 +402,7 @@ def renoncement(position,details,notes,cibles_accessibles):
                 meilleur,retenus=net+gain,[libelle(g,l),libelle(g2,l2)]
     for n in passages.values():
         deja=max(0,-n.get('delta_suite',0))
-        perte=penalite_renoncement(meilleur,deja)
+        perte=penalite_renoncement(meilleur,deja+n.get('renoncement_certain',{}).get('penalite',0))
         n['renoncement']={'valeur':round(meilleur,2),'deja_compte':round(deja,2),
                           'penalite':perte,'actions':retenus,'limite':expire(),
                           'avant':n.get('priorite',n['score'])}
