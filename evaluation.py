@@ -160,6 +160,22 @@ class Evaluation:
         # Horizon stratégique : 100/80/60/40/20/0 % selon la manche.
         return valeur*min(1, horizon/5)
 
+    def resilience_reconstituable(self, b, minerai=0):
+        """Profil candidat : conserver la pénalité historique, mais autoriser
+        une reconstitution volontaire payée au coût marginal des minerais.
+        Ne pas présumer de revenus futurs inconnus ni créer de jetons gratuits.
+        """
+        valeur=self.resilience_puissance(b)
+        if self.manche>=6:
+            return valeur
+        capacite=(b.i+b.ii+b.iii+b.gaia)*self.multiplicateur+3*int(b.pierre>=0)
+        cout=0.
+        for n in range(1,min(minerai,max(0,(7-capacite+self.multiplicateur-1)//self.multiplicateur))+1):
+            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
+            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            valeur=max(valeur,self.resilience_puissance(retabli)-cout)
+        return valeur
+
     @lru_cache(maxsize=16384)
     def cycle(self, b, minerai=0):
         if self.manche==6:
