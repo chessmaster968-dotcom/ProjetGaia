@@ -539,3 +539,24 @@ for race,g in [(6,'Institut Ambas'),(11,'Institut Firaks'),(12,'Bescods'),(17,'I
     assert appliquer(etat,g,{**offre,'action':1}) is None,(g,'cumul action de puissance')
     assert etat==avant,g
 print('R-165/171/172/179 : 4 transitions légales, 20 rejets de phase/cumul et immutabilité.')
+
+
+# R-171 : la rétrogradation Firaks ne coûte aucune ressource.
+etat,j=position(11)
+j.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0)
+case=next(h for row in etat['map'].values() for h in row.values()
+          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+effets={}
+analyze(etat,effets,ignorer_alliances=True)
+offre=next(e for (g,_),e in effets.items() if g=='Institut Firaks' and not e['incomplet'])
+assert tuple(offre['cout'])==(0,)*7
+avant=deepcopy(etat)
+assert appliquer(etat,'Institut Firaks',offre) is not None
+assert etat==avant
+for i in range(7):
+    cout=[0]*7
+    cout[i]=1
+    assert appliquer(etat,'Institut Firaks',{**offre,'cout':tuple(cout)}) is None,('V74 Firaks tarif falsifié',i)
+    assert etat==avant
+print('R-171 V74 : gratuité nominale, sept coûts falsifiés refusés, immutabilité.')
