@@ -58,6 +58,12 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Livret de base p. 20-21, appendice I : vérifier les pouvoirs
     # personnels sur l'état courant, avant de calculer les paiements.
     races_institut={'Institut Ambas':6,'Institut Ivits':8,'Institut Firaks':11}
+    # Base p. 10 et 16, appendice I p. 20-21 ; extension p. 13.
+    # Les pouvoirs de faction qui occupent un tour ne peuvent être rejoués
+    # dans une phase de réponse/choix, ni cumuler une autre action.
+    if groupe in (*races_institut, 'Bescods', 'Institut Moweyds'):
+        if position['gamestate'].get('name')!='statePlayerTurn' or action:
+            return None
     if groupe in races_institut:
         if (joueur['raceId']!=races_institut[groupe] or int(joueur['buildings']['9'])!=0
                 or joueur['hasUsedPiAction']):
@@ -74,9 +80,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if len(coup['lieux'])!=2 or sorted(types)!=[4,9]:
             return None
     if groupe=='Institut Ivits':
-        # Base p. 16 et 20 : action spéciale du tour, non cumulable.
-        if position['gamestate'].get('name')!='statePlayerTurn' or action:
-            return None
         if len(coup['lieux'])!=1:
             return None
         q,r=map(str,next(iter(coup['lieux'])))
