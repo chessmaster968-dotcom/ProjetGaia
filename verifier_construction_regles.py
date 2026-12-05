@@ -573,3 +573,33 @@ for renoncer in (False,True):
     assert apres['players'][PID]['buildings']['4']==p['buildings']['4']-int(not renoncer)
     assert d==avant and apres['board']['usedActions']==d['board']['usedActions']
 print('V70 : bonus immédiat consommé après placement ou renoncement, aucun second choix, immutabilité.')
+
+
+# V73 : extension p.13, appendice II. Le prix de ces deux actions
+# comprend exactement trois puissances et un ou deux minerais.
+for groupe, action, navire, depart, arrivee, minerai in (
+        ('Comptoir via Rébellion',40,17,4,5,1),
+        ('Laboratoire via Crépuscule',39,18,5,6,2)):
+    d,p=position(depart)
+    d['board']['config']['lostFleet']=True
+    p.update(gold=20,ore=10,qic=3,knowledge=8,power=[0,0,6,0],hasPassed=0)
+    d['board']['usedActions'][action]=0
+    next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)['playerIds']=[int(PID)]
+    options=choix(d,groupe,(0,0),arrivee)
+    assert options, (groupe,'aucune offre nominale')
+    e=options[0]
+    assert e['action']==action and e['cout']==(0,minerai,0,0,3,0,0)
+    avant=deepcopy(d)
+    suite,_=appliquer(d,groupe,e,indice_paiement=0)
+    assert suite['board']['usedActions'][action] and d==avant
+    assert suite['map']['0']['0']['buildings'][0]['buildingId']==arrivee
+    assert appliquer(suite,groupe,e) is None
+    for index in (1,4):
+        prix=list(e['cout'])
+        prix[index]-=1
+        assert appliquer(d,groupe,{**e,'cout':tuple(prix)}) is None, ('V73 prix falsifié',groupe,index)
+        assert d==avant
+    assert appliquer(d,groupe,{**e,'action':None}) is None, ('V73 action manquante',groupe)
+    assert appliquer(d,groupe,{**e,'construction':None}) is None
+    assert d==avant
+print('V73 : deux améliorations des vaisseaux, prix exacts, consommation et immutabilité.')
