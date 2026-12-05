@@ -269,8 +269,13 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Base p. 11-12, action 1 ; extension p. 10 : une offre de
     # mine ordinaire conserve sa cible mais pas nécessairement son tarif.
     # Les actions à prix spécial et les mines bonus sont traitées à part.
-    if groupe=='Mine ordinaire':
-        if (position['gamestate'].get('name')!='statePlayerTurn' or action
+    modes_mine={'Mine ordinaire':(0,0,0),
+                'Mine avec 1 étape offerte':(11,1,3),
+                'Mine avec 2 étapes offertes':(12,2,5)}
+    if groupe in modes_mine:
+        action_attendue,etapes_offertes,puissance=modes_mine[groupe]
+        if (position['gamestate'].get('name')!='statePlayerTurn'
+                or (action or 0)!=action_attendue
                 or not coup['construction'] or coup['construction'][1]!=4):
             return None
         q,r=map(str,coup['construction'][0])
@@ -288,7 +293,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             return None
         asteroide=pt==11 and not partage
         terra=0 if partage or gaiaforme else terraforming(joueur,pt)
-        minerai=int(not asteroide)+TERRAFORM_COST[joueur['research'][1]]*terra
+        if etapes_offertes and not terra:
+            return None
+        minerai=int(not asteroide)+TERRAFORM_COST[joueur['research'][1]]*max(0,terra-etapes_offertes)
         qic=0
         if not gaiaforme:
             portee=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
@@ -304,7 +311,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 minerai+=1
             else:
                 qic+=2 if joueur['raceId'] in (15,16,18) else 1
-        attendu=(0 if asteroide else 2,minerai,0,qic,0,0,int(asteroide))
+        attendu=(0 if asteroide else 2,minerai,0,qic,puissance,0,int(asteroide))
         if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
             return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
