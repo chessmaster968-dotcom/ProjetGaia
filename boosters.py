@@ -56,20 +56,34 @@ def description(numero, joueur, flotte):
     return texte
 
 def points_booster(position,pid):
+    return _points_booster(position,pid)
+
+
+def _points_booster(position,pid,metrics=None):
     p=position['players'][pid]
-    _,m=compteurs(position,pid)
     tuile=BOOSTERS.get(p.get('boosterId'))
-    m.update({'planètes Gaia colonisées':m['Gaia'],'types de planètes colonisés':m['types'],
-              'secteurs de l’espace lointain colonisés':m['secteurs lointains'],
-              'gaiaformeurs':p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
-              +sum(b['buildingId']==2 and str(b['playerId'])==pid for row in position['map'].values()
-                   for h in row.values() for b in h['buildings'])})
-    return tuile.taux*m[tuile.compteur] if tuile and tuile.compteur else 0
+    if not tuile or not tuile.compteur:
+        return 0
+    cle=tuile.compteur
+    if cle=='gaiaformeurs':
+        n=p['numAvailGaiaformers']+p.get('numGaiaformersInGaiaArea',0)
+        n+=sum(b['buildingId']==2 and str(b['playerId'])==pid for row in position['map'].values()
+               for h in row.values() for b in h['buildings'])
+    else:
+        if metrics is None:
+            _,metrics=compteurs(position,pid)
+        cle={'planètes Gaia colonisées':'Gaia','types de planètes colonisés':'types',
+             'secteurs de l’espace lointain colonisés':'secteurs lointains'}.get(cle,cle)
+        n=metrics[cle]
+    return tuile.taux*n
 
 
 def points_passage(position,pid):
     p=position['players'][pid]
+    tuiles=[t for t in p['techs'] if not t.get('isCovered')
+            and EFFETS.get(t['techId'],('',))[0]=='passage']
+    if not tuiles:
+        return points_booster(position,pid)
     _,m=compteurs(position,pid)
-    return points_booster(position,pid)+sum(
-        gains_technologie(t['techId'],'passage',m)['PV'] for t in p['techs']
-        if not t.get('isCovered') and EFFETS.get(t['techId'],('',))[0]=='passage')
+    return _points_booster(position,pid,m)+sum(
+        gains_technologie(t['techId'],'passage',m)['PV'] for t in tuiles)
