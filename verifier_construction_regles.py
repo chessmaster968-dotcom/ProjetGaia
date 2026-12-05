@@ -237,3 +237,36 @@ niveau_zero['players'][PID]['research'][4]=0
 assert appliquer(niveau_zero,'Projet Gaia',offres[familles[0]]) is None
 assert familles[0] not in projets_cibles(niveau_zero)
 print('Rejeu des projets Gaïa : coût courant, portée, origine, cible absente et extension.')
+
+# R-013/R-014/R-025 : un tarif mémorisé n'est plus valable si le voisinage change.
+d, p = position()
+d['map']['2']={'0':case(2,batiment=4,joueur=ADVERSAIRE)}
+reduit, = choix(d,'Amélioration',(0,0),5)
+assert reduit['cout']==(3,2,0,0,0,0,0)
+assert appliquer(d,'Amélioration',reduit) is not None
+sans_voisin=deepcopy(d)
+sans_voisin['map']['2']['0']['buildings']=[]
+avant=deepcopy(sans_voisin)
+assert appliquer(sans_voisin,'Amélioration',reduit) is None, 'comptoir : ancien tarif réduit'
+assert sans_voisin==avant
+plein, = choix(sans_voisin,'Amélioration',(0,0),5)
+assert plein['cout']==(6,2,0,0,0,0,0)
+assert appliquer(sans_voisin,'Amélioration',plein) is not None
+assert appliquer(d,'Amélioration',plein) is None, 'comptoir : ancien plein tarif'
+for piece in (1,2,3):
+    non_eligible=deepcopy(sans_voisin)
+    non_eligible['map']['2']['0']=case(2,batiment=piece,joueur=ADVERSAIRE)
+    assert appliquer(non_eligible,'Amélioration',reduit) is None, piece
+    assert appliquer(non_eligible,'Amélioration',plein) is not None, piece
+# Les autres améliorations ordinaires ne peuvent être rejouées à prix falsifié.
+for depart,arrivee,groupe in [(5,6,'Laboratoire'),(5,9,'Institut'),(6,7,'Académie'),(6,8,'Académie')]:
+    d,p=position(depart)
+    e=next(e for e in choix(d,groupe,(0,0),arrivee) if not e['gains'])
+    assert appliquer(d,groupe,e) is not None, (groupe,arrivee)
+    avant=deepcopy(d)
+    for index in (0,1):
+        cout=list(e['cout'])
+        cout[index]-=1
+        assert appliquer(d,groupe,{**e,'cout':tuple(cout)}) is None, (groupe,arrivee,index)
+        assert d==avant
+print('Rejeu des améliorations ordinaires : voisinage courant, prix exact et immutabilité.')
