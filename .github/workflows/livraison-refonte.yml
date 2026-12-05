@@ -18,14 +18,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
-          git worktree add --detach /tmp/gaia-main 26f6100d6fd5e5e20921288a3fd88457d5cbe3eb
+          git worktree add --detach /tmp/gaia-main 0fed754ddb0a3d97b799c69d211fee74e816e101
           cmp "${{ matrix.position }}" "/tmp/gaia-main/${{ matrix.position }}"
           python comparer_notation_refonte.py --base /tmp/gaia-main --position "${{ matrix.position }}" --exact --plans --repetitions 3 ${{ matrix.mode }} --detail-public
   navigateur:
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -52,14 +52,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
-          git worktree add --detach /tmp/gaia-main 26f6100d6fd5e5e20921288a3fd88457d5cbe3eb
+          git worktree add --detach /tmp/gaia-main 0fed754ddb0a3d97b799c69d211fee74e816e101
           timeout 1500s python comparer_planete_perdue.py --base /tmp/gaia-main --candidat "$GITHUB_WORKSPACE" --repetitions 3
       - uses: actions/upload-artifact@v4
         if: always()
@@ -72,25 +72,65 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: timeout 360s python verifier_alliances.py
+      - name: Ivits à horizon commun, politique par défaut
+        run: |
+          git worktree add --detach /tmp/gaia-main 0fed754ddb0a3d97b799c69d211fee74e816e101
+          cmp coup61.json /tmp/gaia-main/coup61.json
+          cp capturer_ivits_livraison.py /tmp/gaia-main/
+          export PYTHONHASHSEED=0
+          (cd /tmp/gaia-main && python capturer_ivits_livraison.py) > /tmp/ivits-main.json
+          python capturer_ivits_livraison.py > /tmp/ivits-refonte.json
+          python - <<'PY'
+          import json
+          from comparer_notation_refonte import differences_exactes
+          a,b=[json.load(open('/tmp/ivits-'+v+'.json')) for v in ('main','refonte')]
+          for nom,donnees in [('main',a),('refonte',b)]:
+              print(nom,[(h['groupe'],h['plan']['plan'],h['plan']['suite']) for h in donnees['horizons']])
+              print(nom,donnees['anticipation'])
+          ecarts=list(differences_exactes(a,b))
+          print('Écarts Ivits contemporains',len(ecarts),repr(ecarts[:20]))
+          assert not ecarts
+          PY
   legalite:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
           python verifier_construction_regles.py
+          python verifier_recherche_regles.py
           python verifier_rejeu_phases_refonte.py
           node verifier_interface.mjs
+  retour-arriere:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Simuler fusion et annulation hors production
+        run: |
+          git config user.name "Validation locale"
+          git config user.email "validation@example.invalid"
+          git worktree add --detach /tmp/gaia-rollback 0fed754ddb0a3d97b799c69d211fee74e816e101
+          cd /tmp/gaia-rollback
+          avant=$(git rev-parse HEAD^{tree})
+          git merge --no-ff --no-edit d66fd84e403cd2948bbbf9a589fe47c97b8d4baa
+          git revert -m 1 --no-edit HEAD
+          test "$(git rev-parse HEAD^{tree})" = "$avant"
+          echo "Arbre initial exactement restauré"
