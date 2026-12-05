@@ -124,3 +124,110 @@ for race in (1,3,5,7,10,13,14,15):
             premier=next(moteur.parcours(cout,garder_pierre=garder),None)
             assert moteur.temoin(cout,garder)==(None if premier is None else (premier[0],premier[1].bols))
 print('Cache mutualisé et témoin direct : équivalence sur huit factions.')
+
+
+# Coup 51 : l'élagage des Hadsch Hallas doit préserver les paiements
+# et leur ordre exact, y compris les conversions via un QIC excédentaire.
+from collections import deque
+from random import Random
+from conversions import ECHEANCE_CALCUL, BudgetCalculAtteint, verifier_budget
+from unittest.mock import patch
+
+def possible_hallas_reference(m,s,cout):
+    c,o,k,q,pw,tokens,g=cout
+    b=s.bols
+    if s.gaiaformeurs<g or max(c-30,o-15,k-15)>0:
+        return False
+    potentiel=b.iii+b.ii//2+s.excedent
+    if b.pierre==3 or (b.pierre==2 and b.ii):
+        potentiel+=3
+    if potentiel<pw:
+        return False
+    monnaie=potentiel-pw+s.credits+s.connaissance+s.minerai+s.qic
+    return (q<=s.qic+monnaie//4
+            and o<=s.minerai+max(0,s.qic-q)+monnaie//3
+            and k<=s.connaissance+monnaie//4
+            and tokens<=b.i+b.ii+b.iii+int(b.pierre>0)+s.minerai+s.qic+monnaie//3
+            and c<=s.credits+s.minerai+s.qic+s.connaissance+potentiel)
+
+def paiements_hallas_reference(m,cout,gaia=False):
+    file=deque([(m.depart,())])
+    vus={m.depart}
+    soldes=set()
+    while file:
+        s,chemin=file.popleft()
+        if not possible_hallas_reference(m,s,cout):
+            continue
+        for fin in m.issues(s,cout,gaia):
+            if fin not in soldes:
+                soldes.add(fin)
+                yield chemin,fin
+        for nom,suivant in m.transitions_brutes(s):
+            if suivant not in vus:
+                vus.add(suivant)
+                file.append((suivant,chemin+(nom,)))
+
+aleatoire=Random(51)
+for i in range(160):
+    joueur=deepcopy(temoin['players']['1'])
+    joueur.update(raceId=7,gold=aleatoire.randrange(8),ore=aleatoire.randrange(3),
+                  knowledge=aleatoire.randrange(3),qic=aleatoire.randrange(3),
+                  power=[0,aleatoire.randrange(2),aleatoire.randrange(4),aleatoire.randrange(4)],
+                  numAvailGaiaformers=1,race5brainstonePos=-1)
+    joueur['buildings']['9']=0
+    m=Conversions(joueur,True)
+    cout=tuple(aleatoire.randrange(n) for n in (8,4,4,3,4,4,2))
+    gaia=bool(i%2)
+    ancien=list(paiements_hallas_reference(m,cout,gaia))
+    nouveau=list(m.paiements(cout,gaia))
+    assert nouveau==ancien, ('Coup 51 : paiement ou ordre modifié',i,cout,len(ancien),len(nouveau))
+print('Coup 51 : 160 comparaisons exhaustives de paiements Hadsch Hallas, ordre et soldes identiques.')
+
+# Une interruption ne doit ni fabriquer un résultat ni empoisonner le cache.
+m=Conversions(joueur,True)
+jeton=ECHEANCE_CALCUL.set(-1)
+try:
+    try:
+        next(m.parcours((0,0,0,0,0,0,0)))
+    except BudgetCalculAtteint:
+        pass
+    else:
+        raise AssertionError('Coup 51 : recherche non interruptible')
+finally:
+    ECHEANCE_CALCUL.reset(jeton)
+assert next(m.parcours((0,0,0,0,0,0,0)))[0]==()
+
+# Comparaison du passage : si le budget expire au milieu du recalcul,
+# ne jamais mélanger des scores calculés à des horizons différents.
+import plans
+horloge=[0]
+def temps():
+    return horloge[0]
+def faux_jouer(etat,g,e,limite_placement=None,indice_paiement=None):
+    return {'board':{'groupe':g},'derniere_action':{'indice_paiement':0,
+             'nombre_paiements':1,'paiement':[]}}
+def faux_simuler(position,pid,apres,terminal,**kwargs):
+    g=apres['board']['groupe']
+    if kwargs.get('comparer_passage'):
+        if g=='Action B':
+            horloge[0]=76
+            verifier_budget()
+        return {'plan':100}
+    return {'plan':{'Passer':12,'Action A':11,'Action B':10}[g]}
+effets_test={(g,g):{'passe':g=='Passer','cout':(0,)*7,'alliance':False}
+             for g in ('Passer','Action A','Action B')}
+position_test={'gamestate':{'active_player':'1'},'players':{'1':{}},'board':{'roundNum':2}}
+notes_test={g:{g:{'score':n}} for g,n in (('Passer',12),('Action A',11),('Action B',10))}
+emissions=[]
+with patch.object(plans,'monotonic',temps), patch('conversions.monotonic',temps), \
+     patch.object(plans,'jouer',faux_jouer), patch.object(plans,'simuler',faux_simuler), \
+     patch.object(plans,'gain_bricolage_expirant',lambda *a:0), \
+     patch.object(plans,'decision_strategique',lambda g,l,e:{'signature':g}), \
+     patch.object(plans,'identifiant',lambda g,e:g):
+    lignes=plans.plans_complets(position_test,notes_test,
+        lambda l,i,n:emissions.append(dict(l)),effets_test,budget_secondes=75)
+assert [l['plan'] for l in lignes]==[12,11,10]
+assert all(l.get('comparaison_passage_interrompue') and l.get('budget_atteint') for l in lignes)
+assert all(not l.get('horizon_passage') for l in emissions)
+assert ECHEANCE_CALCUL.get() is None
+print('Coup 51 : budget propagé, réinitialisé et comparaison du passage atomique.')
