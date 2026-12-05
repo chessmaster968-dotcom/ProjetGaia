@@ -424,3 +424,44 @@ for race,groupe,action,terrain,coord in (
     assert nouveau['cout']!=e['cout']
     assert appliquer(modifie,groupe,nouveau) is not None
 print('V67 : Gleens et Géants, tarifs courants, nouveaux paiements et immutabilité.')
+
+# V68 : trois actions de construction des vaisseaux (extension p.14).
+for groupe,action,navire,terrain,coord,cout in (
+    ('Mine via T. F. Mars',35,16,4,(1,0),(5,3,0,0,0,0,0)),
+    ('Mine via le Crépuscule',37,18,1,(4,0),(2,1,1,0,0,0,0)),
+    ('Astéroïde via Éclipse',36,15,11,(1,0),(6,0,0,0,0,0,0))):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(gold=30,ore=15,qic=8,knowledge=8,hasPassed=0)
+    p['research'][1]=3
+    d['board']['usedActions'][action]=0
+    next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)['playerIds']=[int(PID)]
+    q,r=coord
+    d['map'][str(q)]={'0':case(q,terrain)}
+    e,=choix(d,groupe,coord,4)
+    assert e['cout']==cout,(groupe,e['cout'])
+    assert appliquer(d,groupe,e) is not None,(groupe,'nominal')
+    avant=deepcopy(d)
+    prix=list(cout)
+    prix[0]-=1
+    assert appliquer(d,groupe,{**e,'cout':tuple(prix)}) is None,(groupe,'prix falsifié')
+    assert d==avant
+    modifie=deepcopy(d)
+    if action==35:
+        modifie['players'][PID]['research'][1]=0
+    elif action==37:
+        # Perte d'une origine proche après changement de position.
+        modifie['map']['-2']={'0':case(-2,batiment=4)}
+        modifie['map']['0']['0']['buildings']=[]
+    else:
+        modifie['map'][str(q)]['0']['planetType']=1
+    avant=deepcopy(modifie)
+    assert appliquer(modifie,groupe,e) is None,(groupe,'offre périmée')
+    assert modifie==avant
+    if action!=36:
+        nouveau,=choix(modifie,groupe,coord,4)
+        assert nouveau['cout']!=cout
+        assert appliquer(modifie,groupe,nouveau) is not None
+    else:
+        assert not choix(modifie,groupe,coord,4)
+print('V68 : trois mines de vaisseaux, prix courants, terrain, portée et immutabilité.')
