@@ -41,6 +41,16 @@ ACTIONS_PARTAGEES = {
 # La navette personnelle sur le vaisseau est obligatoire (livret p. 10, action 6).
 ACTIONS_VAISSEAUX = {30:18,31:16,32:15,33:17,34:17,35:16,
                       36:15,37:18,38:16,39:18,40:17,41:15}
+# Extension p. 13, appendice II : action, bâtiment cible, coût complet.
+AMELIORATIONS_VAISSEAUX = {
+    'Comptoir via Rébellion': (40,5,(0,1,0,0,3,0,0)),
+    'Laboratoire via Crépuscule': (39,6,(0,2,0,0,3,0,0)),
+}
+
+def prix_amelioration_vaisseau(groupe):
+    cout=AMELIORATIONS_VAISSEAUX[groupe][2]
+    return dict(o=cout[1],power=cout[4])
+
 ACTIONS_QIC_BASE = frozenset((6,7,10))
 ACTIONS_PERSONNELLES = {
     'Booster terraformation':13, 'Booster portée':14, 'Booster Projet Gaia':15,
@@ -690,10 +700,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             neighbor=any(distance(z,h)<=2 for z in cases_adverses)
             add('Amélioration','Comptoir '+xy,3 if neighbor else 6,2,construit=h,events={"comptoir":1})
             if 17 in types_visites and free(40):
-                add('Comptoir via Rébellion',xy,o=1,power=3,construit=h,events={'comptoir':1})
+                add('Comptoir via Rébellion',xy,construit=h,events={'comptoir':1},**prix_amelioration_vaisseau('Comptoir via Rébellion'))
         if b==5 and p['buildings']['6']:
             if twilight and free(39):
-                tech_choices('Laboratoire via Crépuscule',xy,o=2,power=3,events={'laboratoire':1},construit=h)
+                tech_choices('Laboratoire via Crépuscule',xy,events={'laboratoire':1},construit=h,**prix_amelioration_vaisseau('Laboratoire via Crépuscule'))
             tech_choices('Laboratoire',xy,5,3,{'laboratoire':1},construit=h)
         if b==(6 if race==12 else 5) and not pi:
             if race==18: tech_choices('Institut',xy,6,4,{'académie ou institut':1},construit=h)

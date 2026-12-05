@@ -1,0 +1,63 @@
+name: Audit V73 - recette publique
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '**.mjs'
+      - 'index.html'
+      - 'lecteur.js'
+      - '.github/workflows/audit-reglementaire-public.yml'
+permissions:
+  contents: read
+jobs:
+  equivalence:
+    # V73 ne modifie aucune offre légitime ; une autre correction peut
+    # nécessiter un oracle des différences attendues, pas une égalité globale.
+    if: github.head_ref == 'v73-tarifs-vaisseaux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+        mode: [rapide, complet]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison stricte sur parent contemporain
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          POSITION: ${{ matrix.position }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          git worktree add --detach /tmp/gaia-reference "$BASE"
+          args=()
+          [[ "$MODE" == complet ]] && args+=(--complet --plans)
+          python comparer_notation_refonte.py --base /tmp/gaia-reference --position "$POSITION" --exact --detail-public "${args[@]}"
+  navigateur:
+    if: github.head_ref == 'v73-tarifs-vaisseaux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile verifier_navigateur.py
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python verifier_navigateur.py "${{ matrix.position }}"
