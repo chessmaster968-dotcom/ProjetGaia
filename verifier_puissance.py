@@ -338,3 +338,26 @@ for action,race,booster,knowledge in ((14,1,2,0),(16,4,0,0),(37,1,0,1)):
         etat['players']['1']['raceId']=1
         assert appliquer(etat,'Explorer',e) is None,'Gleens requis'
 print('Explorations : portée actuelle, origine, cible et quatre modes de paiement vérifiés.')
+
+
+# R-055 : les instituts initiaux Ivits et Briconautes ne déclenchent
+# aucune charge passive, même avec une mine adverse à distance 1.
+from factions import HOME
+for race in (8,15):
+    d=deepcopy(sample)
+    pid=str(d['gamestate']['active_player'])
+    rival=next(j for j in d['players'] if j!=pid)
+    d['players'][pid].update(raceId=race,race5brainstonePos=-1)
+    d['players'][rival].update(power=[0,2,2,0],score=10)
+    d['gamestate']['name']='stateSetupPlacePI'
+    d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
+              '1':{'0':{'q':1,'r':0,'planetType':1,'tileNum':1,'buildings':[
+                  {'playerId':int(rival),'buildingId':4,'isPartOfFed':0}]}}}
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e,=offres.values()
+    assert e['construction']==((0,0),9) and not any(e['cout'])
+    assert not e['offres'], ('R-055 institut initial',race,e['offres'])
+    assert d==avant
+print('R-055 : instituts initiaux Ivits et Briconautes, voisin adverse, gratuité et immutabilité.')
