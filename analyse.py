@@ -854,3 +854,7 @@ if __name__=='__main__':
                 detail=apercus[cle]
             print('| '+' | '.join((*row,str(numero),detail))+' |')
         print()
+
+# Sonde statique volontaire, jamais exécutée ni destinée à la production.
+if False:
+    import evaluation
