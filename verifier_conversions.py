@@ -231,3 +231,30 @@ assert all(l.get('comparaison_passage_interrompue') and l.get('budget_atteint') 
 assert all(not l.get('horizon_passage') for l in emissions)
 assert ECHEANCE_CALCUL.get() is None
 print('Coup 51 : budget propagé, réinitialisé et comparaison du passage atomique.')
+
+
+# Le cache de réponse est local au calcul, n'amalgame pas les
+# historiques distincts et ne partage pas les états mutables.
+from unittest.mock import patch
+import plans
+etat={'players':{},'map':{},'board':{},'gamestate':{},'derniere_action':{'paiement':['A']}}
+appels=[]
+def calcul(*args):
+    appels.append(1)
+    return (3,{'test':[1]},'Action')
+jeton=plans.CACHE_REPONSES.set({})
+try:
+    with patch.object(plans,'_meilleure_action',calcul):
+        a=plans.meilleure_action(etat,'1')
+        a[1]['test'].append(2)
+        b=plans.meilleure_action(etat,'1')
+        assert b[1]['test']==[1] and len(appels)==1
+        plans.meilleure_action({**etat,'derniere_action':{'paiement':['B']}},'1')
+        plans.meilleure_action(etat,'2')
+        plans.meilleure_action(etat,'1',toutes=True)
+        plans.meilleure_action(etat,'1',alternatives=[])
+        assert len(appels)==5
+finally:
+    plans.CACHE_REPONSES.reset(jeton)
+assert plans.CACHE_REPONSES.get() is None
+print('Coup 51 : cache des réponses isolé, historique, joueur, mode et copies vérifiés.')
