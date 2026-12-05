@@ -1,0 +1,43 @@
+name: Refonte A5 - benchmark bornes directes
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths: ['.github/workflows/benchmark-bornes-directes.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4cd6225056d399f4f2b7439c7bdc53707267934b
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-avant 4fb583abb27b65898f853e6a231290db6912a518
+          timeout 360s python comparer_traces_refonte.py --base /tmp/gaia-avant
+  planete-perdue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4cd6225056d399f4f2b7439c7bdc53707267934b
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-avant 4fb583abb27b65898f853e6a231290db6912a518
+          git worktree add --detach /tmp/gaia-apres 4cd6225056d399f4f2b7439c7bdc53707267934b
+          timeout 1200s python comparer_planete_perdue.py --base /tmp/gaia-avant --candidat /tmp/gaia-apres --repetitions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-bornes-directes
+          path: bilan-planete-perdue.json
