@@ -424,3 +424,120 @@ for race,groupe,action,terrain,coord in (
     assert nouveau['cout']!=e['cout']
     assert appliquer(modifie,groupe,nouveau) is not None
 print('V67 : Gleens et Géants, tarifs courants, nouveaux paiements et immutabilité.')
+
+# V68 : trois actions de construction des vaisseaux (extension p.14).
+for groupe,action,navire,terrain,coord,cout in (
+    ('Mine via T. F. Mars',35,16,4,(1,0),(5,3,0,0,0,0,0)),
+    ('Mine via le Crépuscule',37,18,1,(4,0),(2,1,1,0,0,0,0)),
+    ('Astéroïde via Éclipse',36,15,11,(1,0),(6,0,0,0,0,0,0))):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(gold=30,ore=15,qic=8,knowledge=8,hasPassed=0)
+    p['research'][1]=3
+    d['board']['usedActions'][action]=0
+    next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)['playerIds']=[int(PID)]
+    q,r=coord
+    d['map'][str(q)]={'0':case(q,terrain)}
+    e,=choix(d,groupe,coord,4)
+    assert e['cout']==cout,(groupe,e['cout'])
+    assert appliquer(d,groupe,e) is not None,(groupe,'nominal')
+    avant=deepcopy(d)
+    prix=list(cout)
+    prix[0]-=1
+    assert appliquer(d,groupe,{**e,'cout':tuple(prix)}) is None,(groupe,'prix falsifié')
+    assert d==avant
+    modifie=deepcopy(d)
+    if action==35:
+        modifie['players'][PID]['research'][1]=0
+    elif action==37:
+        # Perte d'une origine proche après changement de position.
+        modifie['map']['-2']={'0':case(-2,batiment=4)}
+        modifie['map']['0']['0']['buildings']=[]
+    else:
+        modifie['map'][str(q)]['0']['planetType']=1
+    avant=deepcopy(modifie)
+    assert appliquer(modifie,groupe,e) is None,(groupe,'offre périmée')
+    assert modifie==avant
+    if action!=36:
+        nouveau,=choix(modifie,groupe,coord,4)
+        assert nouveau['cout']!=cout
+        assert appliquer(modifie,groupe,nouveau) is not None
+    else:
+        assert not choix(modifie,groupe,coord,4)
+print('V68 : trois mines de vaisseaux, prix courants, terrain, portée et immutabilité.')
+
+# V69 : une offre de bricolage ne conserve pas un tarif périmé.
+# Extension p. 13, appendice I ; la numérotation des tuiles est celle de BGA.
+for manche,tuile,etapes in ((2,1,1),(5,4,3)):
+    d,p=position(9)
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=manche
+    d['board']['usedActions'][45]=0
+    p.update(raceId=15,terraBoard=[2,4,5],gold=20,ore=12,qic=8,
+             hasPassed=0,hasUsedPiAction=0,activeTinkerTokenId=tuile)
+    p['buildings']['9']=0
+    p['research'][1]=3
+    d['map']['1']['0']=case(1,4)
+    e,=choix(d,'Bricolage',(1,0),4)
+    assert e['cout']==(2,1+3-etapes,0,0,0,0,0)
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Bricolage',e)
+    assert suite['players'][PID]['hasUsedPiAction'] and suite['board']['usedActions'][45]
+    assert d==avant and appliquer(suite,'Bricolage',e) is None
+    assert appliquer(d,'Bricolage',{**e,'cout':(1,*e['cout'][1:])}) is None, ('Bricolage',tuile,'prix falsifié')
+    assert appliquer(d,'Bricolage',{**e,'construction':None}) is None
+    if tuile==1:
+        p['research'][1]=0
+        assert appliquer(d,'Bricolage',e) is None, 'Bricolage : tarif périmé'
+        nouveau,=choix(d,'Bricolage',(1,0),4)
+        assert nouveau['cout']==(2,7,0,0,0,0,0)
+        assert appliquer(d,'Bricolage',nouveau) is not None
+print('V69 : deux constructions de bricolage, tarifs, consommation et immutabilité.')
+
+# Extension p. 15, appendices V-VI : mine gratuite, étapes et portée
+# dépendantes du bonus effectivement en cours, pas d'une offre ancienne.
+for etapes,illimitee,cout in (
+        (2,False,(0,1,0,1,0,0,0)),
+        (0,True,(0,3,0,0,0,0,0)),
+        (3,False,(0,0,0,1,0,0,0))):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(gold=20,ore=12,qic=8,hasPassed=0)
+    p['research'][1]=3
+    p['research'][2]=2
+    d['map']['4']={'0':case(4,4)}
+    d['gamestate']['name']='stateExtraMineBuild'
+    d['board']['lostFleet'].update(extraMineFree=1,extraMineDist=0,
+                                  extraMineSteps=etapes,extraMineUnlimited=illimitee)
+    e,=choix(d,'Mine bonus',(4,0),4)
+    assert e['cout']==cout,(etapes,e['cout'])
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Mine bonus',e)
+    assert suite['map']['4']['0']['buildings'][0]['buildingId']==4
+    assert d==avant
+    tour=deepcopy(d)
+    tour['gamestate']['name']='statePlayerTurn'
+    assert appliquer(tour,'Mine bonus',e) is None, ('Mine bonus','hors phase')
+    stale=deepcopy(d)
+    if illimitee:
+        stale['board']['lostFleet']['extraMineUnlimited']=False
+    elif etapes==2:
+        stale['players'][PID]['research'][1]=0
+    else:
+        stale['players'][PID]['research'][2]=0
+    copie=deepcopy(stale)
+    assert appliquer(stale,'Mine bonus',e) is None, ('Mine bonus','tarif périmé',etapes)
+    assert stale==copie
+    nouveau,=choix(stale,'Mine bonus',(4,0),4)
+    assert nouveau['cout']!=cout
+    assert appliquer(stale,'Mine bonus',nouveau) is not None
+    non_gratuite=deepcopy(d)
+    non_gratuite['board']['lostFleet']['extraMineFree']=0
+    assert appliquer(non_gratuite,'Mine bonus',e) is None
+    # Une planète Gaia non préparée reste payante même à portée illimitée.
+    d['map']['8']={'0':case(8,8)}
+    gaia,=choix(d,'Mine bonus',(8,0),4)
+    assert gaia['cout']==(0,0,0,1 if illimitee else 4,0,0,0)
+    assert appliquer(d,'Mine bonus',gaia) is not None
+    assert appliquer(d,'Mine bonus',{**gaia,'cout':(0,)*7}) is None
+print('V69 : trois bonus de mine, phase, gratuité, portée, terraformation et supplément Gaia.')
