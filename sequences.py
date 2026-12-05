@@ -62,6 +62,26 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 or joueur['score']<(7 if joueur['raceId']==10 else 5)
                 or (joueur['raceId']==5 and joueur.get('race5brainstonePos',0)<=0)):
             return None
+        # Extension p. 9, action 11 et p. 14 : la portée dépend de la
+        # position actuelle et du mode d'exploration effectivement utilisé.
+        if action not in (None,0,14,16,37) or (action==16 and joueur['raceId']!=4):
+            return None
+        cases=[h for row in position['map'].values() for h in row.values()]
+        navire=next((h for h in cases if h['planetType']==cible['type']),None)
+        if navire is None:
+            return None
+        dist=min((distance(navire,h) for h in cases
+                  if any(str(b['playerId'])==pid and b['buildingId']>=3 for b in h['buildings'])),
+                 default=None)
+        if dist is None:
+            return None
+        reach=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
+            t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
+        extra={14:3,16:2,37:3}.get(action,0)
+        qic=max(0,(dist-reach-extra+1)//2)
+        attendu=(0,0,int(action==37),qic,0,int(joueur['raceId'] in (13,14)),0)
+        if tuple(coup['cout'])!=attendu or bool(coup['pierre_gaia'])!=(joueur['raceId']==5):
+            return None
         charge=(0,2,2,3)[len(cible['playerIds'])]
     # Livret de base p. 20-21, appendice I : vérifier les pouvoirs
     # personnels sur l'état courant, avant de calculer les paiements.
