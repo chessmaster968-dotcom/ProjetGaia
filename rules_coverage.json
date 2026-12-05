@@ -1,5 +1,5 @@
 {
-  "version": 76,
+  "version": 78,
   "date": "2026-12-05",
   "base_commit": "367b55578400eda0304618a177dd0d558bdb8d6f",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -16,29 +16,33 @@
       "domain": "Installation et phases",
       "title": "Placement initial des mines",
       "source": "base",
-      "code": "analyse.py",
+      "code": "analyse.py;sequences.py",
       "test": "verifier_factions.py;verifier_recherche_regles.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Les 18 factions sont exercées sur des positions construites ; cela ne démontre ni l’ordre complet des placements ni tous les bonus de recherche de mise en place.\nLot 6 : sur un état BGA construit de mise en place Géodens (terraformation 1 et solde comprenant le bonus), la lecture/génération n’ajoute pas deux minerais. Base p. 6 et 22 : le gain est immédiat au départ. Ne valide ni le placement dans l’ordre complet ni l’attribution par le serveur BGA."
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Les 18 factions sont exercées sur des positions construites ; cela ne démontre ni l’ordre complet des placements ni tous les bonus de recherche de mise en place.\nLot 6 : sur un état BGA construit de mise en place Géodens (terraformation 1 et solde comprenant le bonus), la lecture/génération n’ajoute pas deux minerais. Base p. 6 et 22 : le gain est immédiat au départ. Ne valide ni le placement dans l’ordre complet ni l’attribution par le serveur BGA.\nV78 candidate, 6 décembre 2026 : témoin 18f0e5d, CI 47575898709 job 145849018256, absence de cible de mine et rejeu booster initial refusé. Correctif 773c0e5/55f1daf/b467a44 : pose individuelle gratuite, stock et disponibilité, revenu du bâtiment sans paiement ni charge adverse, choix de booster sans perception et consommation du sous-choix ; marqueur local stateSetupResolved, ordre serveur non simulé. Tests 18 factions et boosters renforcés sur 1943c63 ; résultats non encore confirmés. Référence base p.7/19, extension p.7-8/13. Statut inchangé, pas de validation globale.",
+      "reference_precise": "Livret de base p.7/19 et extension p.7-8/13 (installation)."
     },
     {
       "id": "R-002",
       "domain": "Installation et phases",
       "title": "Placement initial de l’institut pour factions concernées",
       "source": "base",
-      "code": "analyse.py",
+      "code": "analyse.py;sequences.py",
       "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "V78 candidate, 6 décembre 2026 : témoin 18f0e5d, CI 47575898709 job 145849018256, absence de cible de mine et rejeu booster initial refusé. Correctif 773c0e5/55f1daf/b467a44 : pose individuelle gratuite, stock et disponibilité, revenu du bâtiment sans paiement ni charge adverse, choix de booster sans perception et consommation du sous-choix ; marqueur local stateSetupResolved, ordre serveur non simulé. Tests 18 factions et boosters renforcés sur 1943c63 ; résultats non encore confirmés. Référence base p.7/19, extension p.7-8/13. Statut inchangé, pas de validation globale.",
+      "reference_precise": "Livret de base p.7/19 et extension p.7-8/13 (installation)."
     },
     {
       "id": "R-003",
       "domain": "Installation et phases",
       "title": "Choix initial du booster",
       "source": "base",
-      "code": "analyse.py",
+      "code": "analyse.py;sequences.py",
       "test": "verifier_boosters.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : La génération des 14 choix sur un stock construit passe. L’ordre réel de sélection n’est pas vérifié dans ce scénario."
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : La génération des 14 choix sur un stock construit passe. L’ordre réel de sélection n’est pas vérifié dans ce scénario.\nV78 candidate, 6 décembre 2026 : témoin 18f0e5d, CI 47575898709 job 145849018256, absence de cible de mine et rejeu booster initial refusé. Correctif 773c0e5/55f1daf/b467a44 : pose individuelle gratuite, stock et disponibilité, revenu du bâtiment sans paiement ni charge adverse, choix de booster sans perception et consommation du sous-choix ; marqueur local stateSetupResolved, ordre serveur non simulé. Tests 18 factions et boosters renforcés sur 1943c63 ; résultats non encore confirmés. Référence base p.7/19, extension p.7-8/13. Statut inchangé, pas de validation globale.",
+      "reference_precise": "Livret de base p.7/19 et extension p.7-8/13 (installation)."
     },
     {
       "id": "R-004",
@@ -585,11 +589,11 @@
       "domain": "Puissance",
       "title": "Absence de charge au placement initial",
       "source": "base",
-      "code": "puissance.py;analyse.py",
+      "code": "puissance.py;analyse.py;sequences.py",
       "test": "verifier_puissance.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 19 (placement initial, absence de charge), p. 17 action 10 (charge pendant les tours) ; extension p. 7 et 13 (institut initial des Briconautes).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les poses proposées en phase de placement initial n’offrent aucune charge aux adversaires.\nV65, 5 décembre : le test précédent ne couvrait pas les instituts initiaux. Témoin 95411d9, CI 47502158574 job 145618376944 : AssertionError R-055 Ivits, offre adverse {'2':1}. Candidat e91fdf6, CI 47502174882 job 145618425461 : tests Ivits et Briconautes (mine adverse à distance 1, gratuité, construction institut, aucune offre, immutabilité) réussis ; 13/13 scripts autonomes et 11 assertions Node. Le correctif limite la suppression des offres à Placement initial. Statut valide maintenu sur ce périmètre synthétique ; pas de rejeu d'une mise en place réelle."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les poses proposées en phase de placement initial n’offrent aucune charge aux adversaires.\nV65, 5 décembre : le test précédent ne couvrait pas les instituts initiaux. Témoin 95411d9, CI 47502158574 job 145618376944 : AssertionError R-055 Ivits, offre adverse {'2':1}. Candidat e91fdf6, CI 47502174882 job 145618425461 : tests Ivits et Briconautes (mine adverse à distance 1, gratuité, construction institut, aucune offre, immutabilité) réussis ; 13/13 scripts autonomes et 11 assertions Node. Le correctif limite la suppression des offres à Placement initial. Statut valide maintenu sur ce périmètre synthétique ; pas de rejeu d'une mise en place réelle.\nV78 candidate, 6 décembre 2026 : témoin 18f0e5d, CI 47575898709 job 145849018256, absence de cible de mine et rejeu booster initial refusé. Correctif 773c0e5/55f1daf/b467a44 : pose individuelle gratuite, stock et disponibilité, revenu du bâtiment sans paiement ni charge adverse, choix de booster sans perception et consommation du sous-choix ; marqueur local stateSetupResolved, ordre serveur non simulé. Tests 18 factions et boosters renforcés sur 1943c63 ; résultats non encore confirmés. Référence base p.7/19, extension p.7-8/13. Statut inchangé, pas de validation globale."
     },
     {
       "id": "R-056",
