@@ -74,6 +74,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if len(coup['lieux'])!=2 or sorted(types)!=[4,9]:
             return None
     if groupe=='Institut Ivits':
+        # Base p. 16 et 20 : action spéciale du tour, non cumulable.
+        if position['gamestate'].get('name')!='statePlayerTurn' or action:
+            return None
         if len(coup['lieux'])!=1:
             return None
         q,r=map(str,next(iter(coup['lieux'])))
