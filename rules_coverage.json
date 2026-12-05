@@ -1,5 +1,5 @@
 {
-  "version": 67,
+  "version": 68,
   "date": "2026-12-05",
   "base_commit": "7e86cd2b2579f1e50602b3d0cd348471e48ffceb",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1332,7 +1332,7 @@
       "test": "verifier_construction_regles.py",
       "status": "test_identifie",
       "reference_precise": "La Flotte perdue, p. 14, appendice II.",
-      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente.\nV68 : témoin CI 47509056699 job 145639866979 : AssertionError (Mine via T. F. Mars, prix falsifié). Correctif CI 47509075535 job 145639927034 : 13 scripts autonomes et 11 assertions JS réussis ; trois transitions nominales et rejets de prix et offres périmées, immutabilité. Validation limitée à la construction et au coût ; R-126 couvre aussi exploration et projets Gaia. Tests intégrés bloqués avant exécution (checkout privé code 128). Statut partiel conservé par prudence."
     },
     {
       "id": "R-127",
@@ -1354,7 +1354,7 @@
       "test": "verifier_construction_regles.py",
       "status": "test_identifie",
       "reference_precise": "La Flotte perdue, p. 14, appendice II.",
-      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente.\nV68 : témoin CI 47509056699 job 145639866979 : AssertionError (Mine via T. F. Mars, prix falsifié). Correctif CI 47509075535 job 145639927034 : 13 scripts autonomes et 11 assertions JS réussis ; trois transitions nominales et rejets de prix et offres périmées, immutabilité. Validation limitée à la construction et au coût ; R-126 couvre aussi exploration et projets Gaia. Tests intégrés bloqués avant exécution (checkout privé code 128). Statut partiel conservé par prudence."
     },
     {
       "id": "R-129",
@@ -1383,7 +1383,7 @@
       "test": "verifier_construction_regles.py",
       "status": "test_identifie",
       "reference_precise": "La Flotte perdue, p. 14, appendice II.",
-      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente.\nV68 : témoin CI 47509056699 job 145639866979 : AssertionError (Mine via T. F. Mars, prix falsifié). Correctif CI 47509075535 job 145639927034 : 13 scripts autonomes et 11 assertions JS réussis ; trois transitions nominales et rejets de prix et offres périmées, immutabilité. Validation limitée à la construction et au coût ; R-126 couvre aussi exploration et projets Gaia. Tests intégrés bloqués avant exécution (checkout privé code 128). Statut partiel conservé par prudence."
     },
     {
       "id": "R-132",
