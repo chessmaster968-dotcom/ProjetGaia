@@ -1,5 +1,5 @@
 {
-  "version": 69,
+  "version": 70,
   "date": "2026-12-05",
   "base_commit": "7e86cd2b2579f1e50602b3d0cd348471e48ffceb",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -970,7 +970,7 @@
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py;verifier_construction_regles.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur b519d8f : La mine bonus est créée dans plusieurs scénarios BGA construits. Vérifier séparément les conditions de chaque tuile et leur restitution dans le texte de référence.\nV69 : témoin 1b3d899, CI 47512200903 job 145649826465 : AssertionError (Bricolage, 1, prix falsifié). Correctif 42f598f, CI 47512240486 job 145649943365 : 13 scripts autonomes et 11 assertions JS réussis ; deux mines de bricolage et trois bonus, tarifs, phase, gratuité, portée, terraformation et supplément Gaia. Rejeu privé 47512464702, job 145650615230 : 112 transitions identiques V68/V69, aucun refus, quatre exports source intacts, dont un bricolage réel (tuile 5). Aucun export en phase stateExtraMineBuild ni avec tuile de bricolage 1/4 parmi les 24 lus ; ces sous-cas restent synthétiques. Aucun changement de génération ni de notation.",
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : La mine bonus est créée dans plusieurs scénarios BGA construits. Vérifier séparément les conditions de chaque tuile et leur restitution dans le texte de référence.\nV69 : témoin 1b3d899, CI 47512200903 job 145649826465 : AssertionError (Bricolage, 1, prix falsifié). Correctif 42f598f, CI 47512240486 job 145649943365 : 13 scripts autonomes et 11 assertions JS réussis ; deux mines de bricolage et trois bonus, tarifs, phase, gratuité, portée, terraformation et supplément Gaia. Rejeu privé 47512464702, job 145650615230 : 112 transitions identiques V68/V69, aucun refus, quatre exports source intacts, dont un bricolage réel (tuile 5). Aucun export en phase stateExtraMineBuild ni avec tuile de bricolage 1/4 parmi les 24 lus ; ces sous-cas restent synthétiques. Aucun changement de génération ni de notation.\nV70 candidate : consommation du sous-choix de mine bonus après construction ou renoncement, suppression des paramètres temporaires et retour à la phase d'action dans le modèle de simulation. Témoin 7422341, correctif 96190ee. Tests ajoutés, résultats non vérifiés ; statut inchangé. Le retour de phase réel BGA et les enchaînements de sous-choix restent à vérifier.",
       "reference_precise": "La Flotte perdue p. 15, appendices V et VI : mine gratuite, jusqu’à deux/trois étapes ou portée illimitée ; les frais résiduels restent dus."
     },
     {
