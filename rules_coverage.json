@@ -1,5 +1,5 @@
 {
-  "version": 66,
+  "version": 67,
   "date": "2026-12-05",
   "base_commit": "7e86cd2b2579f1e50602b3d0cd348471e48ffceb",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1329,8 +1329,10 @@
       "title": "Portée du Crépuscule",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "test_identifie",
+      "reference_precise": "La Flotte perdue, p. 14, appendice II.",
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
     },
     {
       "id": "R-127",
@@ -1349,8 +1351,10 @@
       "title": "Mine du T. F. Mars",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "test_identifie",
+      "reference_precise": "La Flotte perdue, p. 14, appendice II.",
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
     },
     {
       "id": "R-129",
@@ -1376,8 +1380,10 @@
       "title": "Astéroïde de l’Éclipse",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "test_identifie",
+      "reference_precise": "La Flotte perdue, p. 14, appendice II.",
+      "evidence": "\nV68 candidate : contrôle des coûts courants et du terrain au rejeu des actions 35/36/37 ; livret p.14 consulté. Témoin 936ebc5 et correctif 44a1079 ; tests non vérifiés, validation en attente."
     },
     {
       "id": "R-132",
