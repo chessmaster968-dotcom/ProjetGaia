@@ -3,6 +3,10 @@ import json
 from hashlib import sha256
 from time import monotonic
 from conversions import ECHEANCE_CALCUL, BudgetCalculAtteint, verifier_budget
+from contextvars import ContextVar
+from copy import deepcopy
+
+CACHE_REPONSES=ContextVar('cache_reponses',default=None)
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
 from evaluation import Evaluation, composantes, evaluation, potentiel_flotte
 from objectifs import objectifs_fin
@@ -69,6 +73,21 @@ def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
 
 
 def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
+    verifier_budget()
+    cache=CACHE_REPONSES.get()
+    if cache is None or filtre is not None or alternatives is not None or couverture is not None:
+        return _meilleure_action(etat,pid,filtre,alternatives,cibles,toutes,couverture)
+    # Inclure l'historique complet : aucune fusion de transitions distinctes.
+    cle=(empreinte(etat),json.dumps(etat.get('derniere_action'),sort_keys=True),pid,tuple(cibles),toutes)
+    if cle not in cache:
+        resultat=_meilleure_action(etat,pid,filtre,alternatives,cibles,toutes,couverture)
+        if len(cache)<512:
+            cache[cle]=deepcopy(resultat)
+        return resultat
+    return deepcopy(cache[cle])
+
+
+def _meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
     verifier_budget()
     p=etat['players'][pid]
     if (etat['board'].get('config',{}).get('lostFleet') and p['raceId']==15
@@ -399,6 +418,14 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
 
 
 def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None):
+    jeton=CACHE_REPONSES.set({})
+    try:
+        return _plans_complets(position,notes,signaler,effets,toutes_suites,budget_secondes)
+    finally:
+        CACHE_REPONSES.reset(jeton)
+
+
+def _plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None):
     debut=monotonic()
     borne=budget_secondes is not None
     def expire():
