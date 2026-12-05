@@ -348,6 +348,7 @@ for race in (8,15):
     pid=str(d['gamestate']['active_player'])
     rival=next(j for j in d['players'] if j!=pid)
     d['players'][pid].update(raceId=race,race5brainstonePos=-1)
+    d['players'][pid]['buildings']['9']=1  # Institut disponible lors de l'installation.
     d['players'][rival].update(power=[0,2,2,0],score=10)
     d['gamestate']['name']='stateSetupPlacePI'
     d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
