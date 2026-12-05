@@ -47,6 +47,23 @@ jobs:
                   else:
                       raise AssertionError("Capture non finie acceptée : "+contenu)
               assert capture(root,root,"print('{\"x\": 1.25}')",10)[0]=={"x":1.25}
+          # Contrat CLI : même capture, écarts d'un ULP et instabilité entre essais.
+          import sys, io
+          from contextlib import redirect_stdout
+          from unittest.mock import patch
+          from comparer_notation_refonte import main
+          def cli(valeurs,exact,repetitions=1):
+              argv=['comparateur','--base','.','--candidat','.','--position','coup61.json',
+                    '--repetitions',str(repetitions)]+(['--exact'] if exact else [])
+              donnees=[({'coups':[], 'transitions':[], 'plans':[], 'valeur':v},1.) for v in valeurs]
+              with patch.object(sys,'argv',argv), patch('comparer_notation_refonte.capture',side_effect=donnees), redirect_stdout(io.StringIO()):
+                  return main()
+          proche=math.nextafter(1.,2.)
+          assert cli([1.,1.],True)==0
+          assert cli([1.,proche],True)==1
+          assert cli([1.,proche],False)==0
+          assert cli([1.,1.,proche,proche],True,2)==1
+          print("4 contrôles CLI réussis (égalité, ULP, compatibilité, stabilité)")
           print("20 contrôles : 3 égalités, 9 différences, direction absence/null, tolérance historique, 5 rejets non finis et une capture finie")
           PY
   strict:
@@ -94,3 +111,8 @@ jobs:
                   print(root.name,"capture",i,"coups",len(resultat["coups"]),"secondes",round(duree,6),flush=True)
           print("4 captures exactes sur ce mode")
           PY
+      - name: Exécuter le comparateur strict en ligne de commande
+        run: |
+          args=(--exact --plans --repetitions 1 --timeout 240 --base /tmp/gaia-main --candidat /tmp/gaia-refonte --position "$POSITION")
+          if [ "$MODE" = complet ]; then args+=(--complet); fi
+          python comparer_notation_refonte.py "${args[@]}"
