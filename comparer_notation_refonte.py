@@ -1,6 +1,7 @@
 """Compare two worktrees in isolated Python processes; private positions are optional."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -30,6 +31,37 @@ def differences(a,b,path="$"):
     elif a!=b:
         yield path,a,b
 
+# Un comparateur de preuve strict est distinct du comparateur historique
+# tolérant : absence de clé, null, entier et flottant ne sont pas confondus.
+_ABSENT = object()
+
+def differences_exactes(a,b,path="$"):
+    if type(a) is not type(b):
+        yield path,a,b
+    elif isinstance(a,dict):
+        for k in sorted(a.keys()|b.keys()):
+            if k not in a or k not in b:
+                yield f"{path}.{k}",a.get(k,_ABSENT),b.get(k,_ABSENT)
+            else:
+                yield from differences_exactes(a[k],b[k],f"{path}.{k}")
+    elif isinstance(a,list):
+        if len(a)!=len(b):
+            yield f"{path}.length",len(a),len(b)
+        for i,(x,y) in enumerate(zip(a,b)):
+            yield from differences_exactes(x,y,f"{path}[{i}]")
+    elif isinstance(a,float):
+        # hex préserve notamment le signe du zéro. Les non-finis sont
+        # interdits dans les captures et ne peuvent jamais prouver l'égalité.
+        if not math.isfinite(a) or not math.isfinite(b) or a.hex()!=b.hex():
+            yield path,a,b
+    elif a!=b:
+        yield path,a,b
+
+
+def _constante_json_invalide(valeur):
+    raise ValueError(f"Constante JSON non finie : {valeur}")
+
+
 def capture(root,source,script,limite,plans=False,complet=False):
     # The capture script must run against the requested worktree, not its own folder.
     env={**os.environ,"PYTHONPATH":str(root),"PYTHONHASHSEED":"0"}
@@ -43,7 +75,7 @@ def capture(root,source,script,limite,plans=False,complet=False):
     duree=perf_counter()-debut
     if sortie.returncode:
         raise RuntimeError(f'Processus {root.name} en échec ({sortie.returncode}) : {sortie.stderr[-3000:]}')
-    return json.loads(sortie.stdout),duree
+    return json.loads(sortie.stdout,parse_constant=_constante_json_invalide),duree
 
 def main():
     parser=argparse.ArgumentParser()
