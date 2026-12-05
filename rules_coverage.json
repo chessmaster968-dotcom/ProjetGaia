@@ -1,7 +1,7 @@
 {
-  "version": 71,
+  "version": 72,
   "date": "2026-12-05",
-  "base_commit": "26f6100d6fd5e5e20921288a3fd88457d5cbe3eb",
+  "base_commit": "9982a4c57504b049d79bc240fb3f774593aa18ed",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
