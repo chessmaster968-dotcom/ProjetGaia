@@ -20,6 +20,7 @@ def phase(d,name):
 for race in range(1,19):
     d,p=position(race)
     assert 'Passer' in analyze(d),race
+    p['buildings']['9']=1  # Le témoin de tour avait déjà construit son institut.
     setup=phase(d,'stateSetupPlaceMine')['Placement initial']
     assert all(label.startswith('Institut' if race in (8,15) else 'Mine') for label,*_ in setup)
     assert terraforming(p,HOME[race])==0 if race<=14 else True
@@ -617,3 +618,51 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V78 témoin : choix individuel d'installation, distinct du tour normal (base p.7, extension p.7-8).
+for race,phase_setup,piece in [(1,'stateSetupPlaceMine',4),(8,'stateSetupPlacePI',9),(15,'stateSetupPlacePI',9)]:
+    d,p=position(race)
+    p['buildings'][str(piece)]=max(1,p['buildings'][str(piece)])
+    p['hasPassed']=0
+    d['gamestate'].update(name=phase_setup,args=[])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    avant=deepcopy(d)
+    choix=[e for (g,_),e in offres.items() if g=='Placement initial']
+    assert choix, ('V78 choix initial absent',race)
+    assert all(e['construction'] is not None for e in choix), ('V78 cible initiale absente',race)
+    e=choix[0]
+    assert appliquer(d,'Placement initial',e) is not None, ('V78 placement initial non rejouable',race)
+    assert d==avant
+
+# V78 complément : 18 factions, pose individuelle gratuite et consommation unique.
+for race in range(1,19):
+    d,p=position(race)
+    piece=9 if race in (8,15) else 4
+    p['buildings'][str(piece)]=1 if piece==9 else 8
+    phase_setup='stateSetupPlacePI' if piece==9 else 'stateSetupPlaceMine'
+    d['gamestate'].update(name=phase_setup,args=[])
+    d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
+              '1':{'0':{'q':1,'r':0,'planetType':1 if HOME[race]!=1 else 2,'tileNum':1,'buildings':[]}},
+              '2':{'0':{'q':2,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[
+                  {'playerId':2,'buildingId':4,'isPartOfFed':0}]}}}
+    d['income']={'1':[0,0,0,0,[],[],[],0]}
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e,=offres.values()
+    assert e['construction']==((0,0),piece) and not any(e['cout']) and not e['offres']
+    suite,trace=appliquer(d,'Placement initial',e)
+    assert suite['map']['0']['0']['buildings']==[{'playerId':1,'buildingId':piece,'isPartOfFed':0}]
+    j=suite['players']['1']
+    assert j['buildings'][str(piece)]==p['buildings'][str(piece)]-1
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','score','power','techs','research'))
+    assert suite['players']['2']==d['players']['2'] and suite['board']==d['board']
+    assert suite['income']['1'][1]==int(piece==4)
+    assert appliquer(suite,'Placement initial',e) is None
+    for faux in ({**e,'cout':(1,0,0,0,0,0,0)},{**e,'construction':((1,0),piece)},{**e,'construction':((2,0),piece)}):
+        assert appliquer(d,'Placement initial',faux) is None
+    assert d==avant
+    p['buildings'][str(piece)]=0
+    assert not analyze(d).get('Placement initial') and appliquer(d,'Placement initial',e) is None
+print('V78 : 18 poses individuelles, stocks, revenus, gratuité, refus et immutabilité.')

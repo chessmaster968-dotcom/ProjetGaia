@@ -16,6 +16,7 @@ lab = next(h for h in cases if h['planetType'] == 1 and not h['buildings'])
 lab['buildings'].append({'playerId':pid, 'buildingId':6, 'isPartOfFed':0})
 d['board']['availBoosters'] = list(range(1, 15))
 d['gamestate']['name'] = 'stateSetupChooseBooster'
+p['boosterId']=0  # État de choix initial, et non le booster du témoin de tour.
 choix = analyze(d)['Booster initial']
 assert len(choix) == 14 and all('revenu :' in label for label,_,_ in choix)
 d['gamestate']['name'] = 'statePlayerTurn'
@@ -273,3 +274,35 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+# V78 témoin : choix initial de booster, sans passage ni revenu immédiat (base p.7).
+setup=json.loads(Path(__file__).with_name('coup61.json').read_text())
+acteur=setup['gamestate']['active_player']
+setup['players'][acteur].update(boosterId=0,hasPassed=0)
+setup['board']['availBoosters']=[1,2,3]
+setup['gamestate'].update(name='stateSetupChooseBooster',args=[])
+offres={}
+analyze(setup,offres,ignorer_alliances=True)
+avant=deepcopy(setup)
+e=next(e for (g,_),e in offres.items() if g=='Booster initial')
+res=appliquer(setup,'Booster initial',e)
+assert res is not None, 'V78 booster initial non rejouable'
+suite,_=res
+assert suite['players'][acteur]['boosterId']==e['booster_suivant']
+assert e['booster_suivant'] not in suite['board']['availBoosters']
+assert suite['players'][acteur]['score']==setup['players'][acteur]['score']
+assert setup==avant
+
+# V78 complément : choix disponible, aucune perception avant le revenu.
+for e in offres.values():
+    avant=deepcopy(setup)
+    suite,_=appliquer(setup,'Booster initial',e)
+    j=suite['players'][acteur]; p=setup['players'][acteur]
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','power','score','hasPassed'))
+    assert suite.get('passOrder')==setup.get('passOrder') and suite.get('income')==setup.get('income')
+    assert appliquer(suite,'Booster initial',e) is None
+    assert appliquer(setup,'Booster initial',{**e,'booster_suivant':14}) is None
+    assert setup==avant
+    occupe=deepcopy(setup); occupe['players'][acteur]['boosterId']=2
+    assert not analyze(occupe).get('Booster initial') and appliquer(occupe,'Booster initial',e) is None
+print('V78 : boosters initiaux, stock, consommation, absence de revenu et immutabilité.')
