@@ -1,0 +1,37 @@
+name: Architecture
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, garde-fous-architecture]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Static architecture and compile
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE=9982a4c57504b049d79bc240fb3f774593aa18ed
+          fi
+          python verifier_architecture.py "$BASE"
+          python -m compileall -q .
+      - name: Public rule and interface checks
+        run: |
+          python verifier_construction_regles.py
+          python verifier_recherche_regles.py
+          python verifier_rejeu_phases_refonte.py
+          python verifier_factions.py
+          node verifier_interface.mjs
