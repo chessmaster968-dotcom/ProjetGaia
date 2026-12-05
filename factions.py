@@ -498,7 +498,18 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                     bit = potentiel & -potentiel
                     masques[bit.bit_length()-1] |= bits[node]
                     potentiel ^= bit
-            bornes.append(tuple(zip(masques, powers)))
+            # Plusieurs bâtiments reliés gratuitement ont la même zone
+            # atteignable. Pour les puissances entières positives, sommer
+            # une fois leur contribution évite des intersections répétées
+            # dans chaque état du faisceau. Aucun changement de la borne.
+            if all(type(p) is int and p > 0 for p in powers):
+                groupes = {}
+                for masque, puissance in zip(masques, powers):
+                    if masque:
+                        groupes[masque] = groupes.get(masque, 0) + puissance
+                bornes.append(tuple(groupes.items()))
+            else:
+                bornes.append(tuple(zip(masques, powers)))
 
         def union_voisins(mask):
             bord = 0
