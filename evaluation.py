@@ -15,6 +15,19 @@ PRIX_JETON_FILTRE = .25
 PRIX_PUISSANCE_RENONCEMENT = .3
 GAIN_GENERIQUE_FILTRE = .4
 PRIX_MENACE = (.3,.65,.7,.22,.25)  # QIC : soustraction historique à coefficient entier 1.
+ACTUALISATION_MANCHE_REFERENCE = .85
+
+
+def horizon_actualise(debut, fin, origine=0):
+    """Somme historique sur [debut, fin), sans arrondi ni formule fermée.
+    Les appels conservent leurs horizons propres (revenu, action, accès).
+    """
+    return sum(ACTUALISATION_MANCHE_REFERENCE**(tour-origine) for tour in range(debut,fin))
+
+
+def valeur_revenu_tech_reference(minerai,credits,connaissance):
+    # Ordre historique distinct de la valorisation du revenu exporté.
+    return PRIX_MINERAI*minerai+PRIX_CREDIT*credits+PRIX_CONNAISSANCE*connaissance
 
 
 
@@ -111,8 +124,8 @@ class Evaluation:
 
     def revenu_technologie(self, tile):
         minerai,credits,connaissance,charge=REVENUS_TECH.get(tile,(0,0,0,0))
-        valeur=PRIX_MINERAI*minerai+PRIX_CREDIT*credits+PRIX_CONNAISSANCE*connaissance+.15*self.multiplicateur*charge
-        return valeur*sum(.85**tour for tour in range(6-self.manche))
+        valeur=valeur_revenu_tech_reference(minerai,credits,connaissance)+.15*self.multiplicateur*charge
+        return valeur*horizon_actualise(0,6-self.manche)
 
     @lru_cache(maxsize=16384)
     def acces_puissance(self, b):
@@ -146,7 +159,7 @@ class Evaluation:
         manque=0
         for seuil,date,prime in zip((4,6),self.acces_puissance(b),(1.2,.6)):
             if capacite<seuil:
-                manque+=prime*sum(.85**(m-self.manche) for m in range(self.manche,date))
+                manque+=prime*horizon_actualise(self.manche,date,self.manche)
         return -manque
 
     def resilience_puissance(self, b):
@@ -166,7 +179,7 @@ class Evaluation:
         valeur = -.55*manque(capacite)
         for tour in range(1, horizon+1):
             capacite += (self.nouveaux+self.directs)*self.multiplicateur
-            valeur -= .30*.85**(tour-1)*manque(capacite)
+            valeur -= .30*ACTUALISATION_MANCHE_REFERENCE**(tour-1)*manque(capacite)
         # Horizon stratégique : 100/80/60/40/20/0 % selon la manche.
         return valeur*min(1, horizon/5)
 
@@ -200,7 +213,7 @@ class Evaluation:
         for tour in range(1,7-self.manche):
             stock += self.nouveaux+self.directs
             disponibles = min(stock, self.charge/2+self.directs)
-            valeur += .55*self.multiplicateur*disponibles*.85**(tour-1)
+            valeur += .55*self.multiplicateur*disponibles*ACTUALISATION_MANCHE_REFERENCE**(tour-1)
         acces=self.valeur_acces(b)
         cout=0
         for n in range(1,min(minerai,6,max(0,6-b.i-b.ii-b.iii))+1):
@@ -356,7 +369,7 @@ def valeur_action_academie(joueur, manche):
         return 0.0
     gain=1.2 if joueur['raceId']==10 else 1.1
     disponible=int(not a_passe(joueur) and not joueur.get('hasUsedAcademyAction'))
-    return .65*gain*(disponible+sum(.85**i for i in range(1,7-manche)))
+    return .65*gain*(disponible+horizon_actualise(1,7-manche))
 
 
 def delta_academie(position,pid,coup):
@@ -418,7 +431,7 @@ def potentiel_flotte(position,pid,explorer=None,reserve=None):
         return 0.0
     r=reserve if reserve is not None else Reserve.joueur(p)
     inc=(position.get('income') or {}).get(pid) or [0,0,0,0]
-    horizon=sum(.85**i for i in range(6-manche))
+    horizon=horizon_actualise(0,6-manche)
     qic=min(1.,.35+.20*r.qic+.15*inc[3])
     if not qic_income(p):
         qic*=.55
@@ -547,7 +560,7 @@ def composantes(etat,pid,objectifs_arretes=None):
             for t in p['techs']:
                 if not t.get('isCovered'):
                     o,cr,k,_=REVENUS_TECH.get(t['techId'],(0,0,0,0))
-                    technologies-=PRIX_MINERAI*o+PRIX_CREDIT*cr+PRIX_CONNAISSANCE*k
+                    technologies-=valeur_revenu_tech_reference(o,cr,k)
     return dict(pv=pv,recherche=recherche,objectifs=objectifs,ressources=ressources,
                 puissance=cycle,technologies=technologies,revenu=revenu,booster=booster)
 
