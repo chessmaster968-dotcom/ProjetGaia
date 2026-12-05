@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
+from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -60,7 +60,7 @@ def sous_choix_valide(position,groupe,coup,indice_paiement):
     """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
     phases={'Recherche offerte':('stateResearchAdv',),'Technologie':('stateGainTech',),
             'Charge passive':('stateChargePwr',),'Revenus':('stateIncome','stateIncomeChoice'),
-            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14')}
+            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14'),'Bricolage':('stateIncome','stateIncomeChoice')}
     if position['gamestate'].get('name') not in phases[groupe] or indice_paiement not in (None,0):
         return False
     choix={}
@@ -121,14 +121,31 @@ def rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement
              'gamestate':{**position['gamestate'],'name':nom,'args':[]}},())
 
 
+def rejouer_choix_bricolage(position,coup,indice_paiement):
+    """Extension p.13 : choisir la tuile, sans utiliser son action de manche."""
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    selection=choisir_bricolage(joueur,position['board'],coup.get('tuile_bricolage'))
+    if selection is None or not sous_choix_valide(position,'Bricolage',coup,indice_paiement):
+        return None
+    phase=position['gamestate']
+    if coup['bols']:
+        selection=coup['bols'][0].appliquer(selection)
+        phase={**phase,'name':'stateIncomeResolved','args':[]}
+    # Sans lots exportés, choisir la tuile seule ; aucun revenu supposé.
+    return ({**position,'players':{**position['players'],pid:selection},'gamestate':phase},())
+
+
 def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal):
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
+    if groupe=='Bricolage':
+        return rejouer_choix_bricolage(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
-    if groupe in ('Charge passive','Revenus','Phase Gaia'):
+    if groupe in ('Charge passive','Revenus','Phase Gaia') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
         return None
