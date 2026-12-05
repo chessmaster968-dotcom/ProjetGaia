@@ -291,6 +291,8 @@ for phase in ('stateIncome','stateIncomeChoice'):
     assert offres and all(e['action'] is None and e.get('tuile_bricolage') in (1,2,3)
                           and len(e['bols'])==1 for e in offres), 'V77 identité choix bricolage'
     assert {(e['tuile_bricolage'],e['bols'][0]) for e in offres}==attendus
+    from actions import identifiant
+    assert len({identifiant('Bricolage',e) for e in offres})==len(attendus), 'V77 identifiants bricolage confondus'
     for e in offres:
         resultat=appliquer(etat,'Bricolage',e)
         assert resultat is not None, 'V77 choix bricolage non rejouable'
