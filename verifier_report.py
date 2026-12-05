@@ -93,3 +93,13 @@ for numero in (2,4,9,14):
     p['boosterId']=numero
     modele=Evaluation.position(d,pid)
     assert (modele.charge,modele.nouveaux)==(6,2)
+
+# Une expiration immédiate conserve les notes initiales et signale les reports non comparés.
+d=deepcopy(original)
+effets={}
+analyze(d,effets)
+notes={g:{l:{'score':1} for (famille,l),c in effets.items() if famille==g}
+       for g in ('Recherche','Passer')}
+comparer(d,effets,notes,set(),budget_secondes=0)
+assert any('budget de calcul' in n.get('report',{}).get('limite','') for n in notes['Recherche'].values())
+assert all(n.get('report_incomplet') and n['score']==1 for n in notes['Passer'].values())

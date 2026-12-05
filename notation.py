@@ -236,7 +236,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                     meilleur = (net,label)
         return meilleur
 
-    from report import comparer, tresorerie, renoncement, comparer_initiative, renoncement_immediat
+    from report import comparer, tresorerie, renoncement, comparer_initiative, renoncement_immediat, BUDGET_REPORT_RAPIDE
     notes = {}
     for index,(cle,coup) in enumerate(details.items(),1):
         if progression and (index==1 or index%5==0):
@@ -293,7 +293,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
     if progression: progression('Analyse des menaces adverses…')
     cibles_accessibles=evaluer_urgence(position, notes)
     if progression: progression('Comparaison des reports…')
-    comparer(position,details,notes,cibles_accessibles)
+    comparer(position,details,notes,cibles_accessibles,budget_secondes=BUDGET_REPORT_RAPIDE if rapide else None)
     if progression: progression('Contrôle des opportunités expirantes…')
     renoncement(position,details,notes,cibles_accessibles)
     if progression: progression('Comparaison de l’initiative…')
