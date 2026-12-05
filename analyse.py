@@ -504,7 +504,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase in ('stateSetupPlacePI','stateSetupPlaceMine'):
         kind='Institut' if race in (8,15) else 'Mine'
         for h in cells:
-            if h['planetType']==HOME[race] and not h['buildings']:
+            if h['planetType']==HOME[race] and not h['buildings'] and p['buildings'][str(9 if kind=='Institut' else 4)]:
                 add('Placement initial',f"{kind} ({h['q']}, {h['r']})",
                     construit=h,nature=9 if kind=='Institut' else 4)
         return results
@@ -527,7 +527,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             raise ValueError('Lots de puissance des revenus absents de cet export')
         return results
     if phase=='stateSetupChooseBooster':
-        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
+        for booster in (board['availBoosters'] if not p.get('boosterId') else ()): add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
         return results
     if phase=='stateGainTech':
         tech_choices('Technologie','Acquérir')
