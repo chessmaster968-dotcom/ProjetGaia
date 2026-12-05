@@ -1,0 +1,55 @@
+name: Refonte A6 - comparaison des témoins synthétiques
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/comparaison-synthetiques-refonte.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparaison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [alliances, placement]
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isoler les versions et les outils communs
+        run: |
+          git worktree add --detach /tmp/synth-main fe03b3f6f79207a279e58c8890e0afb14cc13038
+          git worktree add --detach /tmp/synth-refonte c6801039b74bf9d7f33752606f0360c168eb0c89
+          for engine in /tmp/synth-main /tmp/synth-refonte; do
+            cmp coup61.json "$engine/coup61.json"
+            cp capturer_synthetiques_refonte.py capturer_notation.py verifier_rejeu_alliances_refonte.py verifier_rejeu_phases_refonte.py "$engine/"
+          done
+      - name: Captures exactes répétées
+        run: |
+          set -euo pipefail
+          for repetition in 1 2; do
+            if [ "$repetition" = 1 ]; then ordre="main refonte"; else ordre="refonte main"; fi
+            for version in $ordre; do
+              (cd "/tmp/synth-$version" && PYTHONHASHSEED=0 timeout 240s python capturer_synthetiques_refonte.py "$MODE") > "/tmp/$version-$repetition.json"
+            done
+          done
+          cmp /tmp/main-1.json /tmp/main-2.json
+          cmp /tmp/refonte-1.json /tmp/refonte-2.json
+          cmp /tmp/main-1.json /tmp/refonte-1.json
+          sha256sum /tmp/{main,refonte}-{1,2}.json
+          python - <<'PY'
+          import json
+          with open('/tmp/main-1.json') as f:
+              captures=json.load(f)
+          for nom,cas in captures.items():
+              print(nom, 'notes=',cas['notes'],'rejeux=',cas['rejeux'],
+                    'non_notes=',cas['rejeux']-cas['notes'])
+          PY
