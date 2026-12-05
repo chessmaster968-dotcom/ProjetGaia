@@ -193,3 +193,41 @@ d['players'][AUTRE]['research'][3] = 4
 j = appliquer(d,groupe,e,indice_paiement=0)[0]['players'][PID]
 assert (j['research'][3],j['qic'],j['fedTiles'][0]['isGreen']) == (5,4,0)
 print('Éclipse : coût mixte, accès, occupation et conditions du sommet.')
+
+# V71 : le placement immédiat est unique et les offres périmées sont refusées.
+# Livret de base p. 22 (Navigation 5), p. 11 (portée).
+for extension in (False, True):
+    d,p=position()
+    d['board']['config']['lostFleet']=extension
+    p['research'][2]=5
+    p['buildings']['4']=0
+    p['qic']=4
+    d['gamestate'].update(name='statePlaceLost',args=[])
+    d['map']['9']={'0':case(9,0)}
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    poses={e['construction'][0]:e for (g,l),e in effets.items() if g=='Planète perdue'}
+    proche,lointaine=poses[(3,0)],poses[(9,0)]
+    assert proche['cout']==(0,)*7 and lointaine['cout'][3]>0
+    avant=deepcopy(d)
+    apres,_=appliquer(d,'Planète perdue',proche,indice_paiement=0)
+    assert apres['map']['3']['0']['planetType']==10
+    assert apres['players'][PID]['buildings']['4']==0
+    assert apres['gamestate']['name']=='stateConvert','V71 placement non consommé'
+    assert appliquer(apres,'Planète perdue',lointaine) is None
+    for motif in ('phase','portee','niveau','occupant'):
+        invalide=deepcopy(d)
+        offre=deepcopy(lointaine)
+        if motif=='phase':
+            invalide['gamestate']['name']='statePlayerTurn'
+        elif motif=='portee':
+            offre['cout']=(0,)*7
+        elif motif=='niveau':
+            invalide['players'][PID]['research'][2]=4
+        else:
+            invalide['map']['9']['0']['buildings']=[{'playerId':int(AUTRE),'buildingId':1,'isPartOfFed':1}]
+        copie=deepcopy(invalide)
+        assert appliquer(invalide,'Planète perdue',offre) is None,motif
+        assert invalide==copie
+    assert d==avant
+print('V71 : placement unique, phase, niveau 5, portée, occupation et immutabilité.')
