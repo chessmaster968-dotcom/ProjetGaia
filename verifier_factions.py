@@ -579,3 +579,41 @@ for extension in (False, True):
     assert appliquer(etat,'Institut Firaks',{**coup,'piste':7}) is None, 'V74 piste invalide'
     assert etat==avant
 print('V74 Firaks : tarif, choix de recherche et immutabilité.')
+
+# V76 : Terraniens et Itars, choix importés de Gaia.
+for race in (1,14):
+    d,p=position(race)
+    p.update(power=[8,2,1,3],gold=10,ore=5,knowledge=4,hasPassed=0)
+    p['buildings']['9']=0
+    d['gamestate'].update(name=f'stateGaiaRace{race}',args=[])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    avant=deepcopy(d)
+    e=next(e for (g,_),e in offres.items() if g=='Phase Gaia' and not e['tech'])
+    resultat=appliquer(d,'Phase Gaia',e)
+    assert resultat is not None, ('V76 fin Gaia non rejouable',race)
+    fin,_=resultat
+    assert fin['players']['1']['power']==e['bols'][0].appliquer(p)['power']
+    assert appliquer(fin,'Phase Gaia',e) is None
+    assert appliquer(d,'Phase Gaia',{**e,'gains':{'minerai':99}}) is None
+    assert d==avant
+    if race==1:
+        gain=next(e for (g,_),e in offres.items() if g=='Phase Gaia' and e['gains']=={'qic':1})
+        fin,_=appliquer(d,'Phase Gaia',gain)
+        assert fin['players']['1']['qic']==p['qic']+1
+        assert fin['players']['1']['power']==[0,2,9,3]
+    else:
+        for i in range(2):
+            offres={}
+            analyze(d,offres,ignorer_alliances=True)
+            achat=next(e for (g,_),e in offres.items() if g=='Phase Gaia' and e['tech'] and not e['incomplet'])
+            avant=deepcopy(d)
+            suite,_=appliquer(d,'Phase Gaia',achat)
+            j=suite['players']['1']
+            assert j['power'][0]==d['players']['1']['power'][0]-4
+            assert any(t['techId']==achat['tech'] for t in j['techs'])
+            assert appliquer(suite,'Phase Gaia',achat) is None
+            assert d==avant
+            d=suite
+        assert d['players']['1']['power'][0]==0
+print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
