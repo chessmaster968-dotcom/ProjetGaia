@@ -1,7 +1,7 @@
 {
-  "version": 57,
+  "version": 59,
   "date": "2026-12-05",
-  "base_commit": "6738f550086253f3d53328bc9927d46e4980cd9e",
+  "base_commit": "52c3e9177e80537e2806cb5a3422f05984c4a885",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -935,10 +935,10 @@
       "title": "Disponibilité individuelle des actions",
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
-      "test": "verifier_technologies.py",
+      "test": "verifier_technologies.py;verifier_boosters.py",
       "status": "valide",
-      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales personnelles, une fois par manche).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les quatre actions de technologie sont proposées lorsqu’elles sont disponibles ; après usage, seule l’action consommée disparaît, et son rejeu est refusé. Une action recouverte est refusée. Le renouvellement de manche est suivi séparément."
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les quatre actions de technologie sont proposées lorsqu’elles sont disponibles ; après usage, seule l’action consommée disparaît, et son rejeu est refusé. Une action recouverte est refusée. Le renouvellement de manche est suivi séparément.\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise.\nCI témoin 47482213924, job 145555550310 : échec à ('Académie', 'stateChargePwr'), première assertion hors phase après transition nominale. Correctif f872badd, CI 47482236935, job 145555624049 : 13 scripts autonomes et 11 assertions Node réussis ; 10 transitions personnelles et consommation, 60 refus de phase, académie absente, 4 cumuls technologiques et immutabilité. Validation synthétique uniquement."
     },
     {
       "id": "R-090",
@@ -1476,7 +1476,9 @@
       "source": "base et extension",
       "code": "boosters.py;analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III.",
+      "evidence": "\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise.\nCI témoin 47482213924, job 145555550310 : échec à ('Académie', 'stateChargePwr'), première assertion hors phase après transition nominale. Correctif f872badd, CI 47482236935, job 145555624049 : 13 scripts autonomes et 11 assertions Node réussis ; 10 transitions personnelles et consommation, 60 refus de phase, académie absente, 4 cumuls technologiques et immutabilité. Validation synthétique uniquement."
     },
     {
       "id": "R-142",
@@ -1697,8 +1699,9 @@
       "title": "Gleens : exploration",
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement."
     },
     {
       "id": "R-163",
@@ -1884,8 +1887,9 @@
       "title": "Géants de l’espace : action de construction",
       "source": "extension",
       "code": "analyse.py;factions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement."
     },
     {
       "id": "R-181",
@@ -2019,8 +2023,8 @@
       "code": "analyse.py;sequences.py;report.py",
       "test": "verifier_boosters.py",
       "status": "valide",
-      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les actions de terraformation, de portée et de Projet Gaïa disparaissent après consommation sur la branche simulée ; un ancien effet Projet Gaïa est refusé si le joueur ne possède plus le booster.",
-      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales). Livret de base, p. 23 (annexe IV) ; La Flotte perdue, p. 14 (annexe III)."
+      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les actions de terraformation, de portée et de Projet Gaïa disparaissent après consommation sur la branche simulée ; un ancien effet Projet Gaïa est refusé si le joueur ne possède plus le booster.\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise.\nCI témoin 47482213924, job 145555550310 : échec à ('Académie', 'stateChargePwr'), première assertion hors phase après transition nominale. Correctif f872badd, CI 47482236935, job 145555624049 : 13 scripts autonomes et 11 assertions Node réussis ; 10 transitions personnelles et consommation, 60 refus de phase, académie absente, 4 cumuls technologiques et immutabilité. Validation synthétique uniquement.",
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III."
     },
     {
       "id": "R-195",

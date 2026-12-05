@@ -176,7 +176,29 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     booster_requis={13:1,14:2,15:14}.get(coup['action'])
     if booster_requis and joueur['boosterId']!=booster_requis:
         return None
-    if groupe=='Académie' and not coup['construction'] and joueur['hasUsedAcademyAction']:
+    # Base p. 13 et 16, action 7 ; extension p. 14, appendice III.
+    # Les actions personnelles sont exclusives et ne sont jouables que
+    # pendant le tour normal, même lorsqu'une offre ancienne est réutilisée.
+    academie_action=groupe=='Académie' and not coup['construction']
+    tech_action=bool(coup['tech_utilisee'])
+    if action in range(13,18) or academie_action or tech_action:
+        if position['gamestate'].get('name')!='statePlayerTurn':
+            return None
+    # Extension p. 11, action 7 : le jeton personnel est réservé à sa
+    # faction et à la famille d'action prévue, sans autre action cumulée.
+    pouvoirs_exploration={'Exploration Gleens':16,'Exploration des Géants':17}
+    requis=pouvoirs_exploration.get(groupe)
+    if requis is not None and (action!=requis or not coup['construction']
+                               or coup['construction'][1]!=4):
+        return None
+    if action in (16,17):
+        familles=('Exploration Gleens','Projet Gaia','Explorer') if action==16 else ('Exploration des Géants',)
+        if not fleet or joueur['raceId']!={16:4,17:18}[action] or groupe not in familles:
+            return None
+    if academie_action:
+        if joueur['buildings']['8'] or joueur['hasUsedAcademyAction'] or action or tech_action:
+            return None
+    if tech_action and (action or academie_action):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
