@@ -529,7 +529,6 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
             if not frontier:
                 break
             following = {}
-            borne = bornes[budget-cost]
             for connected, bord in frontier.items():
                 buildings = connected & masque_pieces
                 satellites = connected & masque_espace
@@ -539,7 +538,7 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         routes.append(satellites)
                 elif cost < budget:
                     potentiel = 0
-                    for masque, puissance in borne:
+                    for masque, puissance in bornes[budget-cost]:
                         if connected & masque:
                             potentiel += puissance
                             if potentiel >= threshold:
@@ -552,7 +551,8 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         nouveau = connected | closures[bit]
                         # Union associative : le bord ne dépend pas du trajet
                         # qui a conduit à cet ensemble de cases.
-                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        if nouveau not in following:
+                            following[nouveau] = bord | bords_fermetures[bit]
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:
