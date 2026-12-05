@@ -840,7 +840,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-176-audit63');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-176-audit64');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -913,7 +913,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-176-audit63');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-176-audit64');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -1065,7 +1065,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-176-audit63');
+  worker=new Worker('lecteur.js?v=gaia-176-audit64');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
