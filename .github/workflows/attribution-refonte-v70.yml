@@ -114,7 +114,7 @@ jobs:
       - run: |
           git worktree add --detach /tmp/gaia-main-v70 26f6100d6fd5e5e20921288a3fd88457d5cbe3eb
           git worktree add --detach /tmp/gaia-merge-v70 e27008916c16ce24e6b2e9bcc633c438cc6850fe
-      - name: Tarifs courants des mines V70 : consommation du bonus mine
+      - name: 'V70 - consommation du bonus mine et tarifs courants'
         shell: bash
         run: |
           status=0
