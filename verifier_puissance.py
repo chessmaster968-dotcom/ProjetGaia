@@ -361,3 +361,33 @@ for race in (8,15):
     assert not e['offres'], ('R-055 institut initial',race,e['offres'])
     assert d==avant
 print('R-055 : instituts initiaux Ivits et Briconautes, voisin adverse, gratuité et immutabilité.')
+
+# V75 : réponse passive importée, y compris après passage (base p.17).
+from sequences import appliquer
+for extension in (False,True):
+    for race in (1,5):
+        d=deepcopy(sample)
+        pid=str(d['gamestate']['active_player'])
+        p=d['players'][pid]
+        d['board']['config']['lostFleet']=extension
+        p.update(raceId=race,score=1,power=[0,2,1,0],race5brainstonePos=2 if race==5 else -1,hasPassed=1)
+        if race==5: p['buildings']['9']=0
+        d['gamestate'].update(name='stateChargePwr',args=[5])
+        effets={}
+        analyze(d,effets,ignorer_alliances=True)
+        avant=deepcopy(d)
+        for (g,l),e in effets.items():
+            assert g=='Charge passive'
+            resultat=appliquer(d,g,e)
+            assert resultat is not None, 'V75 charge passive non rejouable'
+            suite,_=resultat
+            j=suite['players'][pid]
+            assert Bols.joueur(j)==e['bols'][0] and j['score']==p['score']+e['pv']
+            assert j['hasPassed']==1 and suite['board']==d['board'] and suite['map']==d['map']
+            assert appliquer(suite,g,e) is None
+            assert appliquer(d,g,{**e,'pv':e['pv']+1}) is None
+            assert appliquer(d,g,e,indice_paiement=1) is None
+            hors={**d,'gamestate':{**d['gamestate'],'name':'statePlayerTurn'}}
+            assert appliquer(hors,g,e) is None
+        assert d==avant and len(effets)>=2
+print('V75 : charge passive, passage, Taklons, refus et immutabilité.')

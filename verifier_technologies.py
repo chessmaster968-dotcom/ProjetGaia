@@ -278,3 +278,26 @@ for avec_bonus_recherche, attendu in [(True,13),(False,11)]:
     suite,_=appliquer(d,'Laboratoire',coup)
     assert suite['players'][pid]['score']-p['score']==attendu
     assert suite['players'][pid]['research'][6]==3 and coup['recherche']==4
+
+# V75 : une acquisition offerte n'est pas une action libre et se consomme.
+for extension in (False,True):
+    d=deepcopy(phase)
+    d['board']['config']['lostFleet']=extension
+    p=d['players'][pid]
+    p.update(raceId=1,techs=[],research=[0,0,0,0,0,0,0],gold=10,ore=5,knowledge=4)
+    d['board']['techs']=[1,2,3,6,7,8,4,5,9]
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    coup=next(e for (g,_),e in effets.items() if g=='Technologie' and e['tech']==1)
+    autre=next(e for (g,_),e in effets.items() if g=='Technologie' and e['tech']==2)
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Technologie',coup)
+    assert any(t['techId']==1 for t in suite['players'][pid]['techs'])
+    assert appliquer(suite,'Technologie',autre) is None, 'V75 deuxième technologie offerte'
+    hors={**d,'gamestate':{**d['gamestate'],'name':'statePlayerTurn'}}
+    assert appliquer(hors,'Technologie',coup) is None
+    assert appliquer(d,'Technologie',{**coup,'cout':(1,0,0,0,0,0,0)}) is None
+    assert appliquer(d,'Technologie',{**coup,'gains':{'minerai':99}}) is None
+    assert appliquer(d,'Technologie',coup,indice_paiement=1) is None
+    assert d==avant
+print('V75 : technologie offerte unique, gratuite et immutabilité.')

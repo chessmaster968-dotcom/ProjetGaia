@@ -56,7 +56,34 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
     return True
 
 
+def sous_choix_valide(position,groupe,coup,indice_paiement):
+    """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
+    phases={'Recherche offerte':'stateResearchAdv','Technologie':'stateGainTech',
+            'Charge passive':'stateChargePwr'}
+    if position['gamestate'].get('name')!=phases[groupe] or indice_paiement not in (None,0):
+        return False
+    choix={}
+    analyze(position,choix,ignorer_alliances=True)
+    return any(g==groupe and all(coup.get(k)==v for k,v in e.items())
+               for (g,_),e in choix.items())
+
+
+def rejouer_charge_passive(position,coup,indice_paiement):
+    """Base p.17/20 : réponse ponctuelle, même après passage, sans action libre."""
+    if not sous_choix_valide(position,'Charge passive',coup,indice_paiement):
+        return None
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    apres={**coup['bols'][0].appliquer(joueur),'score':joueur['score']+coup['pv']}
+    # Marqueur terminal interne : le serveur doit désigner le prochain répondant.
+    # Ne pas ouvrir stateConvert au joueur qui vient de répondre.
+    return ({**position,'players':{**position['players'],pid:apres},
+             'gamestate':{**position['gamestate'],'name':'stateChargePwrResolved','args':[]}},())
+
+
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
+    if groupe=='Charge passive':
+        return rejouer_charge_passive(position,coup,indice_paiement)
     if groupe not in GROUPES:
         return None
     action=coup['action']
@@ -238,13 +265,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Base p.13 et 15 : un choix offert est un sous-choix immédiat,
     # non une action principale. Réévaluer l'offre (niveau, récompenses,
     # coût et contraintes) sur la position courante, sans conversion libre.
-    if groupe=='Recherche offerte':
-        if position['gamestate'].get('name')!='stateResearchAdv' or indice_paiement not in (None,0):
-            return None
-        choix={}
-        analyze(position,choix,ignorer_alliances=True)
-        if not any(g==groupe and all(coup.get(k)==v for k,v in e.items())
-                   for (g,_),e in choix.items()):
+    if groupe in ('Recherche offerte','Technologie'):
+        if not sous_choix_valide(position,groupe,coup,indice_paiement):
             return None
         indice_paiement=0
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
@@ -641,7 +663,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             flotte.pop(cle,None)
         suivant={**suivant,'board':{**suivant['board'],'lostFleet':flotte},
                  'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
-    if groupe in ('Planète perdue','Recherche offerte'):
+    if groupe in ('Planète perdue','Recherche offerte','Technologie'):
         # Même convention de fin de tour que la mine bonus ; le résolveur
         # imbriqué restitue le contexte appelant après ce sous-choix.
         suivant={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
