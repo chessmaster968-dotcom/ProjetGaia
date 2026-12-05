@@ -1,7 +1,7 @@
 """Règles de faction appliquées à l'état BGA du joueur actif."""
 from collections import deque
 from functools import lru_cache
-from conversions import Conversions
+from conversions import Conversions, verifier_budget
 
 NAMES = ('','Terraniens','Lantides','Xenos','Gleens','Taklons','Ambas','Hadsch Hallas',
          'Ivits','Géodens','Bal T’aks','Firaks','Bescods','Nevlas','Itars','Tinkéroïdes',
@@ -248,6 +248,7 @@ def relier_deux_groupes(depart, arrivee, espace, voisins, maximum, plafond=2000)
     for case in sorted(bord):
         if distances[case]==cout:
             for satellites in chemins(case,(case,)):
+                if len(routes)%64==0: verifier_budget()
                 if len(routes)==plafond:
                     return tuple(sorted(routes)),cout-1
                 routes.append((structures,satellites))
@@ -388,10 +389,12 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         limite=None
         limite_frontiere = 2_000
         for cost in range(budget+1):
+            verifier_budget()
             if not frontier:
                 break
             following = set()
-            for connected in sorted(frontier, key=sorted):
+            for index,connected in enumerate(sorted(frontier, key=sorted)):
+                if index%64==0: verifier_budget()
                 buildings = connected & pieces.keys()
                 satellites = connected & space
                 if sum(pieces[key] for key in buildings) >= threshold:
@@ -497,10 +500,12 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         limite = None
         plafond = 2000
         for cost in range(budget+1):
+            verifier_budget()
             if not frontier:
                 break
             following = {}
-            for connected, bord in frontier.items():
+            for index,(connected, bord) in enumerate(frontier.items()):
+                if index%64==0: verifier_budget()
                 buildings = connected & masque_pieces
                 satellites = connected & masque_espace
                 if puissance_groupe(buildings) >= threshold:
