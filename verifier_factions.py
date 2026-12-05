@@ -412,3 +412,68 @@ for tuile in range(1,7):
         if motif!='autre_tuile':
             assert 'Bricolage' not in analyze(invalide,ignorer_alliances=True),(tuile,motif)
 print('R-177 : six tuiles, six transitions, 42 refus au rejeu et immutabilité.')
+
+
+# R-167 : portée payante, coexistence des satellites et phase de rejeu.
+# Livret de base p. 11, 16, 20 ; FAQ officielle 14/11/2017 p. 1.
+from analyse import distance
+from objectifs import compteurs
+d,p=position(8)
+p.update(gold=0,ore=0,knowledge=0,qic=1,power=[0,0,0,0],techs=[],hasUsedPiAction=0)
+p['research'][2]=0
+cases=[h for row in d['map'].values() for h in row.values()]
+origines=[h for h in cases if any(b['playerId']==1 and b['buildingId']>=3 for b in h['buildings'])]
+vides=[h for h in cases if not h['planetType'] and not h['buildings']]
+def dist_orig(h):
+    return min(distance(h,a) for a in origines)
+cible, relais=next((h,a) for h in vides if dist_orig(h)==2
+                  for a in vides if dist_orig(a)==1 and distance(h,a)==1)
+xy=(cible['q'],cible['r'])
+satellite={'playerId':2,'buildingId':1,'isPartOfFed':1}
+cible['buildings']=[satellite]
+def offre_station(etat,coord):
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    return next((e for (famille,_),e in effets.items() if famille=='Institut Ivits'
+                 and e['lieux']==frozenset({coord})),None)
+offre=offre_station(d,xy)
+assert offre and offre['cout']==(0,0,0,1,0,0,0) and not offre['offres']
+avant=deepcopy(d)
+suite,_=appliquer(d,'Institut Ivits',offre)
+assert d==avant and suite['players']['1']['qic']==0
+assert suite['players']['1']['hasUsedPiAction'] and suite['players']['2']==d['players']['2']
+pieces=suite['map'][str(xy[0])][str(xy[1])]['buildings']
+assert satellite in pieces and sum(b['playerId']==1 and b['buildingId']==3 for b in pieces)==1
+station=next(b for b in pieces if b['playerId']==1)
+assert structure_power(p,cible,station)==1
+a,b=compteurs(d,'1')[0],compteurs(suite,'1')[0]
+assert b[6]==a[6]+1 and b[2]==a[2] and b[3]==a[3] and b[5]==a[5]
+for phase_illegale in ('stateChargePwr','stateExtraMineBuild','statePlaceLost','stateConvert'):
+    invalide=deepcopy(d)
+    invalide['gamestate']['name']=phase_illegale
+    avant=deepcopy(invalide)
+    assert appliquer(invalide,'Institut Ivits',offre) is None,phase_illegale
+    assert invalide==avant
+# Une autre action spéciale ne peut pas être combinée à celle de l'institut.
+invalide=deepcopy(d)
+assert appliquer(invalide,'Institut Ivits',{**offre,'action':14}) is None
+assert invalide==d
+# Pas de crédit fictif en QIC, ni de prix ancien après amélioration de portée.
+sans=deepcopy(d);sans['players']['1']['qic']=0
+assert offre_station(sans,xy) is None
+assert appliquer(sans,'Institut Ivits',offre) is None
+plus=deepcopy(d);plus['players']['1']['research'][2]=2
+assert offre_station(plus,xy)['cout']==(0,)*7
+assert appliquer(plus,'Institut Ivits',offre) is None
+# Une station existante sert d'origine de navigation.
+avec=deepcopy(sans)
+avec['map'][str(relais['q'])][str(relais['r'])]['buildings']=[{'playerId':1,'buildingId':3,'isPartOfFed':0}]
+offre_relais=offre_station(avec,xy)
+assert offre_relais and offre_relais['cout']==(0,)*7
+assert appliquer(avec,'Institut Ivits',offre_relais) is not None
+# La case occupée par une station ne peut pas accueillir une seconde station.
+occupe=deepcopy(d)
+occupe['map'][str(xy[0])][str(xy[1])]['buildings'].append({'playerId':1,'buildingId':3,'isPartOfFed':0})
+assert offre_station(occupe,xy) is None
+assert appliquer(occupe,'Institut Ivits',offre) is None
+print('R-167 : QIC payé, satellite adverse conservé, puissance 1, compteurs, origine station, rejets de phase, cumul et prix périmé.')

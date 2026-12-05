@@ -1,7 +1,7 @@
 {
-  "version": 54,
-  "date": "2026-12-04",
-  "base_commit": "f54b058e8c7b11b65d17e22bd18d0d71a029ca47",
+  "version": 55,
+  "date": "2026-12-05",
+  "base_commit": "29fe94586f86fd04803477e2320f7a9a02751a15",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -1747,8 +1747,8 @@
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py",
       "status": "test_identifie",
-      "evidence": "V54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique.\nCI V54 47414672205, job autonome 145327100543 : verifier_factions.py réussi (4 transitions, 19 refus, immutabilité), 13/13 scripts Python et 11 assertions Node. Tests intégrés bloqués avant exécution par le checkout du dépôt privé. Cas nominal et garde vérifiés ; coût de portée non nul et occupation par satellites restent à couvrir.",
-      "reference_precise": "Livret de base, p. 20, appendice I (Ivits)."
+      "evidence": "V54 candidate : contrôle des préconditions de rejeu sur état courant ; tests ciblés ajoutés, pas encore exécutés. Validation antérieure du cas nominal conservée comme preuve historique.\nCI V54 47414672205, job autonome 145327100543 : verifier_factions.py réussi (4 transitions, 19 refus, immutabilité), 13/13 scripts Python et 11 assertions Node. Tests intégrés bloqués avant exécution par le checkout du dépôt privé. Cas nominal et garde vérifiés ; coût de portée non nul et occupation par satellites restent à couvrir.\nV57 candidate : garde du rejeu en phase d'action normale et non-cumul avec une autre action spéciale. Tests ajoutés : coût non nul, conservation du satellite adverse, portée depuis une station, compteurs finaux, rejet phase/cumul/prix périmé et cible occupée. Non exécutés à la publication ; cas nominal V54 reste historique. Aucun changement de la géométrie des alliances.",
+      "reference_precise": "Livret de base p. 11, 16, 20 (appendice I) et p. 18 (score satellites) ; Errata and FAQ v1.0, 14/11/2017, p. 1 (coexistence satellite/station)."
     },
     {
       "id": "R-168",
