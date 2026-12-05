@@ -254,4 +254,22 @@ for race,numero,action,famille in [
     analyze(source,effets,ignorer_alliances=True)
     e=next(e for (g,_),e in effets.items() if g==famille)
     verifier_personnelle(source,famille,e)
+    if action in (16,17):
+        # Extension p. 11 : pouvoir réservé à la faction, une action unique.
+        avant=deepcopy(source)
+        autre=deepcopy(source)
+        autre['players'][pid_p]['raceId']=1
+        copie=deepcopy(autre)
+        assert appliquer(autre,famille,e) is None, (famille,'autre faction')
+        assert autre==copie
+        sans_extension=deepcopy(source)
+        sans_extension['board']['config']['lostFleet']=False
+        copie=deepcopy(sans_extension)
+        assert appliquer(sans_extension,famille,e) is None, (famille,'sans extension')
+        assert sans_extension==copie
+        assert appliquer(source,famille,{**e,'action':0}) is None, (famille,'jeton absent')
+        assert appliquer(source,'Mine ordinaire',e) is None, (famille,'groupe incompatible')
+        assert appliquer(source,famille,{**e,'construction':None}) is None, (famille,'mine absente')
+        assert source==avant
+print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
