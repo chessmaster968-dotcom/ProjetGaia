@@ -245,6 +245,27 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         attendu=(0,0,int(action==37),qic,2*int(action==38),tokens,1)
         if tuple(coup['cout'])!=attendu or bool(coup['vers_gaia'])!=normal:
             return None
+    # Base p. 13, action 3 : le tarif de l'amélioration ordinaire
+    # dépend du voisinage actuel, jamais du tarif mémorisé dans l'offre.
+    # Les actions à coût spécial (vaisseaux, Firaks) ont leurs propres règles.
+    tarifs_amelioration={'Amélioration':(5,), 'Laboratoire':(6,),
+                         'Institut':(9,), 'Académie':(7,8)}
+    if coup['construction'] and groupe in tarifs_amelioration:
+        coord,batiment=coup['construction']
+        q,r=map(str,coord)
+        case=position['map'].get(q,{}).get(r)
+        if not case or batiment not in tarifs_amelioration[groupe] or action:
+            return None
+        if groupe=='Amélioration':
+            voisin=any(distance(case,h)<=2
+                       and any(str(b['playerId'])!=pid and b['buildingId']>=4
+                               for b in h['buildings'])
+                       for row in position['map'].values() for h in row.values())
+            prix=(3 if voisin else 6,2)
+        else:
+            prix={'Laboratoire':(5,3),'Institut':(6,4),'Académie':(6,6)}[groupe]
+        if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
+            return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
     paiements = moteur.premiers_paiements(tuple(coup['cout']),coup['vers_gaia'],coup['pierre_gaia'])
     if not paiements:
