@@ -183,6 +183,14 @@ class Evaluation:
         # Horizon stratégique : 100/80/60/40/20/0 % selon la manche.
         return valeur*min(1, horizon/5)
 
+    def reconstruction_jetons(self,b,minerai,n):
+        """État reconstruit de n jetons et coût marginal du n-ième minerai.
+        Les limites, horizons et agrégations restent propres à chaque profil.
+        """
+        prix=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
+        retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+        return prix,retabli
+
     def resilience_reconstituable(self, b, minerai=0):
         """Profil candidat : conserver la pénalité historique, mais autoriser
         une reconstitution volontaire payée au coût marginal des minerais.
@@ -194,8 +202,8 @@ class Evaluation:
         capacite=(b.i+b.ii+b.iii+b.gaia)*self.multiplicateur+3*int(b.pierre>=0)
         cout=0.
         for n in range(1,min(minerai,max(0,(7-capacite+self.multiplicateur-1)//self.multiplicateur))+1):
-            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
-            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
             valeur=max(valeur,self.resilience_puissance(retabli)-cout)
         return valeur
 
@@ -217,8 +225,8 @@ class Evaluation:
         acces=self.valeur_acces(b)
         cout=0
         for n in range(1,min(minerai,6,max(0,6-b.i-b.ii-b.iii))+1):
-            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
-            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
             acces=max(acces,self.valeur_acces(retabli)-cout)
         valeur+=acces+self.resilience_puissance(b)
         return valeur
@@ -233,8 +241,8 @@ class Evaluation:
             return meilleur
         cout=0.
         for n in range(1,min(minerai,8)+1):
-            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
-            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
             meilleur=max(meilleur,self.cycle(retabli,0)-cout)
         return meilleur
 
