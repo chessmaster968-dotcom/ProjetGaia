@@ -197,3 +197,69 @@ for race,charges,jetons in product((1,5),([1],[1,1],[2,3]),([1],[1,2],[])):
     assert d==avant
     nombre+=1
 print('Revenus :',nombre,'scénarios de lots, ordre et états contrôlés',flush=True)
+
+# The setup and gifted-research phases expose choices, not ordinary-action
+# transitions. Compare generated choices to independent fixture expectations.
+from factions import HOME
+import re
+nombre=0
+for race in (1,3,5,8,9,10,12,13,14,15,16,17,18):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=race,race5brainstonePos=1 if race==5 else -1)
+    d['gamestate']['name']='stateSetupPlacePI' if race in (8,15) else 'stateSetupPlaceMine'
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    attendu={(h['q'],h['r']) for row in d['map'].values() for h in row.values()
+             if h['planetType']==HOME[race] and not h['buildings']}
+    obtenu=set()
+    for (g,l),e in effets.items():
+        assert g=='Placement initial'
+        m=re.search(r'\((-?\d+),\s*(-?\d+)\)',l)
+        assert m
+        obtenu.add(tuple(map(int,m.groups())))
+        assert not any(e['cout']) and not e['offres']
+    assert obtenu==attendu and d==avant,(race,obtenu,attendu)
+    nombre+=1
+print('Placements initiaux :',nombre,'profils, exhaustivité des sites et gratuité contrôlées',flush=True)
+
+for disponibles in ([1,3,7],[4],[2,9,13]):
+    d=position()
+    d['board']['availBoosters']=disponibles[:]
+    d['gamestate']['name']='stateSetupChooseBooster'
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    assert {e['booster_suivant'] for (g,l),e in effets.items() if g=='Booster initial'}==set(disponibles)
+    assert all(g=='Booster initial' and not any(e['cout']) for (g,l),e in effets.items())
+    assert d==avant
+print('Boosters initiaux : 3 scénarios de disponibilité et gratuité contrôlés',flush=True)
+
+nombre=0
+for race,ip,verte in product((1,10),(False,True),(False,True)):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=race,research=[0,4,0,4,5,2,1],
+             fedTiles=[{'fedTokenId':4,'isGreen':int(verte)}])
+    p['buildings']['9']=0 if ip else 1
+    for j,rival in d['players'].items():
+        if j!=pid:
+            rival['research']=[0]*7
+    rival=next(j for j in d['players'] if j!=pid)
+    d['players'][rival]['research'][3]=5
+    d['gamestate']['name']='stateResearchAdv'
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    attendu={5,6}
+    if race!=10 or ip:
+        attendu.add(2)
+    if verte:
+        attendu.add(1)
+    assert {e['piste'] for e in effets.values() if e['piste']}==attendu
+    assert any(not e['piste'] and l.startswith('Renoncer') for (g,l),e in effets.items())
+    assert all(g=='Recherche offerte' and not any(e['cout']) for (g,l),e in effets.items())
+    assert d==avant
+    nombre+=1
+print('Recherche offerte :',nombre,'scénarios de pistes, verrouillage et gratuité contrôlés',flush=True)
