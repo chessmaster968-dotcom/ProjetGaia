@@ -477,3 +477,65 @@ occupe['map'][str(xy[0])][str(xy[1])]['buildings'].append({'playerId':1,'buildin
 assert offre_station(occupe,xy) is None
 assert appliquer(occupe,'Institut Ivits',offre) is None
 print('R-167 : QIC payé, satellite adverse conservé, puissance 1, compteurs, origine station, rejets de phase, cumul et prix périmé.')
+
+# R-167 : FAQ v1.0 p. 1 et extension p. 15, tech +1 de portée.
+propre=deepcopy(d)
+satellite_propre={'playerId':1,'buildingId':1,'isPartOfFed':1}
+propre['map'][str(xy[0])][str(xy[1])]['buildings']=[satellite_propre]
+offre_propre=offre_station(propre,xy)
+assert offre_propre and offre_propre['cout']==(0,0,0,1,0,0,0)
+avant=deepcopy(propre)
+apres,_=appliquer(propre,'Institut Ivits',offre_propre)
+assert propre==avant
+assert satellite_propre in apres['map'][str(xy[0])][str(xy[1])]['buildings']
+assert compteurs(apres,'1')[0][6]==compteurs(propre,'1')[0][6]+1
+assert apres['players']['1']['qic']==0
+
+tech=deepcopy(sans)
+tech['players']['1']['techs']=[{'techId':41,'isCovered':0,'isActionUsed':0}]
+offre_tech=offre_station(tech,xy)
+assert offre_tech and offre_tech['cout']==(0,)*7
+avant=deepcopy(tech)
+assert appliquer(tech,'Institut Ivits',offre_tech) is not None
+assert tech==avant
+for tuiles in ([{'techId':41,'isCovered':1,'isActionUsed':0}],
+               [{'techId':13,'coveredTechId':41,'isCovered':0,'isActionUsed':0}]):
+    recouverte=deepcopy(tech)
+    recouverte['players']['1']['techs']=tuiles
+    assert offre_station(recouverte,xy) is None
+    avant=deepcopy(recouverte)
+    assert appliquer(recouverte,'Institut Ivits',offre_tech) is None
+    assert recouverte==avant
+    recouverte['players']['1']['qic']=1
+    offre_payante=offre_station(recouverte,xy)
+    assert offre_payante and offre_payante['cout']==(0,0,0,1,0,0,0)
+    suite,_=appliquer(recouverte,'Institut Ivits',offre_payante)
+    assert suite['players']['1']['qic']==0
+print('R-167 complément : satellite propre, technologie de portée active et recouverte (deux représentations).')
+
+# Base p. 10 et 16 ; appendice I p. 20-21 ; extension p. 13.
+# Les actions personnelles sont des actions du tour, sans cumul de case partagée.
+for race,g in [(6,'Institut Ambas'),(11,'Institut Firaks'),(12,'Bescods'),(17,'Institut Moweyds')]:
+    etat,j=position(race)
+    if race==11:
+        case=next(h for row in etat['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        case['buildings'][0]['buildingId']=6
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in effets.items() if famille==g and not e['incomplet'])
+    assert not offre['action'],g
+    avant=deepcopy(etat)
+    assert appliquer(etat,g,offre) is not None,g
+    assert etat==avant,g
+    for phase_illegale in ('stateChargePwr','stateExtraMineBuild','statePlaceLost','stateConvert'):
+        invalide=deepcopy(etat)
+        invalide['gamestate']['name']=phase_illegale
+        avant=deepcopy(invalide)
+        assert appliquer(invalide,g,offre) is None,(g,phase_illegale)
+        assert invalide==avant,(g,phase_illegale)
+    assert not etat['board']['usedActions'][1]
+    avant=deepcopy(etat)
+    assert appliquer(etat,g,{**offre,'action':1}) is None,(g,'cumul action de puissance')
+    assert etat==avant,g
+print('R-165/171/172/179 : 4 transitions légales, 20 rejets de phase/cumul et immutabilité.')
