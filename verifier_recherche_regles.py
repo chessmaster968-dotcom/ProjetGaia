@@ -231,3 +231,37 @@ for extension in (False, True):
         assert invalide==copie
     assert d==avant
 print('V71 : placement unique, phase, niveau 5, portée, occupation et immutabilité.')
+
+
+# V72 : un choix de recherche offert importé doit être rejouable une seule fois.
+# Base p.13 et 15 : avancement optionnel, un niveau, sans coût en connaissance.
+for extension in (False,True):
+    d,p=position()
+    d['board']['config']['lostFleet']=extension
+    p['knowledge']=0
+    p['power']=[0]*4
+    d['gamestate'].update(name='stateResearchAdv',args=[])
+    avant=deepcopy(d)
+    e,=choix(d,1,'Recherche offerte')
+    autre,=choix(d,6,'Recherche offerte')
+    resultat=appliquer(d,'Recherche offerte',e)
+    assert resultat is not None,'V72 recherche offerte non rejouable'
+    apres,chemin=resultat
+    j=apres['players'][PID]
+    assert j['research'][1]==1 and j['ore']==2 and j['knowledge']==0 and not chemin
+    assert apres['gamestate']['name']=='stateConvert'
+    assert appliquer(apres,'Recherche offerte',autre) is None
+    normal=deepcopy(d)
+    normal['gamestate']['name']='statePlayerTurn'
+    assert appliquer(normal,'Recherche offerte',e) is None
+    obsolete=deepcopy(d)
+    obsolete['players'][PID]['research'][1]=1
+    assert appliquer(obsolete,'Recherche offerte',e) is None
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    renoncer,=[eff for (g,l),eff in effets.items() if g=='Recherche offerte' and l.startswith('Renoncer')]
+    suite,_=appliquer(d,'Recherche offerte',renoncer)
+    assert suite['gamestate']['name']=='stateConvert' and suite['players'][PID]==p
+    assert appliquer(suite,'Recherche offerte',e) is None
+    assert d==avant
+print('V72 : recherche offerte gratuite, renoncement, phase, péremption, consommation unique.')
