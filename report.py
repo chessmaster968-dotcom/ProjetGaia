@@ -470,12 +470,12 @@ def comparer_initiative(position,details,notes,rapide=False):
         return frozenset(clefs)
 
     @lru_cache(None)
-    def reponses(j,booster):
+    def reponses(j,booster,cible):
         etat,choix=actions(j,booster)
         menaces={}
         for (g,l),c in choix.items():
             prises=cibles(etat,c)
-            if prises and prises not in menaces and appliquer(etat,g,c):
+            if not cible.isdisjoint(prises) and prises not in menaces and appliquer(etat,g,c):
                 menaces[prises]=g+' · '+l
         return menaces
 
@@ -503,7 +503,7 @@ def comparer_initiative(position,details,notes,rapide=False):
             for b in disponibles:
                 if b==booster:
                     continue
-                for prises,menace in reponses(j,b).items():
+                for prises,menace in reponses(j,b,cible).items():
                     if cible.isdisjoint(prises):
                         continue
                     secours,_,repli=next(e for e in rang if e[1].isdisjoint(prises))
