@@ -62,6 +62,13 @@ def _constante_json_invalide(valeur):
     raise ValueError(f"Constante JSON non finie : {valeur}")
 
 
+def _flottant_json_fini(valeur):
+    resultat=float(valeur)
+    if not math.isfinite(resultat):
+        raise ValueError(f"Flottant JSON non fini : {valeur}")
+    return resultat
+
+
 def capture(root,source,script,limite,plans=False,complet=False):
     # The capture script must run against the requested worktree, not its own folder.
     env={**os.environ,"PYTHONPATH":str(root),"PYTHONHASHSEED":"0"}
@@ -75,7 +82,7 @@ def capture(root,source,script,limite,plans=False,complet=False):
     duree=perf_counter()-debut
     if sortie.returncode:
         raise RuntimeError(f'Processus {root.name} en échec ({sortie.returncode}) : {sortie.stderr[-3000:]}')
-    return json.loads(sortie.stdout,parse_constant=_constante_json_invalide),duree
+    return json.loads(sortie.stdout,parse_constant=_constante_json_invalide,parse_float=_flottant_json_fini),duree
 
 def main():
     parser=argparse.ArgumentParser()
