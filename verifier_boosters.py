@@ -199,3 +199,59 @@ hors_extension['board']['config']['lostFleet']=False
 assert not tuiles_bricolage(hors_extension['players'][jbr],hors_extension['board'])
 assert initial['players'][jbr]['remainingTinkerTokens']==list(range(1,7))
 print('R-176/R-217 : cycle de six manches, choix et retraits, refus des choix périmés et état incomplet.')
+
+
+# R-089/R-194 : les actions personnelles occupent le tour normal.
+# Les sous-choix légitimes ne permettent pas de déclencher une autre action.
+interdites=('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost',
+            'stateIncomeChoice','stateFreeAction')
+def verifier_personnelle(source,groupe,effet):
+    avant=deepcopy(source)
+    res=appliquer(source,groupe,effet)
+    assert res is not None, (groupe,'transition nominale')
+    assert appliquer(res[0],groupe,effet) is None, (groupe,'déjà utilisée')
+    for phase in interdites:
+        bloque=deepcopy(source)
+        bloque['gamestate']['name']=phase
+        copie=deepcopy(bloque)
+        assert appliquer(bloque,groupe,effet) is None, (groupe,phase)
+        assert bloque==copie
+    assert source==avant
+
+perso=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid_p=str(perso['gamestate']['active_player'])
+jp=perso['players'][pid_p]
+perso['gamestate']['name']='statePlayerTurn'
+jp.update(raceId=1,hasPassed=0,hasUsedAcademyAction=0,gold=15,ore=10,knowledge=8,qic=8,
+          techs=[dict(techId=t,isActionUsed=0,isCovered=0) for t in (9,10,11,12)])
+jp['buildings']['8']=0
+effets={}
+analyze(perso,effets,ignorer_alliances=True)
+acad=next(e for (g,_),e in effets.items() if g=='Académie' and not e['construction'])
+verifier_personnelle(perso,'Académie',acad)
+absente=deepcopy(perso)
+absente['players'][pid_p]['buildings']['8']=1
+assert appliquer(absente,'Académie',acad) is None, 'académie non construite'
+for (g,_),e in effets.items():
+    if g=='Action technologique':
+        verifier_personnelle(perso,g,e)
+        cumule={**e,'action':13}
+        test=deepcopy(perso)
+        test['players'][pid_p]['boosterId']=1
+        test['board']['usedActions'][13]=0
+        assert appliquer(test,g,cumule) is None, ('cumul',e['tech_utilisee'])
+assert len([e for (g,_),e in effets.items() if g=='Action technologique'])==4
+for race,numero,action,famille in [
+    (4,1,13,'Booster terraformation'),(4,2,14,'Booster portée'),
+    (4,2,16,'Exploration Gleens'),(18,2,17,'Exploration des Géants'),
+    (1,14,15,'Booster Projet Gaia'),
+]:
+    source=deepcopy(perso)
+    j=source['players'][pid_p]
+    j.update(raceId=race,boosterId=numero,ore=15,gold=30,qic=10,numAvailGaiaformers=1)
+    source['board']['usedActions'][action]=0
+    effets={}
+    analyze(source,effets,ignorer_alliances=True)
+    e=next(e for (g,_),e in effets.items() if g==famille)
+    verifier_personnelle(source,famille,e)
+print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
