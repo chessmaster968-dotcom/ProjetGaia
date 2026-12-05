@@ -41,6 +41,13 @@ jobs:
             git worktree add --detach /tmp/gaia-strates-avant 139523958c661e4dac1093ce35450ecf379f4334
             git worktree add --detach /tmp/gaia-strates-apres 03cf7977136d40a38e9be25fdbb76a5d9e28cfd1
           fi
+          # main ne contient pas l'outil de sérialisation de la refonte.
+          # Installer seulement cet outil de test identique dans les worktrees,
+          # sans importer le moteur depuis le checkout courant.
+          for engine in /tmp/gaia-strates-avant /tmp/gaia-strates-apres; do
+            cp capturer_notation.py "$engine/capturer_notation.py"
+            cmp capturer_notation.py "$engine/capturer_notation.py"
+          done
           python capturer_transitions_stratifiees.py --autotest
       - name: États complets, traces, refus et composantes comparés exactement
         run: |
