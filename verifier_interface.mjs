@@ -59,3 +59,13 @@ assert.match(asteroid.etapes[1],/construire la mine/);
 const bonus=guide({group:'Recherche',label:'Navigation',cost:'4 connaissances'},{transition:{paiement:[],complements:['Planète perdue : Mine (1, 2)']}});
 assert.match(bonus.etapes.at(-1),/Choix immédiat.*Planète perdue/);
 console.log('Guide BGA : distinction Éclipse/recherche, mine future, astéroïde et complément immédiat OK.');
+
+const labo=guide({group:'Laboratoire',label:'(-1, 1) · Technologie « 7 PV immédiats » (n° 3) · Terraformation · +7 PV',cost:'5 cr, 3 min'},
+ {transition:{paiement:['sacrifier en bol II','1 connaissance → 1 crédit'],complements:[]}});
+assert.equal(labo.cible,'(-1, 1)');
+assert.equal(labo.etapes.length,5);
+assert.match(labo.etapes[2],/améliorer en un laboratoire/);
+assert.match(labo.etapes[3],/Choisir Technologie.*7 PV/);
+assert.match(labo.etapes[4],/piste de recherche : Terraformation/);
+assert.match(h,/id="interface-version"[^>]*>Interface · Guide BGA V3/);
+console.log('Guide V3 : construction, technologie et recherche séparées.');

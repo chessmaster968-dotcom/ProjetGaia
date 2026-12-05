@@ -270,3 +270,64 @@ for depart,arrivee,groupe in [(5,6,'Laboratoire'),(5,9,'Institut'),(6,7,'Académ
         assert appliquer(d,groupe,{**e,'cout':tuple(cout)}) is None, (groupe,arrivee,index)
         assert d==avant
 print('Rejeu des améliorations ordinaires : voisinage courant, prix exact et immutabilité.')
+
+
+# V64 : une offre de mine ordinaire ne doit pas survivre à un prix de
+# terraformation/navigation devenu périmé, ni à un terrain interdit.
+d, p = position()
+p.update(gold=15, ore=15, qic=5, knowledge=0)
+d['map']['1']['0']['planetType'] = 2
+p['research'][1] = 3
+offre, = choix(d, 'Mine ordinaire', (1,0), 4)
+assert offre['cout'] == (2,2,0,0,0,0,0)
+assert appliquer(d, 'Mine ordinaire', offre) is not None
+p['research'][1] = 0
+avant = deepcopy(d)
+assert appliquer(d, 'Mine ordinaire', offre) is None, 'mine : terraformation périmée'
+assert d == avant
+actuelle, = choix(d, 'Mine ordinaire', (1,0), 4)
+assert actuelle['cout'] == (2,4,0,0,0,0,0)
+assert appliquer(d, 'Mine ordinaire', actuelle) is not None
+
+d, p = position()
+p.update(gold=15, ore=15, qic=5, knowledge=0)
+p['research'][2] = 2
+d['map']['2'] = {'0':case(2)}
+offre, = choix(d, 'Mine ordinaire', (2,0), 4)
+assert offre['cout'][3] == 0
+p['research'][2] = 0
+avant = deepcopy(d)
+assert appliquer(d, 'Mine ordinaire', offre) is None, 'mine : portée périmée'
+assert d == avant
+actuelle, = choix(d, 'Mine ordinaire', (2,0), 4)
+assert actuelle['cout'][3] == 1
+assert appliquer(d, 'Mine ordinaire', actuelle) is not None
+
+d, p = position()
+p.update(gold=15, ore=15, qic=5, knowledge=0)
+offre, = choix(d, 'Mine ordinaire', (1,0), 4)
+for terrain in (0,9,10,15):
+    test = deepcopy(d)
+    test['map']['1']['0']['planetType'] = terrain
+    avant = deepcopy(test)
+    assert appliquer(test, 'Mine ordinaire', offre) is None, ('mine : terrain',terrain)
+    assert test == avant
+test = deepcopy(d)
+test['gamestate']['name'] = 'stateChargePwr'
+assert appliquer(test, 'Mine ordinaire', offre) is None
+test = deepcopy(d)
+test['map']['0']['0']['buildings'][0]['buildingId'] = 2
+assert appliquer(test, 'Mine ordinaire', offre) is None, 'mine : aucune origine'
+for terrain in (8,11,12):
+    test = deepcopy(d)
+    test['map']['1']['0']['planetType'] = terrain
+    test['players'][PID]['numAvailGaiaformers'] = 1
+    assert appliquer(test, 'Mine ordinaire', offre) is None, ('mine : coût terrain changé',terrain)
+    actuelle, = choix(test, 'Mine ordinaire', (1,0), 4)
+    assert appliquer(test, 'Mine ordinaire', actuelle) is not None
+test = deepcopy(d)
+test['map']['1']['0'] = case(1,8,2)
+actuelle, = choix(test, 'Mine ordinaire', (1,0), 4)
+suite, _ = appliquer(test, 'Mine ordinaire', actuelle)
+assert suite['players'][PID]['numAvailGaiaformers'] == 1
+print('V64 mine ordinaire : coûts courants, terrains, phase, origine et retour du Gaïaformeur.')

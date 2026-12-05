@@ -3,8 +3,8 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE
-from factions import cohabitation_possible, poser_anneau, etendre_alliance
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST
+from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -265,6 +265,47 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         else:
             prix={'Laboratoire':(5,3),'Institut':(6,4),'Académie':(6,6)}[groupe]
         if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
+            return None
+    # Base p. 11-12, action 1 ; extension p. 10 : une offre de
+    # mine ordinaire conserve sa cible mais pas nécessairement son tarif.
+    # Les actions à prix spécial et les mines bonus sont traitées à part.
+    if groupe=='Mine ordinaire':
+        if (position['gamestate'].get('name')!='statePlayerTurn' or action
+                or not coup['construction'] or coup['construction'][1]!=4):
+            return None
+        q,r=map(str,coup['construction'][0])
+        case=position['map'].get(q,{}).get(r)
+        if not case or not joueur['buildings']['4']:
+            return None
+        pt=case['planetType']
+        pieces=case['buildings']
+        partage=cohabitation_possible(joueur['raceId'],pid,case)
+        gaiaforme=(pt==8 and any(str(b['playerId'])==pid and b['buildingId']==2
+                                  for b in pieces))
+        if (pt not in range(1,13) or pt==9 or (pt==10 and not partage)
+                or (pieces and not (partage or gaiaforme))
+                or partage!=bool(coup.get('cohabitation'))):
+            return None
+        asteroide=pt==11 and not partage
+        terra=0 if partage or gaiaforme else terraforming(joueur,pt)
+        minerai=int(not asteroide)+TERRAFORM_COST[joueur['research'][1]]*terra
+        qic=0
+        if not gaiaforme:
+            portee=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
+                t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
+            dist=min((distance(case,h) for row in position['map'].values() for h in row.values()
+                      if any(str(b['playerId'])==pid and b['buildingId']>=3 for b in h['buildings'])),
+                     default=None)
+            if dist is None:
+                return None
+            qic=max(0,(dist-portee+1)//2)
+        if pt==8 and not partage and not gaiaforme:
+            if joueur['raceId']==4:
+                minerai+=1
+            else:
+                qic+=2 if joueur['raceId'] in (15,16,18) else 1
+        attendu=(0 if asteroide else 2,minerai,0,qic,0,0,int(asteroide))
+        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
             return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
     paiements = moteur.premiers_paiements(tuple(coup['cout']),coup['vers_gaia'],coup['pierre_gaia'])

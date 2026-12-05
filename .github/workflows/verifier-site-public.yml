@@ -1,0 +1,21 @@
+name: Vérification du site public Gaia
+on:
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier HTML réellement servi
+        run: |
+          curl --fail --location --max-time 30 --retry 3 'https://chessmaster968-dotcom.github.io/ProjetGaia/?guide=v3' -o /tmp/gaia.html
+          grep -F 'Interface · Guide BGA V3' /tmp/gaia.html
+          grep -F 'execution-numero' /tmp/gaia.html
+          grep -F 'function guideExecution' /tmp/gaia.html
