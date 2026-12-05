@@ -1,5 +1,5 @@
 {
-  "version": 65,
+  "version": 66,
   "date": "2026-12-05",
   "base_commit": "7e86cd2b2579f1e50602b3d0cd348471e48ffceb",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1701,7 +1701,8 @@
       "code": "analyse.py;factions.py;conversions.py",
       "test": "verifier_factions.py;verifier_boosters.py",
       "status": "test_identifie",
-      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement.\nV67 candidate : recalcul du tarif courant des mines spéciales (Gleens +2 portée, Géants 2 étapes offertes), témoin acc9e2a et correctif 399547b ; tests non vérifiés, statut partiel conservé."
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement.\nV67 candidate : recalcul du tarif courant des mines spéciales (Gleens +2 portée, Géants 2 étapes offertes), témoin acc9e2a et correctif 399547b ; tests non vérifiés, statut partiel conservé.\nV67 : livret officiel p.11 vérifié directement ; témoin CI 47508137233 job 145637012475 : AssertionError (Exploration Gleens, tarif périmé). Correctif CI 47508148576 job 145637047133 : 13 scripts autonomes et 11 assertions JS réussis, deux pouvoirs, tarifs périmés et actualisés, immutabilité. Les autres sous-règles restent partielles ; tests intégrés bloqués au checkout privé.",
+      "reference_precise": "La Flotte perdue, p. 11, action 7."
     },
     {
       "id": "R-163",
@@ -1889,7 +1890,8 @@
       "code": "analyse.py;factions.py",
       "test": "verifier_factions.py;verifier_boosters.py",
       "status": "test_identifie",
-      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement.\nV67 candidate : recalcul du tarif courant des mines spéciales (Gleens +2 portée, Géants 2 étapes offertes), témoin acc9e2a et correctif 399547b ; tests non vérifiés, statut partiel conservé."
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier.\nV62 : témoin 145571534185, AssertionError ('Exploration Gleens', 'autre faction') ; correctif 145571586786 : les deux transitions et dix rejets, 13 scripts autonomes et 11 assertions Node réussis. Pas de rejeu sur exports privés, validation partielle seulement.\nV67 candidate : recalcul du tarif courant des mines spéciales (Gleens +2 portée, Géants 2 étapes offertes), témoin acc9e2a et correctif 399547b ; tests non vérifiés, statut partiel conservé.\nV67 : livret officiel p.11 vérifié directement ; témoin CI 47508137233 job 145637012475 : AssertionError (Exploration Gleens, tarif périmé). Correctif CI 47508148576 job 145637047133 : 13 scripts autonomes et 11 assertions JS réussis, deux pouvoirs, tarifs périmés et actualisés, immutabilité. Les autres sous-règles restent partielles ; tests intégrés bloqués au checkout privé.",
+      "reference_precise": "La Flotte perdue, p. 11, action 7."
     },
     {
       "id": "R-181",
