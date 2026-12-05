@@ -1,0 +1,60 @@
+name: Refonte A - inventaire des écarts historiques
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/inventaire-ecarts-historiques.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-historique e6c77d5ba280d909143071d22da6d6f15a6ba371
+          git worktree add --detach /tmp/gaia-main ffd8c9ffe9d9807073a813df6fa9e3acde8255e4
+          git worktree add --detach /tmp/gaia-refonte 26a7e17b52d8c9716baf9da63e31ed1ac30d3206
+          python - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import re
+          from comparer_notation_refonte import capture, differences_exactes
+          relative=Path("positions_temoin/briconautes_116.json")
+          source=relative.resolve()
+          script=Path("capturer_notation.py").read_text()
+          roots=[Path("/tmp/gaia-"+v) for v in ("historique","main","refonte")]
+          assert all((root/relative).read_bytes()==source.read_bytes() for root in roots)
+          captures=[]
+          for root in roots:
+              a,t=capture(root,source,script,240,plans=True)
+              b,u=capture(root,source,script,240,plans=True)
+              assert not list(differences_exactes(a,b)), "Capture instable "+root.name
+              captures.append(a)
+              print(root.name,"coups",len(a["coups"]),"secondes",t,u,flush=True)
+          def inventaire(label,a,b):
+              ecarts=list(differences_exactes(a,b))
+              groupes=Counter(re.sub(r"\[\d+\]","[]",p) for p,_,_ in ecarts)
+              print(label,"TOTAL",len(ecarts),flush=True)
+              for chemin,nombre in sorted(groupes.items()):
+                  print("GROUPE",chemin,nombre,flush=True)
+              for chemin,x,y in ecarts:
+                  print("ECART",chemin,repr(x)[:200],repr(y)[:200],flush=True)
+              return ecarts
+          historique,main,refonte=captures
+          inventaire("historique -> main",historique,main)
+          inventaire("historique -> refonte",historique,refonte)
+          residuels=inventaire("main -> refonte",main,refonte)
+          # Cet inventaire n'annule ni ne remplace la CI historique rouge.
+          # Une égalité main/refonte attribue l'écart à la branche de référence
+          # contemporaine, mais ne prouve pas sa justification réglementaire.
+          assert not residuels, "Ecarts contemporains non attribués"
+          PY
