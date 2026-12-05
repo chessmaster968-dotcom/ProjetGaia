@@ -1,7 +1,7 @@
 {
-  "version": 58,
+  "version": 59,
   "date": "2026-12-05",
-  "base_commit": "f1a2ccdf541dda18a293cd39766640bc41ab4d77",
+  "base_commit": "52c3e9177e80537e2806cb5a3422f05984c4a885",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -1699,8 +1699,9 @@
       "title": "Gleens : exploration",
       "source": "base",
       "code": "analyse.py;factions.py;conversions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier."
     },
     {
       "id": "R-163",
@@ -1886,8 +1887,9 @@
       "title": "Géants de l’espace : action de construction",
       "source": "extension",
       "code": "analyse.py;factions.py",
-      "test": "verifier_factions.py",
-      "status": "test_identifie"
+      "test": "verifier_factions.py;verifier_boosters.py",
+      "status": "test_identifie",
+      "evidence": "V62 candidate, extension p. 11 action 7 : garde de rejeu sur faction, extension, identifiant d'action personnelle, famille et présence d'une mine. Témoin e6d5c55 (CI 47487218879), correctif fc05f1f (CI 47487235641) ; tests lancés, aucun résultat autonome confirmé à cette lecture. Coûts et autres sous-règles restent à vérifier."
     },
     {
       "id": "R-181",
