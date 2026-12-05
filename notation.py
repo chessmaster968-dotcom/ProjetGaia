@@ -5,7 +5,8 @@ from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
 from evaluation import (Evaluation, potentiel_flotte, poids_objectifs,
-                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation, prime_urgence)
+                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation, prime_urgence,
+                        stock_jetons_cycle)
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
 
@@ -140,7 +141,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
 
     def stock(reserve):
         b = reserve.bols
-        return b.i + b.ii + b.iii + b.gaia + int(b.pierre >= 0)
+        return stock_jetons_cycle(b)
 
     estimation = Evaluation.position(position,str(position['gamestate']['active_player']))
     valeur = estimation.total
@@ -251,7 +252,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
             immediate = 0 if coup['passe'] and manche==6 else points(coup)
             delta = valeur(apres)-valeur(depart)
             delta_suite = delta_anticipation(continuation,reference,coup['incomplet'])
-            revenu = estimation.revenu_technologie(coup['tech'])-estimation.revenu_technologie(coup['cover'])
+            revenu = estimation.delta_revenu_technologie(coup['tech'],coup['cover'])
             prime_flotte=0.0
             if cle[0]=='Explorer' and coup.get('vaisseau'):
                 prime_flotte=option_flotte(coup['vaisseau'],apres)-option_flotte(None,depart)
