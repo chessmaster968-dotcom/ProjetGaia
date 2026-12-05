@@ -271,7 +271,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Les actions à prix spécial et les mines bonus sont traitées à part.
     modes_mine={'Mine ordinaire':(0,0,0),
                 'Mine avec 1 étape offerte':(11,1,3),
-                'Mine avec 2 étapes offertes':(12,2,5)}
+                'Mine avec 2 étapes offertes':(12,2,5),
+                'Booster terraformation':(13,1,0),
+                'Booster portée':(14,0,0)}
     if groupe in modes_mine:
         action_attendue,etapes_offertes,puissance=modes_mine[groupe]
         if (position['gamestate'].get('name')!='statePlayerTurn'
@@ -305,7 +307,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                      default=None)
             if dist is None:
                 return None
-            qic=max(0,(dist-portee+1)//2)
+            qic=max(0,(dist-portee-3*int(action_attendue==14)+1)//2)
         if pt==8 and not partage and not gaiaforme:
             if joueur['raceId']==4:
                 minerai+=1
