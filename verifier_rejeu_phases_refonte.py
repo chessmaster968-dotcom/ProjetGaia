@@ -61,3 +61,42 @@ assert any(h['planetType']==10 and any(str(b['playerId'])==pid for b in h['build
 assert any('Planète perdue' in t for t in trace)
 assert d==avant
 print('Navigation 5 : placement obligatoire résolu dans la même action',flush=True)
+
+# Bonus mine and technology acquisition are separate immediate phases.
+# Exercise every generated construction/technology, with explicit state checks.
+d=position()
+d['gamestate']['name']='stateExtraMineBuild'
+d['board']['lostFleet'].update(extraMineFree=1,extraMineDist=0,extraMineSteps=2,extraMineUnlimited=False)
+avant=deepcopy(d)
+effets={}
+analyze(d,effets)
+mines=[(g,l,e) for (g,l),e in effets.items() if g=='Mine bonus' and e.get('construction')]
+assert mines,'aucune mine bonus disponible'
+for g,l,e in mines:
+    q,r=map(str,e['construction'][0])
+    fin=appliquer(d,g,e)
+    assert fin is not None,(g,l)
+    etat,_=fin
+    assert any(str(b['playerId'])==pid and b['buildingId']==4 for b in etat['map'][q][r]['buildings'])
+    assert etat['board']['roundNum']==d['board']['roundNum']
+    assert d==avant
+print('Mine bonus :',len(mines),'placements rejoués, source intacte',flush=True)
+
+d=position()
+d['players'][pid]['research']=[0]*7
+d['gamestate']['name']='stateGainTech'
+avant=deepcopy(d)
+effets={}
+analyze(d,effets)
+technos=[(g,l,e) for (g,l),e in effets.items() if g=='Technologie' and e.get('tech')]
+assert technos,'aucune technologie disponible'
+for g,l,e in technos:
+    fin=appliquer(d,g,e)
+    assert fin is not None,(g,l)
+    etat,_=fin
+    assert any(t['techId']==e['tech'] and not t.get('isCovered') for t in etat['players'][pid]['techs'])
+    if e['piste']:
+        assert etat['players'][pid]['research'][e['piste']]==d['players'][pid]['research'][e['piste']]+1
+    assert etat['board']['roundNum']==d['board']['roundNum']
+    assert d==avant
+print('Technologie :',len(technos),'acquisitions rejouées, recherche et source vérifiées',flush=True)
