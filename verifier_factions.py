@@ -539,3 +539,43 @@ for race,g in [(6,'Institut Ambas'),(11,'Institut Firaks'),(12,'Bescods'),(17,'I
     assert appliquer(etat,g,{**offre,'action':1}) is None,(g,'cumul action de puissance')
     assert etat==avant,g
 print('R-165/171/172/179 : 4 transitions légales, 20 rejets de phase/cumul et immutabilité.')
+
+
+# R-171 : la rétrogradation Firaks ne coûte aucune ressource.
+etat,j=position(11)
+j.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0)
+case=next(h for row in etat['map'].values() for h in row.values()
+          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+effets={}
+analyze(etat,effets,ignorer_alliances=True)
+offre=next(e for (g,_),e in effets.items() if g=='Institut Firaks' and not e['incomplet'])
+assert tuple(offre['cout'])==(0,)*7
+avant=deepcopy(etat)
+assert appliquer(etat,'Institut Firaks',offre) is not None
+assert etat==avant
+for i in range(7):
+    cout=[0]*7
+    cout[i]=1
+    assert appliquer(etat,'Institut Firaks',{**offre,'cout':tuple(cout)}) is None,('V74 Firaks tarif falsifié',i)
+    assert etat==avant
+print('R-171 V74 : gratuité nominale, sept coûts falsifiés refusés, immutabilité.')
+
+# V74 : le tarif Firaks est nul et la recherche obligatoire si possible.
+for extension in (False, True):
+    etat,j=position(11)
+    etat['board']['config']['lostFleet']=extension
+    case=next(h for row in etat['map'].values() for h in row.values()
+              if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+    case['buildings'][0]['buildingId']=6
+    choix={}
+    analyze(etat,choix,ignorer_alliances=True)
+    coup=next(e for (g,_),e in choix.items() if g=='Institut Firaks' and e['piste'] and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert appliquer(etat,'Institut Firaks',coup) is not None
+    for cout in ((1,0,0,0,0,0,0),(0,0,1,0,0,0,0)):
+        assert appliquer(etat,'Institut Firaks',{**coup,'cout':cout}) is None, 'V74 tarif Firaks'
+    assert appliquer(etat,'Institut Firaks',{**coup,'piste':0}) is None, 'V74 recherche omise'
+    assert appliquer(etat,'Institut Firaks',{**coup,'piste':7}) is None, 'V74 piste invalide'
+    assert etat==avant
+print('V74 Firaks : tarif, choix de recherche et immutabilité.')

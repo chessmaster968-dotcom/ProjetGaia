@@ -8,7 +8,7 @@ from factions import cohabitation_possible, poser_anneau, etendre_alliance, terr
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
-from objectifs import technologies
+from objectifs import technologies, pistes
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
@@ -25,6 +25,8 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    if groupe=='Institut Firaks':
+        return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
         return bool(special and action==special[0]
@@ -248,6 +250,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
+    if not tarif_amelioration_valide(position,pid,groupe,coup):
+        return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
     if piste and joueur['research'][piste]>=5:
@@ -293,8 +297,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         attendu=(0,0,int(action==37),qic,2*int(action==38),tokens,1)
         if tuple(coup['cout'])!=attendu or bool(coup['vers_gaia'])!=normal:
             return None
-    if not tarif_amelioration_valide(position,pid,groupe,coup):
-        return None
     # Base p. 11-12, action 1 ; extension p. 10 : une offre de
     # mine ordinaire conserve sa cible mais pas nécessairement son tarif.
     # Les actions à prix spécial et les mines bonus sont traitées à part.
