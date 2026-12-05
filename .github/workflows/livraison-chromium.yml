@@ -1,0 +1,28 @@
+name: Livraison A - recette Chromium
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths: ['.github/workflows/livraison-chromium.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navigateur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c24698d980c86f9633d02e88697fa667f44ae108
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile verifier_navigateur.py
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python verifier_navigateur.py "${{ matrix.position }}"
