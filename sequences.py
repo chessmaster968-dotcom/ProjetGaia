@@ -11,7 +11,7 @@ from puissance import reactions
 from objectifs import technologies
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
-GROUPES = OPERATIONS.keys()
+GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
 MAX_PREMIERS_COUPS = 6
@@ -200,6 +200,21 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if joueur['buildings']['8'] or joueur['hasUsedAcademyAction'] or action or tech_action:
             return None
     if tech_action and (action or academie_action):
+        return None
+    # Base p.13 et 15 : un choix offert est un sous-choix immédiat,
+    # non une action principale. Réévaluer l'offre (niveau, récompenses,
+    # coût et contraintes) sur la position courante, sans conversion libre.
+    if groupe=='Recherche offerte':
+        if position['gamestate'].get('name')!='stateResearchAdv' or indice_paiement not in (None,0):
+            return None
+        choix={}
+        analyze(position,choix,ignorer_alliances=True)
+        if not any(g==groupe and all(coup.get(k)==v for k,v in e.items())
+                   for (g,_),e in choix.items()):
+            return None
+        indice_paiement=0
+    if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
+                                or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
@@ -611,7 +626,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             flotte.pop(cle,None)
         suivant={**suivant,'board':{**suivant['board'],'lostFleet':flotte},
                  'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
-    if groupe=='Planète perdue':
+    if groupe in ('Planète perdue','Recherche offerte'):
         # Même convention de fin de tour que la mine bonus ; le résolveur
         # imbriqué restitue le contexte appelant après ce sous-choix.
         suivant={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
