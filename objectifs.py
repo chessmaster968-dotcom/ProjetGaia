@@ -42,9 +42,13 @@ def types_colonises(joueur, planetes):
     return types | {art + 10 for art in map(int, joueur['artifacts']) if art in (1, 2)}
 
 def compteurs(d,pid):
-    p=d['players'][str(pid)]
     pieces=[(h,b) for row in d['map'].values() for h in row.values()
             for b in h['buildings'] if str(b['playerId'])==str(pid)]
+    return _compteurs_pieces(d,pid,pieces)
+
+
+def _compteurs_pieces(d,pid,pieces):
+    p=d['players'][str(pid)]
     structures=[(h,b) for h,b in pieces if b['buildingId']>=4]
     planets=[h for h,b in structures if p['raceId']!=2 or not any(
         str(x['playerId'])!=str(pid) and x['buildingId']>=4 for x in h['buildings'])]
@@ -273,7 +277,14 @@ NEUTRAL = (0,10,11,5,4,6,8,3,8,3)
 
 def objectifs_fin(d):
     board=d['board']
-    stats={pid:compteurs(d,pid)[0] for pid in d['players']}
+    pieces={pid:[] for pid in d['players']}
+    for row in d['map'].values():
+        for h in row.values():
+            for b in h['buildings']:
+                pid=str(b['playerId'])
+                if pid in pieces:
+                    pieces[pid].append((h,b))
+    stats={pid:_compteurs_pieces(d,pid,pieces[pid])[0] for pid in d['players']}
     finals=[]
     for i in board['endGameBonus']:
         values={pid:v[i] for pid,v in stats.items()}
