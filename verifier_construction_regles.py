@@ -393,3 +393,34 @@ for groupe,action,booster in (('Booster terraformation',13,1),('Booster portée'
     assert appliquer(sans,groupe,e) is None
     assert appliquer(d,groupe,{**e,'action':None}) is None
 print('V66 boosters : coût courant de terraformation et portée, consommation, immutabilité.')
+
+# V67 : pouvoirs de construction des Gleens et des Géants.
+for race,groupe,action,terrain,coord in (
+        (4,'Exploration Gleens',16,4,(4,0)),
+        (18,'Exploration des Géants',17,12,(1,0))):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(raceId=race,gold=30,ore=15,qic=8,knowledge=0,hasPassed=0)
+    d['board']['usedActions'][action]=0
+    q,r=coord
+    d['map'][str(q)]={'0':case(q,terrain)}
+    p['research'][1]=3
+    e,=choix(d,groupe,coord,4)
+    assert appliquer(d,groupe,e) is not None, (groupe,'nominal')
+    modifie=deepcopy(d)
+    if action==16:
+        modifie['players'][PID]['research'][2]=0
+        # Le niveau 2 donne une portée totale de 4, le niveau 0 de 3.
+        d['players'][PID]['research'][2]=2
+        e,=choix(d,groupe,coord,4)
+        assert e['cout'][3]==0
+        assert appliquer(d,groupe,e) is not None
+    else:
+        modifie['players'][PID]['research'][1]=0
+    avant=deepcopy(modifie)
+    assert appliquer(modifie,groupe,e) is None,(groupe,'tarif périmé')
+    assert modifie==avant
+    nouveau,=choix(modifie,groupe,coord,4)
+    assert nouveau['cout']!=e['cout']
+    assert appliquer(modifie,groupe,nouveau) is not None
+print('V67 : Gleens et Géants, tarifs courants, nouveaux paiements et immutabilité.')
