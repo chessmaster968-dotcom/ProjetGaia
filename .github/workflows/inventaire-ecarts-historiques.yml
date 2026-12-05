@@ -1,0 +1,97 @@
+name: Refonte A - inventaire des écarts historiques
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/inventaire-ecarts-historiques.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+        mode: [rapide, complet]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          TEMOIN: ${{ matrix.position }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          git worktree add --detach /tmp/gaia-historique e6c77d5ba280d909143071d22da6d6f15a6ba371
+          git worktree add --detach /tmp/gaia-main ffd8c9ffe9d9807073a813df6fa9e3acde8255e4
+          git worktree add --detach /tmp/gaia-refonte 26a7e17b52d8c9716baf9da63e31ed1ac30d3206
+          git worktree add --detach /tmp/gaia-avant-v55 '03dd3aa5cc1ef6ec1f513fe1103528001560dbd5^'
+          git worktree add --detach /tmp/gaia-v55 03dd3aa5cc1ef6ec1f513fe1103528001560dbd5
+          python - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import os, re
+          from comparer_notation_refonte import capture, differences_exactes, _ABSENT
+          relative=Path(os.environ['TEMOIN'])
+          complet=os.environ['MODE']=='complet'
+          source=relative.resolve()
+          script=Path("capturer_notation.py").read_text()
+          roots=[Path("/tmp/gaia-"+v) for v in ("historique","main","refonte","avant-v55","v55")]
+          assert all((root/relative).read_bytes()==source.read_bytes() for root in roots)
+          captures=[]
+          for root in roots:
+              a,t=capture(root,source,script,240,plans=True,complet=complet)
+              b,u=capture(root,source,script,240,plans=True,complet=complet)
+              assert not list(differences_exactes(a,b)), "Capture instable "+root.name
+              captures.append(a)
+              print(root.name,"coups",len(a["coups"]),"secondes",t,u,flush=True)
+          def inventaire(label,a,b):
+              ecarts=list(differences_exactes(a,b))
+              groupes=Counter(re.sub(r"\[\d+\]","[]",p) for p,_,_ in ecarts)
+              print(label,"TOTAL",len(ecarts),flush=True)
+              for chemin,nombre in sorted(groupes.items()):
+                  print("GROUPE",chemin,nombre,flush=True)
+              for chemin,x,y in ecarts:
+                  fmt=lambda v: "<CLE ABSENTE>" if v is _ABSENT else repr(v)[:200]
+                  print("ECART",chemin,fmt(x),fmt(y),flush=True)
+              return ecarts
+          historique,main,refonte,avant55,v55=captures
+          delta=inventaire("historique -> main",historique,main)
+          inventaire("avant V55 -> V55",avant55,v55)
+          # Vérifier la provenance sur les actions identifiées, sans retirer
+          # aucun champ du comparateur ni accepter les autres écarts.
+          def actions(c):
+              return {(x['id'],x['libelle']):x for x in c['coups']}
+          a55,b55=actions(avant55),actions(v55)
+          assert len(a55)==len(avant55['coups']) and len(b55)==len(v55['coups'])
+          proves=0
+          for chemin,x,y in delta:
+              m=re.fullmatch(r'\$\.coups\[(\d+)\]\.effet\.tuile_bricolage',chemin)
+              if not m:
+                  continue
+              ancien=historique['coups'][int(m[1])]
+              actuel=main['coups'][int(m[1])]
+              cle=(actuel['id'],actuel['libelle'])
+              assert (ancien['id'],ancien['libelle'])==cle
+              assert actuel['groupe']=='Bricolage' and x is _ABSENT and type(y) is int
+              assert cle in a55 and cle in b55, cle
+              assert 'tuile_bricolage' not in a55[cle]['effet']
+              assert type(b55[cle]['effet']['tuile_bricolage']) is int
+              assert b55[cle]['effet']['tuile_bricolage']==y
+              proves+=1
+          print('PROVENANCE V55',proves,'champs attribues sur',len(delta),'ecarts historiques',flush=True)
+          if relative.name=='briconautes_116.json':
+              assert proves>=15, 'Le témoin doit exercer la garde R-177'
+          inventaire("historique -> refonte",historique,refonte)
+          residuels=inventaire("main -> refonte",main,refonte)
+          # Cet inventaire n'annule ni ne remplace la CI historique rouge.
+          # Une égalité main/refonte attribue l'écart à la branche de référence
+          # contemporaine, mais ne prouve pas sa justification réglementaire.
+          assert not residuels, "Ecarts contemporains non attribués"
+          PY

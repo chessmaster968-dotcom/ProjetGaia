@@ -1,0 +1,75 @@
+name: Refonte A - couverture stratifiée des transitions
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/transitions-stratifiees-refonte.yml'
+      - 'capturer_transitions_stratifiees.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transitions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+        mode: [rapide, complet]
+    env:
+      POSITION: ${{ matrix.position }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Références immuables et test synthétique de sélection
+        run: |
+          git worktree add --detach /tmp/gaia-strates-avant cbf2655b641c721a5eaf128b5bd066d95d5a3876
+          git worktree add --detach /tmp/gaia-strates-apres 4e389ba402d73a5f636710dabdc6039003ced9d6
+          test "$(git diff --name-only cbf2655b641c721a5eaf128b5bd066d95d5a3876 4e389ba402d73a5f636710dabdc6039003ced9d6)" = "$(printf '%s\n' evaluation.py notation.py)"
+          python capturer_transitions_stratifiees.py --autotest
+      - name: États complets, traces, refus et composantes comparés exactement
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from statistics import median
+          from comparer_notation_refonte import capture
+
+          relatif=Path(os.environ['POSITION'])
+          assert str(relatif) in ('coup61.json','positions_temoin/briconautes_116.json')
+          position=relatif.resolve()
+          complet=os.environ['MODE']=='complet'
+          racines=(Path('/tmp/gaia-strates-avant'),Path('/tmp/gaia-strates-apres'))
+          assert all((r/relatif).read_bytes()==position.read_bytes() for r in racines)
+          script=Path('capturer_transitions_stratifiees.py').read_text(encoding='utf-8')
+          attendu=None
+          temps={r:[] for r in racines}
+          for i in range(3):
+              for r in racines if i%2==0 else racines[::-1]:
+                  resultat,duree=capture(r,position,script,240,complet=complet)
+                  canonique=json.dumps(resultat,sort_keys=True,ensure_ascii=False,
+                                       separators=(',',':'),allow_nan=False).encode()
+                  print('CAPTURE',r.name,i,round(duree,6),hashlib.sha256(canonique).hexdigest(),flush=True)
+                  temps[r].append(duree)
+                  if attendu is None:
+                      attendu=canonique
+                      ref=resultat
+                  assert canonique==attendu, ('Divergence stricte stratifiée',r.name,i)
+          total=Counter()
+          for g,c in ref['couverture'].items():
+              total.update(c)
+              print('FAMILLE',g,json.dumps(c,sort_keys=True,ensure_ascii=False))
+          print('BILAN',position.name,os.environ['MODE'],len(ref['couverture']),'familles',
+                json.dumps(total,sort_keys=True),'6 captures identiques.',
+                'Médianes',*(round(median(temps[r]),6) for r in racines),flush=True)
+          PY

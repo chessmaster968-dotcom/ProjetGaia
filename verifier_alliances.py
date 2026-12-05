@@ -118,6 +118,10 @@ ivits['board']['lostFleet']['ships']=[]
 for j,joueur in ivits['players'].items():
     if j!=pid:
         joueur['hasPassed']=1
+# Scénario de changement de manche : les rivaux ont effectivement passé.
+# Revenus synthétiques explicitement nuls, indépendants du témoin BGA.
+ivits['passOrder']=[j for j in ivits['players'] if j!=pid]
+ivits['income']={j:[0,0,0,0,[],[],[]] for j in ivits['players']}
 def ligne_ivits(batiments):
     return {str(q):{'0':case(q,0,bat)} for q,bat in enumerate(batiments)}
 def actions(etat):
@@ -129,12 +133,67 @@ def tester_station(batiments,coord):
     effets=actions(ivits)
     assert not any(e['alliance'] for e in effets.values())
     g,l=next(cle for cle in effets if cle[0]=='Institut Ivits' and cle[1].startswith(f'Station ({coord}, 0) ·'))
-    premier=jouer(ivits,g,effets[g,l])
+    # Station adjacente : aucun QIC de portée. Isoler le paiement direct
+    # des conversions libres facultatives, qui peuvent consommer le QIC.
+    assert not any(effets[g,l]['cout']), effets[g,l]['cout']
+    automatique=jouer(ivits,g,effets[g,l])
+    print('Ivits paiement automatique',automatique['derniere_action']['paiement'],flush=True)
+    premier=jouer(ivits,g,effets[g,l],indice_paiement=0)
+    assert premier['derniere_action']['paiement']==[]
+    assert premier['players'][pid]['qic']==ivits['players'][pid]['qic']
     assert premier['players'][pid]['hasUsedPiAction'] and not ivits['map'][str(coord)]['0']['buildings']
     return premier,simuler(ivits,pid,premier,False)
 premier,plan=tester_station([9,0,0,7],1)
-assert plan['suite'].startswith('Alliance avec satellites') and plan['transition_suite']['apres']['qic']==0
-assert premier['players'][pid]['qic']==1 and plan['transition_suite']['avant']['qic']==1
+# Diagnostic différencie génération, paiement et classement stratégique.
+print('Diagnostic Ivits station :',json.dumps({
+    'qic':premier['players'][pid]['qic'],
+    'alliances':[{'label':l,'cout':e['cout']} for (g,l),e in actions(premier).items() if e['alliance']],
+    'suite':plan.get('suite'),'transition_suite':plan.get('transition_suite'),
+    'plan':plan.get('plan'),'raison':plan.get('raison')
+},ensure_ascii=False,default=str),flush=True)
+# Vérifier la branche alliance indépendamment de la décision de passage.
+# Les deux horizons ne sont pas interchangeables.
+force=simuler(ivits,pid,premier,False,filtre_suite=lambda e:e['alliance'])
+print('Ivits alliance forcée',json.dumps(force,ensure_ascii=False,default=str),flush=True)
+assert force['suite'].startswith('Alliance avec satellites') and force['transition_suite']['apres']['qic']==0
+# Même horizon : passage immédiat vs alliance puis passage, et ouverture.
+# Ne pas assimiler un horizon non simulable à un score nul.
+horizons=[]
+for (g,l),e in actions(premier).items():
+    if not (e['passe'] or e['alliance']):
+        continue
+    for indice in range(1):
+        fin=jouer(premier,g,e,indice_paiement=indice)
+        if fin is None:
+            continue
+        comparaison=simuler(premier,pid,fin,e['passe'],
+                            comparer_passage=not e['passe'])
+        horizons.append(dict(groupe=g,coup=l,plan=comparaison.get('plan'),
+                             raison=comparaison.get('raison'),
+                             composantes=comparaison.get('composantes'),
+                             suite=comparaison.get('suite')))
+print('Ivits horizons communs',json.dumps(horizons,ensure_ascii=False,default=str),flush=True)
+
+# Vérifier la faisabilité et le paiement, pas un ordre stratégique imposé :
+# le passage suivi de l'alliance peut être préférable à horizon commun.
+assert premier['players'][pid]['qic']==1 and force['transition_suite']['avant']['qic']==1
+assert all(h['plan'] is not None for h in horizons), horizons
+assert any(h['groupe']=='Passer' and h['suite'].startswith('Alliance') for h in horizons), horizons
+# Comparer la même action à deux coups, sans passage, avec ou sans variantes.
+# Le QIC conservé doit rendre accessible la suite alliance.
+avant_paiements=deepcopy(ivits)
+g,l=next(cle for cle in actions(ivits) if cle[0]=='Institut Ivits' and cle[1].startswith('Station (1, 0) ·'))
+notes_station={g:{l:{'score':0}}}
+historique=anticiper(ivits,notes_station)
+dynamique=anticiper(ivits,notes_station,comparer_paiements=True)
+print('Comparaison paiements Ivits',json.dumps({'historique':historique,'variantes':dynamique},ensure_ascii=False),flush=True)
+assert not historique['limite'] and not dynamique['limite']
+candidat=next(c for c in dynamique['coups'] if c['coup']==l)
+assert candidat['suite'].startswith('Alliance') and candidat['alliance']['qic']==1
+assert candidat['indice_paiement']==0 and candidat['paiement']==[]
+ancien=next(c for c in historique['coups'] if c['coup']==l)
+assert candidat['priorite']>=ancien.get('priorite',float('-inf'))
+assert ivits==avant_paiements
 pilote['qic']=0
 _,plan=tester_station([9,0,0,7],1)
 assert not plan.get('suite','').startswith('Alliance')

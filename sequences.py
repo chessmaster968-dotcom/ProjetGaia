@@ -5,7 +5,7 @@ from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST
 from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
-from evaluation import Evaluation, valeur, evaluation
+from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
 from objectifs import technologies
@@ -707,12 +707,7 @@ def chercher(position, notes):
         analyze(position_active,effets)
         return position_active, effets
 
-    def estimer(coup):
-        if coup['passe']:
-            return 0
-        c,o,k,q,pw,tokens,_=coup['cout']
-        cout=0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-        return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+    estimer=estimation_recherche_adverse
 
     def choisir(etat, joueur, menace=None):
         candidats_joueur=candidats(etat,joueur)
@@ -892,7 +887,7 @@ def meilleure_suite(candidats, menaces):
     return max(plans,key=lambda plan:plan[0]) if plans else None
 
 
-def anticiper(position, notes):
+def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return {'coups': [], 'limite': False, 'selection': 0}
     pid = str(position['gamestate']['active_player'])
@@ -900,9 +895,7 @@ def anticiper(position, notes):
     def expire():
         return monotonic()-debut >= ANTICIPATION_BUDGET
 
-    def estimation(e):
-        c,o,k,q,pw,tokens,_ = e['cout']
-        return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+    estimation=estimation_anticipation
 
     def options(etat, alliances=False):
         effets = {}
@@ -927,6 +920,22 @@ def anticiper(position, notes):
             for conflit in e['conflits']:
                 menaces[conflit] = min(risque, menaces.get(conflit, 1))
 
+    # Les transitions depuis la position initiale servent à la fois de
+    # référence et de premiers coups. Réutiliser exactement le même résultat,
+    # sans partager de cache entre positions distinctes ni entre analyses.
+    transitions_initiales = {}
+    def appliquer_local(etat,g,l,e):
+        if etat is not position:
+            return appliquer(etat,g,e)
+        cle=(g,l)
+        if cle not in transitions_initiales:
+            if diagnostic is not None:
+                diagnostic['transitions_nouvelles']=diagnostic.get('transitions_nouvelles',0)+1
+            transitions_initiales[cle]=appliquer(etat,g,e)
+        elif diagnostic is not None:
+            diagnostic['transitions_reutilisees']=diagnostic.get('transitions_reutilisees',0)+1
+        return transitions_initiales[cle]
+
     def suites(etat, effets):
         avant = sum(valeur(etat,pid))
         resultat = []
@@ -935,7 +944,7 @@ def anticiper(position, notes):
         for g,l,e in diversifier_plans(actions, ANTICIPATION_SUITE_MAX):
             if expire():
                 return None
-            essai = appliquer(etat,g,e)
+            essai = appliquer_local(etat,g,l,e)
             if essai:
                 gain = sum(valeur(essai[0],pid))-avant
                 risque = min((menaces.get(c,1) for c in e['conflits']),default=1)
@@ -971,47 +980,97 @@ def anticiper(position, notes):
         reference_commune = meilleure_suite(reference+initiales,menaces)
         base_alliance = max([base]+[suite[0] for suite in initiales])
     coups = []
-    for g,l,e in selection:
-        n = notes[g][l]
-        if expire():
-            break
-        essai = appliquer(position,g,e)
-        if not essai:
-            continue
-        apres = essai[0]
-        effets = options(apres, alliances=True)
-        ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
-        candidats = suites(apres, ordinaires)
-        if candidats is None:
-            break
-        resultat = {'groupe':g,'coup':l,'bonus':0}
-        deja = n.get('delta_suite',0)
-        alliances = suites(apres,{cle:c for cle,c in effets.items() if c['alliance']})
-        if alliances is None:
-            break
-        if alliances:
-            gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
-            supplement = bonus_anticipation(gain,base_alliance,risque,deja)
-            resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
-            resultat['bonus'] = supplement
-            candidats.extend(alliances)
-        plan = meilleure_suite(candidats,menaces)
-        if plan:
-            attendu,g2,l2 = plan
-            total = sum(valeur(apres,pid))-valeur_initiale+attendu
-            # Même référence pour tous les plans. Conserver les ajustements
-            # du premier coup (urgence, renoncement) extérieurs à valeur().
-            priorite = n.get('priorite',n['score'])
-            ajustement = priorite-n['score']
-            comparaison = n.get('comparaison_anneau',{})
-            if 'avant' in comparaison:
-                ajustement = comparaison['avant']-n['score']
-            geo = n.get('potentiel_ip',{})
-            if not (g2=='Académie' and geo):
-                ajustement += geo.get('complement',geo.get('bonus',0))
-            score = total-(reference_commune[0] if reference_commune else 0)+ajustement
-            if 'avant' in comparaison:
-                score = max(score,priorite)
-            resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)
-        coups.append(resultat)
+    # Premier passage : couvrir tous les coups historiques. Second passage :
+    # enrichir les résultats avec les paiements alternatifs si le budget le permet.
+    resultats={}
+    for phase in (('historique','variantes') if comparer_paiements else ('historique',)):
+        for g,l,e in selection:
+            n = notes[g][l]
+            if expire():
+                break
+            essai = appliquer_local(position,g,l,e)
+            if not essai:
+                continue
+            def variantes_paiement(initial):
+                # Évaluer d'abord le paiement historique, avant de dépenser
+                # le budget sur les conversions alternatives.
+                if phase=='historique':
+                    yield None,initial
+                    return
+                vus=[initial[0]]
+                moteur=Conversions(joueur,bool(position['board'].get('config',{}).get('lostFleet')))
+                paiements=moteur.premiers_paiements(tuple(e['cout']),e['vers_gaia'],e['pierre_gaia'])
+                for indice in range(len(paiements)):
+                    if expire():
+                        return
+                    variante=appliquer(position,g,e,indice_paiement=indice)
+                    if variante is not None and not any(variante[0]==v for v in vus):
+                        vus.append(variante[0])
+                        yield indice,variante
+            meilleur_resultat=resultats.get((g,l))
+            for indice,essai in variantes_paiement(essai):
+                if expire():
+                    break
+                apres = essai[0]
+                effets = options(apres, alliances=True)
+                ordinaires = {cle:c for cle,c in effets.items() if not c['alliance']}
+                candidats = suites(apres, ordinaires)
+                if candidats is None:
+                    break
+                resultat = {'groupe':g,'coup':l,'bonus':0}
+                deja = n.get('delta_suite',0)
+                alliances = suites(apres,{cle:c for cle,c in effets.items() if c['alliance']})
+                if alliances is None:
+                    break
+                if alliances:
+                    gain,risque,_,label,alliance = max(alliances,key=lambda s:(s[0]-base_alliance)*s[1])
+                    supplement = bonus_anticipation(gain,base_alliance,risque,deja)
+                    resultat['alliance'] = {'coup':label,'jetons':alliance['cout'][5],'qic':alliance['cout'][3],'bonus':supplement}
+                    resultat['bonus'] = supplement
+                    candidats.extend(alliances)
+                plan = meilleure_suite(candidats,menaces)
+                if plan:
+                    attendu,g2,l2 = plan
+                    total = sum(valeur(apres,pid))-valeur_initiale+attendu
+                    # Même référence pour tous les plans. Conserver les ajustements
+                    # du premier coup (urgence, renoncement) extérieurs à valeur().
+                    priorite = n.get('priorite',n['score'])
+                    ajustement = priorite-n['score']
+                    comparaison = n.get('comparaison_anneau',{})
+                    if 'avant' in comparaison:
+                        ajustement = comparaison['avant']-n['score']
+                    geo = n.get('potentiel_ip',{})
+                    if not (g2=='Académie' and geo):
+                        ajustement += geo.get('complement',geo.get('bonus',0))
+                    score = total-(reference_commune[0] if reference_commune else 0)+ajustement
+                    if 'avant' in comparaison:
+                        score = max(score,priorite)
+                    resultat.update(plan=round(total,2),priorite=round(score,2),suite=g2+' · '+l2)
+                if comparer_paiements or diagnostic is not None and diagnostic.get('detail_scores'):
+                    if plan:
+                        avant_detail=valeur(position,pid)
+                        apres_detail=valeur(apres,pid)
+                        resultat['diagnostic_score']={
+                            'delta_premier':list(b-a for a,b in zip(avant_detail,apres_detail)),
+                            'suite_attendue':attendu,'reference':reference_commune[0] if reference_commune else 0,
+                            'ajustement':ajustement,'score_brut':total}
+                    if plan and diagnostic is not None and diagnostic.get('detail_scores'):
+                        # Rejouer uniquement la suite retenue pour attribuer le gain
+                        # brut aux six composantes ; le risque reste distinct.
+                        effet_suite=effets.get((g2,l2))
+                        suite_detail=appliquer(apres,g2,effet_suite) if effet_suite else None
+                        if suite_detail:
+                            fin_detail=valeur(suite_detail[0],pid)
+                            resultat['diagnostic_score']['delta_suite_brut']=[b-a for a,b in zip(apres_detail,fin_detail)]
+                            resultat['diagnostic_score']['reserve_avant_suite']=bilan_joueur(apres['players'][pid]) if 'bilan_joueur' in globals() else {k:apres['players'][pid][k] for k in ('gold','ore','knowledge','qic','power')}
+                            resultat['diagnostic_score']['reserve_apres_suite']={k:suite_detail[0]['players'][pid][k] for k in ('gold','ore','knowledge','qic','power')}
+                            resultat['diagnostic_score']['cout_suite']=effet_suite['cout']
+                    resultat['indice_paiement']=indice
+                    resultat['paiement']=list(essai[1])
+                if meilleur_resultat is None or resultat.get('priorite',float('-inf'))>meilleur_resultat.get('priorite',float('-inf')):
+                    meilleur_resultat=resultat
+            if meilleur_resultat is None:
+                break
+            resultats[g,l]=meilleur_resultat
+    coups=list(resultats.values())
     return {'coups':coups,'limite':expire(),'selection':len(selection)}

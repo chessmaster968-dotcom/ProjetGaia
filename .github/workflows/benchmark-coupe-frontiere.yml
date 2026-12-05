@@ -1,0 +1,82 @@
+name: Refonte A - benchmark coupe de frontière
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/benchmark-coupe-frontiere.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Références immuables, changement isolé
+        run: |
+          git worktree add --detach /tmp/gaia-avant-coupe 589a08ad045104778455ebc25e065de5bcdbfae5
+          git worktree add --detach /tmp/gaia-apres-coupe 1cbe621e2e28d9b9aac09bca94f81aa8998441ff
+          test "$(git diff --name-only 589a08ad045104778455ebc25e065de5bcdbfae5 1cbe621e2e28d9b9aac09bca94f81aa8998441ff)" = factions.py
+      - name: Comparaison exacte des groupes synthétiques
+        run: |
+          python - <<'PY'
+          import ast
+          import functools
+          import itertools
+          import operator
+          import random
+          from pathlib import Path
+          from statistics import median
+          from time import perf_counter
+
+          def charger(root):
+              source = (Path(root) / 'factions.py').read_text(encoding='utf-8')
+              tree = ast.parse(source)
+              fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                        and n.name == 'couper_frontiere_compacte')
+              module = ast.Module(body=[fn], type_ignores=[])
+              env = dict(groupby=itertools.groupby, itemgetter=operator.itemgetter)
+              exec(compile(module, source[:0] + 'factions.py', 'exec'), env)
+              return env[fn.name]
+
+          a, b = map(charger, ('/tmp/gaia-avant-coupe', '/tmp/gaia-apres-coupe'))
+          rng = random.Random(9846)
+          n = 0
+          for _ in range(500):
+              largeur = rng.randint(8, 30)
+              masque = rng.getrandbits(largeur)
+              poids = [rng.randint(1, 5) for _ in range(largeur)]
+              @functools.lru_cache(None)
+              def puissance(m):
+                  return sum(v for i, v in enumerate(poids) if m & (1 << i))
+              f = [rng.getrandbits(largeur) for _ in range(rng.randint(0, 2000))]
+              plafond = rng.randint(0, 300)
+              for frontiere in (f, set(f), dict.fromkeys(f)):
+                  assert a(frontiere, masque, puissance, plafond) == b(frontiere, masque, puissance, plafond)
+                  n += 1
+          print(n, 'sélections exactement identiques')
+          for taille in (3000, 6000, 10000):
+              frontiere = dict.fromkeys(rng.getrandbits(30) for _ in range(taille))
+              temps = [[], []]
+              for i in range(30):
+                  for j in ((0, 1) if i % 2 == 0 else (1, 0)):
+                      debut = perf_counter()
+                      (a, b)[j](frontiere, 127, int.bit_count, 2000)
+                      temps[j].append(perf_counter() - debut)
+              x, y = map(median, temps)
+              print(taille, 'médianes', x, y, 'variation %', (y / x - 1) * 100)
+          PY
+      - name: Comparaison exacte des plans et mesure froide réelle
+        run: timeout 1200s python comparer_planete_perdue.py --base /tmp/gaia-avant-coupe --candidat /tmp/gaia-apres-coupe --repetitions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-coupe-frontiere-publiques
+          path: bilan-planete-perdue.json
+          if-no-files-found: warn

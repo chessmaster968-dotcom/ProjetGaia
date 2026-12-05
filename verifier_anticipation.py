@@ -30,7 +30,7 @@ assert len(choix)==6 and {g for g,_,_ in choix}=={'Académie','Puissance','Insti
 
 # Rejouer l’export réel si son chemin est fourni.
 import sys
-if len(sys.argv)>1:
+if len(sys.argv)>1 and not sys.argv[1].startswith('--'):
     from notation import noter
     from sequences import anticiper
     position=json.loads(Path(sys.argv[1]).read_text())
@@ -73,10 +73,64 @@ g,label=next(cle for cle,e in choix.items() if cle[0]=='Recherche' and e['piste'
 assert choix[g,label]['choix_immediats']==('planète perdue',)
 avant=deepcopy(position)
 from time import monotonic
+from factions import routes_alliances
+cache_avant=routes_alliances.cache_info()
+diagnostic={}
 debut=monotonic()
-plan=anticiper(position,{g:{label:{'score':0}}})
+# Diagnostic optionnel : profil réel du test de référence, sans modifier son budget.
+if '--profil' in sys.argv:
+    import cProfile
+    import pstats
+    profil=cProfile.Profile()
+    plan=profil.runcall(anticiper,position,{g:{label:{'score':0}}},diagnostic=diagnostic)
+    pstats.Stats(profil).strip_dirs().sort_stats('cumulative').print_stats(30)
+else:
+    plan=anticiper(position,{g:{label:{'score':0}}},diagnostic=diagnostic)
 print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
+print('Transitions initiales',diagnostic,flush=True)
+cache_apres=routes_alliances.cache_info()
+print('Cache alliances : hits',cache_apres.hits-cache_avant.hits,'misses',cache_apres.misses-cache_avant.misses,'taille',cache_apres.currsize,'capacité',cache_apres.maxsize,flush=True)
+if '--cache' in sys.argv:
+    import sequences
+    from time import perf_counter
+    # Compare complete functional results, separately from the real-budget test.
+    # An external CI timeout remains mandatory.
+    horloge=sequences.monotonic
+    try:
+        sequences.monotonic=lambda:0
+        import factions
+        from functools import lru_cache
+        import os
+        # Isoler chaque capacité dans un processus de benchmark.
+        capacite=int(os.environ.get('GAIA_CACHE_BENCHMARK','256'))
+        original=factions.routes_alliances
+        routes_alliances=lru_cache(maxsize=capacite)(original.__wrapped__)
+        factions.routes_alliances=routes_alliances
+        import resource
+        reference=None
+        for nom in ('froid','chaud','chaud_2'):
+            avant_cache=routes_alliances.cache_info()
+            t=perf_counter()
+            diagnostic={}
+            resultat=anticiper(position,{g:{label:{'score':0}}},diagnostic=diagnostic)
+            duree=perf_counter()-t
+            apres_cache=routes_alliances.cache_info()
+            assert any(c['coup']==label and c.get('suite') for c in resultat['coups'])
+            assert position==avant
+            if reference is None:
+                reference=resultat
+            else:
+                assert reference==resultat, 'Résultats différents selon état du cache'
+            print('Benchmark cache',capacite,nom,round(duree,3),'s',
+                  'hits',apres_cache.hits-avant_cache.hits,
+                  'misses',apres_cache.misses-avant_cache.misses,
+                  'taille',apres_cache.currsize,'transitions',diagnostic,
+                  'rss_pic_mio',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,2),flush=True)
+    finally:
+        sequences.monotonic=horloge
+        factions.routes_alliances=original
+    sys.exit(0)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
 meilleure_action(position,pid,alternatives=reponses)

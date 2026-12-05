@@ -1,0 +1,33 @@
+name: Refonte A6 - rejeu alliances synthétiques
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - verifier_rejeu_alliances_refonte.py
+      - verifier_rejeu_phases_refonte.py
+      - .github/workflows/rejeu-alliances-refonte.yml
+      - sequences.py
+      - factions.py
+      - analyse.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alliances:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 360s python verifier_rejeu_alliances_refonte.py
+  placements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 360s python verifier_rejeu_phases_refonte.py

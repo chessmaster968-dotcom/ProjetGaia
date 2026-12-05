@@ -1,6 +1,8 @@
 """Règles de faction appliquées à l'état BGA du joueur actif."""
 from collections import deque
 from functools import lru_cache
+from itertools import groupby
+from operator import itemgetter
 from conversions import Conversions
 
 NAMES = ('','Terraniens','Lantides','Xenos','Gleens','Taklons','Ambas','Hadsch Hallas',
@@ -254,7 +256,8 @@ def relier_deux_groupes(depart, arrivee, espace, voisins, maximum, plafond=2000)
     return tuple(sorted(routes)),None
 
 
-@lru_cache(maxsize=32)
+# Conserver un cycle complet de placements de planète perdue pour les reprises.
+@lru_cache(maxsize=1024)
 def routes_alliances(puissances, space, existing, threshold, maximum):
     """Deux projections avec le même réseau et le même budget ont les mêmes trajets."""
     return chercher_routes(puissances,space,existing,threshold,maximum)
@@ -272,15 +275,33 @@ def couper_frontiere_compacte(frontiere, masque_pieces, puissance_groupe, plafon
     selection = [n for _, n, _ in representants[:plafond]]
     if len(selection) == plafond:
         return selection
-    autres = {}
-    for puissance, premier, groupe in representants:
-        if len(groupes[groupe]) > 1:
-            autres.setdefault(puissance, []).extend(n for n in groupes[groupe] if n != premier)
-    for puissance in sorted(autres, reverse=True):
-        selection.extend(sorted(autres[puissance], reverse=True)[:plafond-len(selection)])
+    # Les représentants sont déjà triés par puissance décroissante. Ne
+    # matérialiser les états secondaires que pour les puissances nécessaires.
+    # Sur la frontière interne (dict), chaque masque est unique : remove et
+    # extend travaillent sur les listes temporaires, sans toucher à l'entrée.
+    uniques = isinstance(frontiere, (dict, set, frozenset))
+    for _, rang in groupby(representants, key=itemgetter(0)):
+        autres = []
+        for _, premier, groupe in rang:
+            nodes = groupes[groupe]
+            if len(nodes) > 1:
+                if uniques:
+                    nodes.remove(premier)
+                    autres.extend(nodes)
+                else:
+                    # Conserver la sémantique pour un itérable avec doublons.
+                    autres.extend(n for n in nodes if n != premier)
+        selection.extend(sorted(autres, reverse=True)[:plafond-len(selection)])
         if len(selection) == plafond:
             break
     return selection
+
+
+@lru_cache(maxsize=128)
+def voisinage_alliances(allowed):
+    """Adjacences invariantes lorsqu'une case libre devient un bâtiment."""
+    return {key: frozenset((key[0]+dq,key[1]+dr) for dq,dr in VOISINS) & allowed
+            for key in allowed}
 
 
 @lru_cache(maxsize=128)
@@ -288,8 +309,7 @@ def geometrie_alliances(pieces_coords, space, existing):
     """Topologie partagée entre budgets de satellites et puissances différentes."""
     pieces = frozenset(pieces_coords)
     allowed = space | pieces | existing
-    neighbors = {key: frozenset((key[0]+dq,key[1]+dr) for dq,dr in VOISINS) & allowed
-                 for key in allowed}
+    neighbors = voisinage_alliances(allowed)
     composantes = {}
     for key in pieces:
         if key in composantes:
@@ -369,13 +389,22 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
     # atteignables depuis AU MOINS une case de l'état. Un bit par bâtiment
     # évite de refaire une boucle sur chaque bâtiment pour chaque état.
     powers = tuple(pieces.values())
+    # Chaque bâtiment devient accessible à partir d'une distance minimale.
+    # Construire une fois les événements, puis les masques cumulatifs.
+    # Même borne à chaque budget, sans rescanner toutes les distances.
     atteignables = []
-    for restant in range(maximum+1):
-        atteignables.append({
-            node: sum(1 << i for i, couts in enumerate(distances.values())
-                      if couts.get(node, maximum+1) <= restant)
-            for node in allowed
-        })
+    evenements = [dict() for _ in range(maximum+1)]
+    for i, couts in enumerate(distances.values()):
+        bit = 1 << i
+        for node, d in couts.items():
+            if node in allowed and 0 <= d <= maximum:
+                ev = evenements[d]
+                ev[node] = ev.get(node, 0) | bit
+    courants = dict.fromkeys(allowed, 0)
+    for ev in evenements:
+        for node, masque in ev.items():
+            courants[node] |= masque
+        atteignables.append(courants.copy())
 
     @lru_cache(maxsize=4096)
     def puissance_masque(mask):
@@ -522,7 +551,8 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
                         nouveau = connected | closures[bit]
                         # Union associative : le bord ne dépend pas du trajet
                         # qui a conduit à cet ensemble de cases.
-                        following.setdefault(nouveau, bord | bords_fermetures[bit])
+                        if nouveau not in following:
+                            following[nouveau] = bord | bords_fermetures[bit]
                         targets ^= bit
             if len(following) > plafond:
                 if limite is None:

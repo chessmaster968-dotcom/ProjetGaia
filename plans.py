@@ -3,7 +3,8 @@ import json
 from hashlib import sha256
 from time import monotonic
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
-from evaluation import Evaluation, composantes, evaluation, potentiel_flotte
+from evaluation import Evaluation, composantes, evaluation, potentiel_flotte, estimation_coup, estimation_coup_dynamique, delta_composantes, penalite_risque_suite, prolonger_composantes
+from conversions import Reserve
 from objectifs import objectifs_fin
 from puissance import Bols
 from analyse import analyze
@@ -14,6 +15,22 @@ from report import prochaine_manche, resoudre_gaia, gain_bricolage_expirant
 from sequences import appliquer, diversifier, diversifier_plans
 
 LARGEUR = 8
+
+
+def composantes_politique(etat,pid,politique='historique',objectifs_arretes=None):
+    """Profil expérimental distinct de la présélection dynamique."""
+    base=composantes(etat,pid) if objectifs_arretes is None else composantes(etat,pid,objectifs_arretes=objectifs_arretes)
+    if politique=='reconstruction':
+        modele=Evaluation.position(etat,pid)
+        reserve=Reserve.joueur(etat['players'][pid])
+        base['puissance']=modele.cycle_reconstituable(reserve.bols,reserve.minerai)
+    return base
+
+
+def evaluation_politique(etat,pid,politique='historique'):
+    if politique!='reconstruction':
+        return evaluation(etat,pid)
+    return sum(composantes_politique(etat,pid,politique).values())
 
 
 def activer(etat, joueur):
@@ -58,15 +75,17 @@ def cle_transition(etat, label):
     return (label, empreinte(etat), json.dumps(trace,sort_keys=True,ensure_ascii=False))
 
 
-def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
+def cle_cache_plan(etat, terminal, passage, prolonger, cibles, politique='historique'):
     # Le plan prolongé expose le paiement du premier coup : ne jamais réutiliser
     # un résultat avec un historique différent, même si le plateau est identique.
     historique=(json.dumps(etat['derniere_action'],sort_keys=True,ensure_ascii=False)
                 if prolonger else None)
-    return (empreinte(etat),terminal,passage,prolonger,cibles,historique)
+    return (empreinte(etat),terminal,passage,prolonger,cibles,historique,politique)
 
 
-def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
+def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None,politique='historique'):
+    if politique not in ('historique','dynamique','reconstruction'):
+        raise ValueError('Politique de présélection inconnue')
     p=etat['players'][pid]
     if (etat['board'].get('config',{}).get('lostFleet') and p['raceId']==15
             and not p.get('activeTinkerTokenId')):
@@ -74,7 +93,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
         for t in tuiles_bricolage(p,etat['board']):
             joueur=choisir_bricolage(p,etat['board'],t)
             variantes=[]
-            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture)
+            option=meilleure_action({**etat,'players':{**etat['players'],pid:joueur}},pid,filtre,variantes,cibles,toutes,couverture,politique)
             if option:
                 for v,s,l in variantes:
                     action={**s['derniere_action'],'tuile_bricolage':t}
@@ -97,15 +116,17 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
     protege=protege and bool(brico)
     potentiel_initial=potentiel_flotte(actif,pid)
     primes_exploration={}
+    modele=Evaluation.position(actif,pid) if politique=='dynamique' else None
+    reserve=Reserve.joueur(p) if politique=='dynamique' else None
     def estimation(item):
         e=item[1]
         v=e.get('vaisseau')
         if item[0][0]=='Explorer' and v and v not in primes_exploration:
             primes_exploration[v]=potentiel_flotte(actif,pid,explorer=v)-potentiel_initial
-        cr,o,k,q,pw,jetons,_=e['cout']
-        return (e['pv']+e['pv_fin']+e.get('correction_distance',0)+e['recherche']+(primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0)
-                -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
-                +sum(e['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
+        prime=primes_exploration.get(v,0) if item[0][0]=='Explorer' else 0
+        if politique=='dynamique':
+            return estimation_coup_dynamique(actif,pid,item[0][0],e,modele,reserve,prime)
+        return estimation_coup(e,prime)
     tries=sorted(effets.items(),key=estimation,reverse=True)
     choix=diversifier_plans(((g,l,e) for (g,l),e in tries),LARGEUR)
     # Tous les boosters restent en concurrence, même quand les actions se ressemblent.
@@ -128,7 +149,7 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
             continue
         if couverture is not None:
             couverture['simulees']+=1
-        score=evaluation(suivant,pid)
+        score=evaluation_politique(suivant,pid,politique)
         if alternatives is not None:
             alternatives.append((score,suivant,g+' · '+l))
         # Le passage reste légal mais ne peut être retenu à la place du gain gratuit.
@@ -156,7 +177,11 @@ def nouvelle_manche(etat,ordre):
     return debut
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False, politique='historique'):
+    def choisir(*args,**kwargs):
+        # Preserve historical call signatures for existing tests and integrations.
+        if politique!='historique': kwargs['politique']=politique
+        return meilleure_action(*args,**kwargs)
     etats_reponses=[]
     etat=premier
     reponses=[]
@@ -168,12 +193,12 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             choix=[]
             cibles=variante['cibles']
             if variante.get('forcee'):
-                action=meilleure_action(etat,j,filtre=lambda e:any(k in cibles for k in e['conflits']),toutes=True)
+                action=choisir(etat,j,filtre=lambda e:any(k in cibles for k in e['conflits']),toutes=True)
                 if action is None:
                     return False
                 variante.update(joueur=j,coup=action[2])
             else:
-                action=meilleure_action(etat,j,alternatives=choix,cibles=cibles)
+                action=choisir(etat,j,alternatives=choix,cibles=cibles)
             if action and not variante.get('forcee'):
                 candidats=[c for c in choix if cle_transition(c[1],c[2])!=cle_transition(action[1],action[2])
                            and action[0]-c[0]<=1]
@@ -185,7 +210,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 action=max(candidats,key=priorite)
                 variante.update(joueur=j,coup=action[2])
         else:
-            action=meilleure_action(etat,j)
+            action=choisir(etat,j)
         if action is None:
             return False
         _,etat,label=action
@@ -206,9 +231,9 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         if any(statut_adverse(etat['players'][j])=='peut jouer' for j in autres):
             return {'raison':'Fin de manche non atteinte dans la recherche'}
     if reperer_suite:
-        suite=meilleure_action(etat,pid,filtre=lambda e:not e['passe'])
+        suite=choisir(etat,pid,filtre=lambda e:not e['passe'])
         return {'cible':suite[1]['derniere_action']['id']} if suite else {}
-    depart=composantes(position,pid)
+    depart=composantes_politique(position,pid,politique)
     def bilan(fin,label,arrivee=None):
         trace=fin.get('derniere_action') or {}
         action=trace.get('action_commune')
@@ -218,8 +243,8 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 and position['board']['usedActions'][action]):
             return {'raison':'Suite illégale : action commune déjà utilisée dans la manche'}
         if arrivee is None:
-            arrivee=composantes(fin,pid)
-        delta={k:arrivee[k]-v for k,v in depart.items()}
+            arrivee=composantes_politique(fin,pid,politique)
+        delta=delta_composantes(depart,arrivee)
         return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
                     transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
                     fin=bilan_joueur(fin['players'][pid]),empreinte_finale=empreinte(fin),reponses=reponses)
@@ -227,7 +252,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
     if terminal:
         if etat['board']['roundNum']==6:
             objectifs=objectifs_fin(etat)
-            final=composantes(etat,pid,objectifs_arretes=objectifs)
+            final=composantes_politique(etat,pid,politique,objectifs_arretes=objectifs)
             resultat=bilan(etat,'Fin de partie',final)
             decompte={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
             decompte['detail_objectifs']=[]
@@ -249,8 +274,8 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             return {'raison':'Revenu ou booster de la prochaine manche inconnu'}
         # Neutraliser la perception commune hors booster et le changement de manche.
         reference=prochaine_manche(etat,pid,0,ZERO)
-        neutre=composantes(reference,pid)
-        cloture=composantes(etat,pid)
+        neutre=composantes_politique(reference,pid,politique)
+        cloture=composantes_politique(etat,pid,politique)
         # Le revenu du booster est perçu dans l'ouverture réelle uniquement.
         cloture['booster']=0
         for k in depart:
@@ -264,7 +289,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         actif=activer(etat,pid)
         effets={}
         analyze(actif,effets,passage_seul=not prolonger)
-        avant_passage=composantes(actif,pid)
+        avant_passage=composantes_politique(actif,pid,politique)
         meilleur=None
         for (g,label),e in effets.items():
             if not e['passe']:
@@ -272,10 +297,10 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
             cloture=jouer(actif,g,e,LARGEUR)
             if cloture is None:
                 continue
-            suite=simuler(actif,pid,cloture,True,toutes_suites=toutes_suites)
+            suite=simuler(actif,pid,cloture,True,toutes_suites=toutes_suites,politique=politique)
             if 'plan' not in suite:
                 continue
-            delta={k:v+avant_passage[k]-depart[k] for k,v in suite['composantes'].items()}
+            delta=prolonger_composantes(depart,avant_passage,suite['composantes'])
             score=round(sum(delta.values()),2)
             if meilleur is None or score>meilleur['plan']:
                 meilleur=dict(suite,plan=score,composantes=delta,reponses=reponses+suite['reponses'],
@@ -297,10 +322,10 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 if cle in vus:
                     continue
                 vus.add(cle)
-                branche=simuler(actif,pid,fin,False,comparer_passage=True,toutes_suites=toutes_suites)
+                branche=simuler(actif,pid,fin,False,comparer_passage=True,toutes_suites=toutes_suites,politique=politique)
                 if 'plan' not in branche:
                     continue
-                delta={k:v+avant_passage[k]-depart[k] for k,v in branche['composantes'].items()}
+                delta=prolonger_composantes(depart,avant_passage,branche['composantes'])
                 score=round(sum(delta.values()),2)
                 essais.append(dict(id=trace['id'],coup=label,plan=score,paiement=premier['derniere_action']['paiement'],
                                    signature_suite=sha256(json.dumps(cle,ensure_ascii=False).encode()).hexdigest()))
@@ -314,7 +339,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 meilleur['suites_comparees']=essais
         return meilleur or {'raison':'Passage différé non simulable'}
     couverture=dict(generees=0,essayees=0,simulees=0)
-    suite=meilleure_action(etat,pid,filtre=filtre_suite,toutes=toutes_suites,couverture=couverture)
+    suite=choisir(etat,pid,filtre=filtre_suite,toutes=toutes_suites,couverture=couverture)
     if suite is None:
         return {'raison':'Deuxième action non simulable'}
     _,fin,label=suite
@@ -335,22 +360,21 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
                 continue
             scenario={'index':i,'cibles':cibles,'forcee':True}
             autre=simuler(position,pid,premier,terminal,filtre_suite=filtre_suite,
-                          variante=scenario,toutes_suites=toutes_suites)
+                          variante=scenario,toutes_suites=toutes_suites,politique=politique)
             if 'plan' in autre and 'joueur' in scenario:
                 risques.append(dict(plan=autre['plan'],suite=autre['suite'],
                     coup=scenario['coup'],joueur=avant['players'][j].get('name') or j))
         if risques:
             pire=min(risques,key=lambda r:r['plan'])
             brut=resultat['plan']
-            perte=max(0.,brut-pire['plan'])
-            penalite=round(.5*perte,2)
+            perte,penalite=penalite_risque_suite(brut,pire['plan'])
             resultat.update(plan=round(brut-penalite,2),plan_sans_risque=brut,
                 risque_suite=dict(pire,perte=round(perte,2),penalite=penalite,scenarios=len(risques)))
             resultat['composantes']['risque_adverse']=-penalite
     return resultat
 
 
-def comparer_report(position,pid,effets,lignes,toutes_suites=False):
+def comparer_report(position,pid,effets,lignes,toutes_suites=False,politique='historique'):
     board=position['board']
     manche=board['roundNum']
     if manche>=6:
@@ -370,7 +394,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
         etat=jouer(activer(position,pid),ligne['groupe'],effet(ligne),indice_paiement=ligne['transition']['indice_paiement'])
         for j,p in ordre_adverse(activer(position,pid)):
             if statut_adverse(p)=='peut jouer':
-                choix=meilleure_action(etat,j)
+                choix=meilleure_action(etat,j,**({'politique':politique} if politique!='historique' else {}))
                 if choix is None:
                     return
                 etat=choix[1]
@@ -383,9 +407,9 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
                 continue
             passe=jouer(etat,g,e)
             if passe:
-                plan=simuler(etat,pid,passe,True,filtre,toutes_suites=toutes_suites)
+                plan=simuler(etat,pid,passe,True,filtre,toutes_suites=toutes_suites,politique=politique)
                 if 'plan' in plan:
-                    score=plan['plan']+evaluation(etat,pid)-evaluation(position,pid)
+                    score=plan['plan']+evaluation_politique(etat,pid,politique)-evaluation_politique(position,pid,politique)
                     variantes.append(dict(score=round(score,2),booster=e['booster_suivant'],suite=plan['suite']))
         if not variantes:
             return
@@ -395,7 +419,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False):
         ligne['comparaison_report']=bilan
 
 
-def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None):
+def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None,politique='historique'):
     debut=monotonic()
     borne=budget_secondes is not None
     def expire():
@@ -426,16 +450,16 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         if prolonger:
             reperes=set()
             for s in etats:
-                cible=simuler(position,pid,s,False,reperer_suite=True).get('cible')
+                cible=simuler(position,pid,s,False,reperer_suite=True,politique=politique).get('cible')
                 if cible:
                     reperes.add(cible)
             cibles=tuple(sorted(reperes))
         for apres in etats:
             if expire():
                 break
-            cle=cle_cache_plan(apres,e['passe'],passage,prolonger,cibles)
+            cle=cle_cache_plan(apres,e['passe'],passage,prolonger,cibles,politique)
             if cle not in cache:
-                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites)
+                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites,politique=politique)
             plan=cache[cle]
             essais.extend(plan.get('suites_comparees',[]))
             valeur=(plan.get('plan',float('-inf')),-len(apres['derniere_action']['paiement']))
@@ -557,7 +581,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             modele=Evaluation.position(apres,pid)
             ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
     if not expire():
-        comparer_report(position,pid,effets,lignes,toutes_suites)
+        comparer_report(position,pid,effets,lignes,toutes_suites,politique)
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
     for r in classes:
@@ -575,7 +599,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         avant_suite=passage['index'] if passage else len(r['reponses'])
         for i in range(min(avant_suite,len(position['players'])-1)):
             variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
-            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()),toutes_suites=toutes_suites)
+            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()),toutes_suites=toutes_suites,politique=politique)
             if 'plan' in autre and 'joueur' in variante:
                 variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
                                       joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))

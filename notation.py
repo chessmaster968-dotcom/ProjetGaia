@@ -4,8 +4,9 @@ from functools import lru_cache
 from itertools import islice
 
 from factions import a_passe, poser_anneau, terraforming
-from evaluation import Evaluation, valeur_action_academie, potentiel_flotte
-from actions import variation_revenu
+from evaluation import (Evaluation, potentiel_flotte, poids_objectifs,
+                        points_coup, score_initial, estimation_urgence, delta_academie, delta_anticipation, prime_urgence,
+                        stock_jetons_cycle)
 from analyse import analyze, distance, NAVIGATION_RANGE
 from conversions import Conversions
 
@@ -140,7 +141,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
 
     def stock(reserve):
         b = reserve.bols
-        return b.i + b.ii + b.iii + b.gaia + int(b.pierre >= 0)
+        return stock_jetons_cycle(b)
 
     estimation = Evaluation.position(position,str(position['gamestate']['active_player']))
     valeur = estimation.total
@@ -155,10 +156,10 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
                     pierre=0 if coup['pierre_gaia'] else b.pierre)
         return replace(reserve.changer(**coup['gains']), bols=b)
 
-    poids_fin = (manche+2)/8
+    poids_fin = poids_objectifs(manche)
 
     def points(coup):
-        return coup['pv'] + poids_fin*(coup['pv_fin'] + coup.get('correction_distance',0) + coup['recherche'])
+        return points_coup(coup,manche)
 
     @lru_cache(maxsize=384)
     def paiements(reserve, cout, gaia, nombre, garder_pierre=False):
@@ -241,19 +242,7 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
         if progression and (index==1 or index%5==0):
             progression(f'Notation initiale : {index}/{len(details)}')
         reference,reference_label = (0,'') if rapide else suite(depart,coup,reference=True)
-        valeur_academie=0.0
-        if cle[0]=='Académie':
-            if coup.get('construction'):
-                _,cote=coup['construction']
-                if manche<6:
-                    variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
-                    valeur_academie+=sum(v*c for v,c in zip(variation[:4],(.3,.75,.8,1.1)))
-                if cote==8:
-                    futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
-                    valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
-            else:
-                futur={**joueur,'hasUsedAcademyAction':1}
-                valeur_academie+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+        valeur_academie=delta_academie(position,pid_flotte,coup) if cle[0]=='Académie' else 0.0
         meilleur = None
         for chemin,paye in paiements(depart,coup['cout'],coup['vers_gaia'],2 if rapide else 6,coup['pierre_gaia']):
             apres = effets(paye,coup)
@@ -262,12 +251,12 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
             continuation,libelle = (0,'') if rapide or coup['passe'] or coup['incomplet'] else suite(apres,coup)
             immediate = 0 if coup['passe'] and manche==6 else points(coup)
             delta = valeur(apres)-valeur(depart)
-            delta_suite = 0 if coup['incomplet'] else 0.65*(continuation-reference)
-            revenu = estimation.revenu_technologie(coup['tech'])-estimation.revenu_technologie(coup['cover'])
+            delta_suite = delta_anticipation(continuation,reference,coup['incomplet'])
+            revenu = estimation.delta_revenu_technologie(coup['tech'],coup['cover'])
             prime_flotte=0.0
             if cle[0]=='Explorer' and coup.get('vaisseau'):
                 prime_flotte=option_flotte(coup['vaisseau'],apres)-option_flotte(None,depart)
-            score = immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
+            score = score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flotte)
             if meilleur is None or score>meilleur['score']:
                 chemin_retenu, solde_retenu = chemin, paye
                 credits_retenus = apres.credits
@@ -347,10 +336,7 @@ def evaluer_urgence(position, notes):
                 if coup['passe']:
                     continue
                 cibles_accessibles.update(coup['conflits'])
-                c,o,k,q,pw,tokens,_ = coup['cout']
-                cout = 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
-                valeur = (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
-                          + 0.4*sum(coup['gains'].values()))
+                valeur = estimation_urgence(coup)
                 rang.append((label,coup,valeur,preparation=='direct'))
         rang.sort(key=lambda option: -option[2])
         if not rang:
@@ -385,7 +371,7 @@ def evaluer_urgence(position, notes):
             note['menaces']=[dict(joueur=j,nature=n,cible=str(c),coup=l,direct=d)
                              for (_,j,l,d),(n,c) in risques]
             secours = repli((nature,cible))
-            urgence = round(min(4,max(0,note['score']-max(0,secours))*poids*0.5),2)
+            urgence = prime_urgence(note['score'],secours,poids)
             note.update(urgence=urgence,priorite=round(note['score']+urgence,2),
                         menace={'joueur':joueur,'nature':nature,'cible':str(cible),
                                 'coup':label,'direct':direct})

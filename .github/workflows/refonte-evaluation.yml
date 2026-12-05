@@ -1,0 +1,181 @@
+name: Refonte A - comparaison différentielle publique
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '**.py'
+      - '**.js'
+      - '**.mjs'
+      - '**.json'
+      - 'index.html'
+      - '.github/workflows/refonte-evaluation.yml'
+  workflow_dispatch:
+concurrency:
+  group: refonte-evaluation-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  equivalence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - position: coup61.json
+            mode: "--plans"
+          - position: coup61.json
+            mode: "--complet --plans"
+          - position: positions_temoin/briconautes_116.json
+            mode: "--plans"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Référence immuable
+        run: git worktree add --detach /tmp/gaia-reference e6c77d5ba280d909143071d22da6d6f15a6ba371
+      - name: Compilation
+        run: python -m compileall -q .
+      - name: Comparaison des résultats
+        run: |
+          python comparer_notation_refonte.py --base /tmp/gaia-reference --position "${{ matrix.position }}" --timeout 240 --repetitions 3 ${{ matrix.mode }} --detail-public
+  regressions-publiques:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: git worktree add --detach /tmp/gaia-reference e6c77d5ba280d909143071d22da6d6f15a6ba371
+      - name: Vérifications ciblées avant et après
+        shell: bash
+        run: |
+          status=0
+          for engine in /tmp/gaia-reference "$GITHUB_WORKSPACE"; do
+            (
+              cd "$engine"
+              result=0
+              for test in verifier_economie.py verifier_resilience_puissance.py verifier_potentiel_flotte.py verifier_puissance.py verifier_plans.py verifier_report.py verifier_tempo.py verifier_anticipation.py; do
+                echo "::group::$engine / $test"
+                timeout 120s python "$test" || { echo "::error::$test en échec ou interrompu ($?)"; result=1; }
+                echo "::endgroup::"
+              done
+              exit "$result"
+            ) || status=1
+          done
+          exit "$status"
+  controles-candidat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Régression composition des plans
+        run: python verifier_composition_plans.py
+      - name: Contrat des composantes
+        if: always()
+        run: python verifier_composantes_evaluation.py
+      - name: Comparaison des présélections
+        if: always()
+        run: python comparer_preselection.py --stress
+  comparaison-plans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison des plans à premier coup identique
+        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --detail-public --passages
+  profil-anticipation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Profil Planète perdue (budget réel conservé)
+        run: timeout 120s python verifier_anticipation.py --profil
+  equivalence-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: git worktree add --detach /tmp/gaia-avant-a5 23b20d04c98d8624b3146412c6a65cb1909b963a
+      - name: Comparaison exacte des tracés avant et après
+        run: timeout 360s python comparer_traces_refonte.py --base /tmp/gaia-avant-a5
+      - name: Régressions fonctionnelles alliances avant et après
+        if: always()
+        shell: bash
+        run: |
+          status=0
+          for engine in /tmp/gaia-avant-a5 "$GITHUB_WORKSPACE"; do
+            echo "::group::$engine"
+            (cd "$engine" && timeout 180s python verifier_alliances.py) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+  benchmark-cache-alliances:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        capacite: [256, 1024]
+    env:
+      GAIA_CACHE_BENCHMARK: ${{ matrix.capacite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison complète à froid et à chaud
+        run: timeout 360s python verifier_anticipation.py --cache
+  comparaison-paiements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 360s python comparer_paiements_anticipation.py "${{ matrix.position }}" --stress
+
+  anticipation-reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison expérimentale reconstruction et réactions adverses
+        run: timeout 600s python comparer_politiques_plans.py "${{ matrix.position }}" --candidat reconstruction --passages --detail-public

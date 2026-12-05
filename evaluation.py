@@ -6,6 +6,35 @@ from conversions import Reserve
 from boosters import BOOST, points_booster, points_passage
 from factions import a_passe, qic_income
 
+# Référentiel économique historique partagé. Les prix de menace et de
+# renoncement restent des profils distincts, même lorsque des valeurs coïncident.
+PRIX_RESSOURCES_REFERENCE = (.3,.75,.8,1.1)
+PRIX_CREDIT, PRIX_MINERAI, PRIX_CONNAISSANCE, PRIX_QIC = PRIX_RESSOURCES_REFERENCE
+PRIX_PUISSANCE_FILTRE = .22
+PRIX_JETON_FILTRE = .25
+PRIX_PUISSANCE_RENONCEMENT = .3
+GAIN_GENERIQUE_FILTRE = .4
+PRIX_MENACE = (.3,.65,.7,.22,.25)  # QIC : soustraction historique à coefficient entier 1.
+ACTUALISATION_MANCHE_REFERENCE = .85
+
+
+def horizon_actualise(debut, fin, origine=0):
+    """Somme historique sur [debut, fin), sans arrondi ni formule fermée.
+    Les appels conservent leurs horizons propres (revenu, action, accès).
+    """
+    return sum(ACTUALISATION_MANCHE_REFERENCE**(tour-origine) for tour in range(debut,fin))
+
+
+def valeur_revenu_tech_reference(minerai,credits,connaissance):
+    # Ordre historique distinct de la valorisation du revenu exporté.
+    return PRIX_MINERAI*minerai+PRIX_CREDIT*credits+PRIX_CONNAISSANCE*connaissance
+
+
+def stock_jetons_cycle(b):
+    """Stock valorisé historiquement : Gaia et pierre-esprit inclus.
+    Ce n'est pas le nombre de jetons immédiatement dépensables.
+    """
+    return b.i+b.ii+b.iii+b.gaia+int(b.pierre>=0)
 
 
 @dataclass(frozen=True)
@@ -37,13 +66,13 @@ class Evaluation:
 
     # Besoin de référence : un petit programme de construction/recherche.
     # Les seuils sont des heuristiques, pas des coûts réglementaires.
-    COEFFICIENTS = (.3,.75,.8,1.1)
+    COEFFICIENTS = PRIX_RESSOURCES_REFERENCE
     BESOINS = (10,5,4,2)
 
     def ressources_reference(self, r):
         if self.manche==6:
             return self.points_ressources_fin(r)
-        return .3*r.credits+.75*r.minerai+.8*r.connaissance+1.1*r.qic
+        return PRIX_CREDIT*r.credits+PRIX_MINERAI*r.minerai+PRIX_CONNAISSANCE*r.connaissance+PRIX_QIC*r.qic
 
     def marginale(self, index, stock):
         base=self.COEFFICIENTS[index]
@@ -101,8 +130,16 @@ class Evaluation:
 
     def revenu_technologie(self, tile):
         minerai,credits,connaissance,charge=REVENUS_TECH.get(tile,(0,0,0,0))
-        valeur=.75*minerai+.3*credits+.8*connaissance+.15*self.multiplicateur*charge
-        return valeur*sum(.85**tour for tour in range(6-self.manche))
+        valeur=valeur_revenu_tech_reference(minerai,credits,connaissance)+.15*self.multiplicateur*charge
+        return valeur*horizon_actualise(0,6-self.manche)
+
+    def delta_revenu_technologie(self, tech, cover):
+        """Gain net de revenu technologique, distinct du gain de PV."""
+        return self.revenu_technologie(tech)-self.revenu_technologie(cover)
+
+    def capacite_durable(self,b):
+        """Capacité du moteur incluant le retour ultérieur des jetons Gaia."""
+        return (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur+3*int(b.pierre>=0)
 
     @lru_cache(maxsize=16384)
     def acces_puissance(self, b):
@@ -136,7 +173,7 @@ class Evaluation:
         manque=0
         for seuil,date,prime in zip((4,6),self.acces_puissance(b),(1.2,.6)):
             if capacite<seuil:
-                manque+=prime*sum(.85**(m-self.manche) for m in range(self.manche,date))
+                manque+=prime*horizon_actualise(self.manche,date,self.manche)
         return -manque
 
     def resilience_puissance(self, b):
@@ -150,22 +187,46 @@ class Evaluation:
         horizon = max(0, 6-self.manche)
         if not horizon:
             return 0.0
-        capacite = (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur + 3*int(b.pierre>=0)
+        capacite = self.capacite_durable(b)
         cible = 7
         manque = lambda n: max(0, cible-n)**2
         valeur = -.55*manque(capacite)
         for tour in range(1, horizon+1):
             capacite += (self.nouveaux+self.directs)*self.multiplicateur
-            valeur -= .30*.85**(tour-1)*manque(capacite)
+            valeur -= .30*ACTUALISATION_MANCHE_REFERENCE**(tour-1)*manque(capacite)
         # Horizon stratégique : 100/80/60/40/20/0 % selon la manche.
         return valeur*min(1, horizon/5)
+
+    def reconstruction_jetons(self,b,minerai,n):
+        """État reconstruit de n jetons et coût marginal du n-ième minerai.
+        Les limites, horizons et agrégations restent propres à chaque profil.
+        """
+        prix=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
+        retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+        return prix,retabli
+
+    def resilience_reconstituable(self, b, minerai=0):
+        """Profil candidat : conserver la pénalité historique, mais autoriser
+        une reconstitution volontaire payée au coût marginal des minerais.
+        Ne pas présumer de revenus futurs inconnus ni créer de jetons gratuits.
+        """
+        valeur=self.resilience_puissance(b)
+        if self.manche>=6:
+            return valeur
+        capacite=self.capacite_durable(b)
+        cout=0.
+        for n in range(1,min(minerai,max(0,(7-capacite+self.multiplicateur-1)//self.multiplicateur))+1):
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
+            valeur=max(valeur,self.resilience_puissance(retabli)-cout)
+        return valeur
 
     @lru_cache(maxsize=16384)
     def cycle(self, b, minerai=0):
         if self.manche==6:
             return 0
         # Stock de remplacement : le minerai peut recréer un jeton I.
-        stock = b.i+b.ii+b.iii+b.gaia+int(b.pierre>=0)
+        stock = stock_jetons_cycle(b)
         valeur = .75*min(stock,8)
         # Valeur d'usage distincte du stock. Un jeton II est à mi-chemin.
         valeur += .30*self.multiplicateur*(b.iii+.5*b.ii)
@@ -174,18 +235,154 @@ class Evaluation:
         for tour in range(1,7-self.manche):
             stock += self.nouveaux+self.directs
             disponibles = min(stock, self.charge/2+self.directs)
-            valeur += .55*self.multiplicateur*disponibles*.85**(tour-1)
+            valeur += .55*self.multiplicateur*disponibles*ACTUALISATION_MANCHE_REFERENCE**(tour-1)
         acces=self.valeur_acces(b)
         cout=0
         for n in range(1,min(minerai,6,max(0,6-b.i-b.ii-b.iii))+1):
-            cout+=self.marginale(1,minerai-n) if self.dynamique else self.COEFFICIENTS[1]
-            retabli=replace(b,iii=b.iii+n) if self.race==3 and self.flotte else replace(b,i=b.i+n)
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
             acces=max(acces,self.valeur_acces(retabli)-cout)
         valeur+=acces+self.resilience_puissance(b)
         return valeur
 
+    def cycle_reconstituable(self, b, minerai=0):
+        """Comparer un état réel et des états reconstruits, à coût payé une fois.
+        L'accès, la résilience et le stock utilisent la même reconstruction.
+        Le modèle interne n'ajoute pas une deuxième reconstruction hypothétique.
+        """
+        meilleur=self.cycle(b,0)
+        if self.manche>=6:
+            return meilleur
+        cout=0.
+        for n in range(1,min(minerai,8)+1):
+            prix,retabli=self.reconstruction_jetons(b,minerai,n)
+            cout+=prix
+            meilleur=max(meilleur,self.cycle(retabli,0)-cout)
+        return meilleur
+
     def total(self, reserve):
         return self.ressources(reserve)+self.cycle(reserve.bols,reserve.minerai)
+
+
+# Politique de notation historique, centralisée sans changement numérique.
+# Les profils sont explicites : ne pas les harmoniser sans test différentiel.
+def poids_objectifs(manche):
+    return (manche+2)/8
+
+
+def points_coup(coup,manche):
+    return coup['pv']+poids_objectifs(manche)*(coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche'])
+
+
+def estimation_coup(coup,prime_flotte=0):
+    """Filtre historique des suites : approximation économique, pas une note finale."""
+    cr,o,k,q,pw,jetons,_=coup['cout']
+    return (coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+prime_flotte
+            -PRIX_CREDIT*cr-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*jetons
+            +sum(coup['gains'].get(r,0)*v for r,v in [('minerai',PRIX_MINERAI),('credits',PRIX_CREDIT),('connaissance',PRIX_CONNAISSANCE),('qic',PRIX_QIC)]))
+
+
+def estimation_coup_dynamique(position,pid,groupe,coup,modele=None,reserve=None,prime_flotte=0):
+    """Profil candidat de présélection : approximation peu coûteuse.
+    Ne change pas la politique historique ; utilisé pour mesurer les écarts.
+    Valorise les ressources aux marges du même modèle que les états complets.
+    """
+    modele=modele if modele is not None else Evaluation.position(position,pid)
+    reserve=reserve if reserve is not None else Reserve.joueur(position['players'][pid])
+    cr,o,k,q,pw,jetons,_=coup['cout']
+    cout=0.
+    gain=0.
+    for i,(nom,stock,depense) in enumerate(zip(
+        ('credits','minerai','connaissance','qic'),
+        (reserve.credits,reserve.minerai,reserve.connaissance,reserve.qic),(cr,o,k,q))):
+        # Un paiement peut nécessiter des conversions : ne pas éliminer une
+        # action légale simplement parce que le stock direct est insuffisant.
+        cout+=sum(modele.marginale(i,max(0,stock-j-1)) for j in range(depense))
+        gain+=sum(modele.marginale(i,max(0,stock-depense)+j)
+                  for j in range(max(0,coup['gains'].get(nom,0))))
+    valeur=points_coup(coup,modele.manche)+gain-cout-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*jetons
+    valeur+=.15*modele.multiplicateur*coup.get('charge',0)+.75*coup.get('jetons_i',0)
+    valeur+=modele.delta_revenu_technologie(coup.get('tech'),coup.get('cover'))
+    if groupe=='Académie':
+        valeur+=delta_academie(position,pid,coup)
+    if groupe=='Explorer':
+        valeur+=prime_flotte
+    return valeur
+
+
+def score_initial(immediate,delta,delta_suite,revenu,valeur_academie,prime_flotte):
+    """Composition historique de la note d'un paiement, sans arrondi intermédiaire."""
+    return immediate+delta+delta_suite+revenu+valeur_academie+prime_flotte
+
+
+# Les pénalités de plan ne sont pas des propriétés de l'état du plateau.
+AJUSTEMENTS_PLAN = frozenset(('risque_adverse',))
+
+
+def prolonger_composantes(depart,intermediaire,delta_suite):
+    """Combine un delta de plan avec le changement d'état qui le précède.
+    Les ajustements propres au plan sont transportés une seule fois.
+    Toute composante inconnue reste une erreur explicite.
+    """
+    if set(depart)!=set(intermediaire):
+        raise ValueError('Référentiels de valeur d’état incompatibles')
+    if set(depart)-set(delta_suite):
+        raise ValueError('Composante de valeur d’état absente du plan')
+    inconnues=set(delta_suite)-set(depart)-AJUSTEMENTS_PLAN
+    if inconnues:
+        raise ValueError(f'Composantes de plan inconnues : {sorted(inconnues)}')
+    return {k:(v if k in AJUSTEMENTS_PLAN else v+intermediaire[k]-depart[k])
+            for k,v in delta_suite.items()}
+
+
+def delta_composantes(avant,apres):
+    """Différence de deux états sur le même référentiel de composantes."""
+    return {k:apres[k]-v for k,v in avant.items()}
+
+
+# Les filtres historiques ont des profils distincts. Leur regroupement ici
+# ne doit pas masquer les différences de coefficients ni d'ordre d'addition.
+# Une harmonisation numérique sera évaluée séparément.
+def valeur_revenu_reference(revenu):
+    return sum(v*c for v,c in zip(revenu[:4],Evaluation.COEFFICIENTS))
+
+
+def cout_menace_reference(coup):
+    c,o,k,q,pw,tokens,_=coup['cout']
+    credit,minerai,connaissance,puissance,jeton=PRIX_MENACE
+    return credit*c+minerai*o+connaissance*k+q+puissance*pw+jeton*tokens
+
+
+def estimation_urgence(coup):
+    cout=cout_menace_reference(coup)
+    return (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
+            +GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values()))
+
+
+def estimation_recherche_adverse(coup):
+    if coup['passe']:
+        return 0
+    cout=cout_menace_reference(coup)
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values())
+
+
+def estimation_anticipation(e):
+    c,o,k,q,pw,tokens,_=e['cout']
+    return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-PRIX_CREDIT*c-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*tokens+GAIN_GENERIQUE_FILTRE*sum(e['gains'].values())
+
+
+def estimation_ouverture(coup):
+    c,o,k,q,*_=coup['cout']
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-PRIX_CREDIT*c-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q
+
+
+def estimation_renoncement(c2):
+    cr,o,k,q,pw,tokens,_=c2['cout']
+    return c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+GAIN_GENERIQUE_FILTRE*sum(c2['gains'].values())-PRIX_CREDIT*cr-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_RENONCEMENT*pw-PRIX_JETON_FILTRE*tokens
+
+
+def estimation_initiative(coup):
+    return coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values())-PRIX_CREDIT*coup['cout'][0]-PRIX_MINERAI*coup['cout'][1]-PRIX_CONNAISSANCE*coup['cout'][2]
 
 
 def valeur_action_academie(joueur, manche):
@@ -194,7 +391,51 @@ def valeur_action_academie(joueur, manche):
         return 0.0
     gain=1.2 if joueur['raceId']==10 else 1.1
     disponible=int(not a_passe(joueur) and not joueur.get('hasUsedAcademyAction'))
-    return .65*gain*(disponible+sum(.85**i for i in range(1,7-manche)))
+    return .65*gain*(disponible+horizon_actualise(1,7-manche))
+
+
+def delta_academie(position,pid,coup):
+    """Valeur historique d'une construction/utilisation d'académie en notation initiale.
+    Les revenus du premier tour et l'option personnelle sont distincts.
+    Ne pas réintégrer ce delta dans la valeur d'un état déjà simulé.
+    """
+    from actions import variation_revenu
+    joueur=position['players'][pid]
+    manche=position['board']['roundNum']
+    delta=0.0
+    if coup.get('construction'):
+        _,cote=coup['construction']
+        if manche<6:
+            variation=variation_revenu(position,joueur,{**coup,'tech':0,'cover':0,'piste':0,'artefact':None})
+            delta+=valeur_revenu_reference(variation)
+        if cote==8:
+            futur={**joueur,'buildings':{**joueur['buildings'],'8':0}}
+            delta+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+    else:
+        futur={**joueur,'hasUsedAcademyAction':1}
+        delta+=valeur_action_academie(futur,manche)-valeur_action_academie(joueur,manche)
+    return delta
+
+
+def penalite_renoncement(valeur, deja_compte=0):
+    """Ne facturer que la fraction de renoncement non déjà comptabilisée."""
+    return round(max(0,valeur-max(0,deja_compte)),2)
+
+
+def prime_urgence(score,secours,poids):
+    """Priorité historique de sécurisation d'une cible disputée."""
+    return round(min(4,max(0,score-max(0,secours))*poids*0.5),2)
+
+
+def penalite_risque_suite(brut,repli):
+    """Perte et pénalité historiques de la contestation de la suite."""
+    perte=max(0.,brut-repli)
+    return perte,round(.5*perte,2)
+
+
+def delta_anticipation(continuation,reference,incomplet=False):
+    """Coefficient historique : conservé jusqu'à calibration différentielle."""
+    return 0 if incomplet else 0.65*(continuation-reference)
 
 
 def potentiel_flotte(position,pid,explorer=None,reserve=None):
@@ -212,7 +453,7 @@ def potentiel_flotte(position,pid,explorer=None,reserve=None):
         return 0.0
     r=reserve if reserve is not None else Reserve.joueur(p)
     inc=(position.get('income') or {}).get(pid) or [0,0,0,0]
-    horizon=sum(.85**i for i in range(6-manche))
+    horizon=horizon_actualise(0,6-manche)
     qic=min(1.,.35+.20*r.qic+.15*inc[3])
     if not qic_income(p):
         qic*=.55
@@ -267,7 +508,17 @@ def potentiel_flotte(position,pid,explorer=None,reserve=None):
     return valeur
 
 
-def valeur(position, pid, objectifs_arretes=None):
+# Contrat des deux profils historiques. Le profil complet inclut les revenus
+# et le booster ; le profil court conserve exactement les six termes utilisés
+# par report et sequences. Aucune conversion implicite entre profils.
+COMPOSANTES_COURTES=('pv','recherche','objectifs','ressources','puissance','technologies')
+COMPOSANTES_COMPLETES=COMPOSANTES_COURTES+('revenu','booster')
+
+
+def composantes_detaillees(position, pid, objectifs_arretes=None):
+    """Socle nommé : sépare les options stratégiques des revenus technologiques.
+    Le regroupement historique est assuré par l'adaptateur ci-dessous.
+    """
     joueur = position['players'][pid]
     manche = position['board']['roundNum']
     recherche = 4 * sum(max(0, n-2) for n in joueur['research'][1:7])
@@ -278,7 +529,7 @@ def valeur(position, pid, objectifs_arretes=None):
             objectifs+=valeur_distance(scenarios,pid)+prime_distance_securisee(position,pid)
         else:
             objectifs+=obj['pv'][pid]
-    poids = (manche+2)/8
+    poids = poids_objectifs(manche)
     estimation = Evaluation.position(position,pid)
     reserve = Reserve.joueur(joueur)
     passage=0
@@ -290,13 +541,29 @@ def valeur(position, pid, objectifs_arretes=None):
         if tuiles:
             metrics=compteurs(position,pid)[1]
             passage=sum(gains_technologie(t,'passage',metrics)['PV'] for t in tuiles)
-    return (joueur['score']+passage, poids*recherche, poids*objectifs, estimation.ressources(reserve), estimation.cycle(reserve.bols,reserve.minerai),
-            sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered'))
-            +(valeur_action_academie(joueur,manche)+potentiel_flotte(position,pid) if objectifs_arretes is None else 0))
+    return dict(pv=joueur['score']+passage,recherche=poids*recherche,
+                objectifs=poids*objectifs,ressources=estimation.ressources(reserve),
+                puissance=estimation.cycle(reserve.bols,reserve.minerai),
+                technologies=sum(estimation.revenu_technologie(t['techId']) for t in joueur['techs'] if not t.get('isCovered')),
+                academies=valeur_action_academie(joueur,manche) if objectifs_arretes is None else 0,
+                flotte=potentiel_flotte(position,pid) if objectifs_arretes is None else 0)
+
+
+def composantes_courtes(position,pid,objectifs_arretes=None):
+    detail=composantes_detaillees(position,pid,objectifs_arretes)
+    # Préserver exactement le parenthésage historique et les six clés.
+    detail['technologies']+=detail.pop('academies')+detail.pop('flotte')
+    return detail
+
+
+def valeur(position,pid,objectifs_arretes=None):
+    """Adaptateur historique : tuple ordonné, sans revenu ni booster."""
+    return tuple(composantes_courtes(position,pid,objectifs_arretes).values())
 
 
 def composantes(etat,pid,objectifs_arretes=None):
-    pv,recherche,objectifs,ressources,cycle,technologies=valeur(etat,pid,objectifs_arretes)
+    base=composantes_courtes(etat,pid,objectifs_arretes)
+    pv,recherche,objectifs,ressources,cycle,technologies=base.values()
     p=etat['players'][pid]
     revenu=booster=0
     if etat['board']['roundNum']<6:
@@ -307,15 +574,15 @@ def composantes(etat,pid,objectifs_arretes=None):
             if not qic_income(p):
                 o+=q
                 q=0
-            booster=.3*cr+.75*o+.8*k+1.1*q+.22*charge+.25*jetons
+            booster=PRIX_CREDIT*cr+PRIX_MINERAI*o+PRIX_CONNAISSANCE*k+PRIX_QIC*q+PRIX_PUISSANCE_FILTRE*charge+PRIX_JETON_FILTRE*jetons
         inc=(etat.get('income') or {}).get(pid)
         if inc:
-            revenu=sum(v*c for v,c in zip(inc[:4],(.3,.75,.8,1.1)))
+            revenu=valeur_revenu_reference(inc)
             # Le revenu exporté contient déjà la prochaine perception de ces tuiles.
             for t in p['techs']:
                 if not t.get('isCovered'):
                     o,cr,k,_=REVENUS_TECH.get(t['techId'],(0,0,0,0))
-                    technologies-=.75*o+.3*cr+.8*k
+                    technologies-=valeur_revenu_tech_reference(o,cr,k)
     return dict(pv=pv,recherche=recherche,objectifs=objectifs,ressources=ressources,
                 puissance=cycle,technologies=technologies,revenu=revenu,booster=booster)
 

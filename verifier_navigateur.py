@@ -23,7 +23,13 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
             page.locator('#import').set_input_files(str(export))
             expect(page.locator('#decision')).to_contain_text('choix calculés.',timeout=180000)
-            expect(page.locator('#sequences-status')).to_contain_text('Calcul terminé.',timeout=900000)
+            # Le statut de fin actuel annonce explicitement la couverture
+            # bornée ; un simple arrêt ou un message d'erreur ne suffit pas.
+            import re
+            expect(page.locator('#sequences-status')).to_have_text(
+                re.compile(r'^Anticipation bornée terminée · [1-9]\d* coups examinés · [1-9]\d* plans classés · Comparaisons approfondies soumises au budget de calcul ; résultat non exhaustif\.\s*$'),
+                timeout=900000)
+            expect(page.locator('#stop-plans')).to_be_hidden()
             expect(page.locator('#moves tr').first).to_be_visible()
             # Vérifier le nombre de candidats et la conservation des variantes,
             # indépendamment des éventuelles lignes de détail dans le tableau.

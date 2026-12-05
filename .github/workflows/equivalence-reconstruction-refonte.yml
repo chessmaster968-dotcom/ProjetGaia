@@ -1,0 +1,98 @@
+name: Refonte A - équivalence stricte des reconstructions payantes
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/equivalence-reconstruction-refonte.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - position: coup61.json
+            mode: rapide
+          - position: coup61.json
+            mode: complet
+          - position: positions_temoin/briconautes_116.json
+            mode: rapide
+          - position: positions_temoin/briconautes_116.json
+            mode: complet
+    env:
+      POSITION: ${{ matrix.position }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Deux versions immuables, seul evaluation.py modifié
+        run: |
+          git worktree add --detach /tmp/gaia-reconstruction-avant 31f68159819e9220c8db75a128b349dab948ba2e
+          git worktree add --detach /tmp/gaia-reconstruction-apres 2fe88d9d33cb2337007663810d2fec6dceb30e07
+          test "$(git diff --name-only 31f68159819e9220c8db75a128b349dab948ba2e 2fe88d9d33cb2337007663810d2fec6dceb30e07)" = evaluation.py
+      - name: Captures canoniques sans tolérance numérique, ordre alterné
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from statistics import median
+          from comparer_notation_refonte import capture, differences
+
+          position=Path(os.environ['POSITION']).resolve()
+          relatif=Path(os.environ['POSITION'])
+          complet=os.environ['MODE']=='complet'
+          racines=(Path('/tmp/gaia-reconstruction-avant'),Path('/tmp/gaia-reconstruction-apres'))
+          assert all((racine/relatif).read_bytes()==position.read_bytes() for racine in racines)
+          script=Path('capturer_notation.py').read_text(encoding='utf-8')
+          attendu=None
+          temps={racine:[] for racine in racines}
+          for i in range(3):
+              for racine in racines if i%2==0 else racines[::-1]:
+                  resultat,duree=capture(racine,position,script,240,plans=True,complet=complet)
+                  canonique=json.dumps(resultat,sort_keys=True,ensure_ascii=False,
+                                       separators=(',',':'),allow_nan=False).encode('utf-8')
+                  empreinte=hashlib.sha256(canonique).hexdigest()
+                  temps[racine].append(duree)
+                  print('CAPTURE',racine.name,i,round(duree,6),empreinte,flush=True)
+                  if attendu is None:
+                      attendu=canonique
+                      ref=resultat
+                  assert canonique==attendu, ('Divergence stricte',racine.name,i,
+                                              list(differences(ref,resultat))[:10])
+          print('Équivalence stricte',position.name,os.environ['MODE'],
+                len(ref['coups']),'coups',len(ref['transitions']),'transitions',
+                len(ref['plans']),'plans, 6 captures identiques.',
+                'Médianes',*(round(median(temps[r]),6) for r in racines),flush=True)
+          PY
+  oracle-profils:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-reconstruction-avant 31f68159819e9220c8db75a128b349dab948ba2e
+          git worktree add --detach /tmp/gaia-reconstruction-apres 2fe88d9d33cb2337007663810d2fec6dceb30e07
+          status=0
+          for engine in /tmp/gaia-reconstruction-avant /tmp/gaia-reconstruction-apres; do
+            echo "::group::$engine"
+            (cd "$engine" && timeout 180s python verifier_reconstruction_evaluation.py) || status=1
+            (cd "$engine" && timeout 180s python verifier_horizons_evaluation.py) || status=1
+            (cd "$engine" && timeout 180s python verifier_composantes_evaluation.py) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"

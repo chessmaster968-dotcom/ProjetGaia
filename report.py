@@ -8,7 +8,7 @@ from factions import a_passe, conversions_gaia_terraniens, institute, qic_income
 from objectifs import compteurs, EFFETS, gains_technologie
 from puissance import Bols, revenus
 from sequences import appliquer, valeur
-from evaluation import Evaluation, evaluation
+from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_renoncement, estimation_initiative, penalite_renoncement
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
@@ -120,8 +120,7 @@ def meilleure_ouverture(position,pid,cibles_accessibles):
         if groupe in ('Recherche','Action technologique') or (groupe=='Académie' and not coup['construction']):
             personnels.append((groupe,label,coup))
         elif groupe in ('Amélioration','Laboratoire','Mine ordinaire','Académie'):
-            c,o,k,q,*_=coup['cout']
-            estimation=coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-.3*c-.75*o-.8*k-1.1*q
+            estimation=estimation_ouverture(coup)
             constructions.append((estimation,groupe,label,coup))
     for groupe,label,coup in personnels+[item[1:] for item in sorted(constructions,key=lambda x:-x[0])[:4]]:
         resultat=appliquer(position,groupe,coup)
@@ -283,9 +282,6 @@ def cle_expiration(groupe,coup,manche):
         return ('fin',groupe)
     return None
 
-def penalite_renoncement(valeur, deja_compte=0):
-    return round(max(0,valeur-max(0,deja_compte)),2)
-
 def potentiel_anneau(position,pid,coup):
     """Petit proxy de potentiel structurel non réalisé, pas des PV acquis."""
     if not coup.get('anneau'):
@@ -394,8 +390,7 @@ def renoncement(position,details,notes,cibles_accessibles):
             cle2=cle_expiration(g2,c2,manche)
             if not cle2 or cle2==cle or c2['incomplet']:
                 continue
-            cr,o,k,q,pw,tokens,_=c2['cout']
-            rapide=c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
+            rapide=estimation_renoncement(c2)
             candidats.append((rapide,g2,l2,c2))
         for _,g2,l2,c2 in sorted(candidats,key=lambda x:-x[0])[:MAX_RENONCEMENT_SUITES]:
             if expire():
@@ -491,7 +486,7 @@ def comparer_initiative(position,details,notes,rapide=False):
         candidats=[(g,l,c) for (g,l),c in choix.items() if not c['passe']]
         if rapide:
             # Comparer les cibles les plus prometteuses, sans désactiver l'initiative.
-            candidats.sort(key=lambda t: t[2]['pv']+t[2]['pv_fin']+t[2].get('correction_distance',0)+t[2]['recherche']+.4*sum(t[2]['gains'].values())-.3*t[2]['cout'][0]-.75*t[2]['cout'][1]-.8*t[2]['cout'][2],reverse=True)
+            candidats.sort(key=lambda t: estimation_initiative(t[2]),reverse=True)
             candidats=candidats[:8]
         for g,l,c in candidats:
             essai=appliquer(etat,g,c)

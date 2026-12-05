@@ -1,0 +1,118 @@
+name: Refonte A - intégrité du comparateur exact
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/integrite-comparateur-refonte.yml'
+      - 'comparer_notation_refonte.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cas limites du comparateur et du processus de capture
+        run: |
+          python - <<'PY'
+          import math
+          import tempfile
+          from pathlib import Path
+          from comparer_notation_refonte import differences, differences_exactes, capture
+
+          egaux = [({}, {}), ({"x": None}, {"x": None}), ([1, 0.0], [1, 0.0])]
+          distincts = [({}, {"x": None}), ({"x": None}, {}), (1, 1.0), (True, 1),
+                       (0.0, -0.0), (1.0, math.nextafter(1.0, 2.0)), ([1], [1, 2]),
+                       (float("nan"), float("nan")), (float("inf"), float("inf"))]
+          for a,b in egaux:
+              assert not list(differences_exactes(a,b)), (a,b)
+          for a,b in distincts:
+              assert list(differences_exactes(a,b)), (a,b)
+          assert list(differences_exactes({}, {"x":None})) != list(differences_exactes({"x":None}, {}))
+          assert not list(differences(1.0,math.nextafter(1.0,2.0)))
+          with tempfile.TemporaryDirectory() as tmp:
+              root=Path(tmp)
+              for contenu in ("NaN","Infinity","-Infinity","1e999","-1e999"):
+                  try:
+                      capture(root,root,"print("+repr(contenu)+")",10)
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError("Capture non finie acceptée : "+contenu)
+              assert capture(root,root,"print('{\"x\": 1.25}')",10)[0]=={"x":1.25}
+          # Contrat CLI : même capture, écarts d'un ULP et instabilité entre essais.
+          import sys, io
+          from contextlib import redirect_stdout
+          from unittest.mock import patch
+          from comparer_notation_refonte import main
+          def cli(valeurs,exact,repetitions=1):
+              argv=['comparateur','--base','.','--candidat','.','--position','coup61.json',
+                    '--repetitions',str(repetitions)]+(['--exact'] if exact else [])
+              donnees=[({'coups':[], 'transitions':[], 'plans':[], 'valeur':v},1.) for v in valeurs]
+              with patch.object(sys,'argv',argv), patch('comparer_notation_refonte.capture',side_effect=donnees), redirect_stdout(io.StringIO()):
+                  return main()
+          proche=math.nextafter(1.,2.)
+          assert cli([1.,1.],True)==0
+          assert cli([1.,proche],True)==1
+          assert cli([1.,proche],False)==0
+          assert cli([1.,1.,proche,proche],True,2)==1
+          print("4 contrôles CLI réussis (égalité, ULP, compatibilité, stabilité)")
+          print("20 contrôles : 3 égalités, 9 différences, direction absence/null, tolérance historique, 5 rejets non finis et une capture finie")
+          PY
+  strict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+        mode: [rapide, complet]
+    env:
+      POSITION: ${{ matrix.position }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison exacte V67 main et refonte sur les témoins publics
+        run: |
+          git worktree add --detach /tmp/gaia-main 1fd50d407c5b8f888a3509e6b1cf2a980e68f4fa
+          git worktree add --detach /tmp/gaia-refonte d0579438e298ca5ea29483573df2b189204107d0
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from comparer_notation_refonte import capture, differences_exactes
+          relative=Path(os.environ["POSITION"])
+          source=relative.resolve()
+          script=Path("capturer_notation.py").read_text()
+          roots=[Path("/tmp/gaia-main"),Path("/tmp/gaia-refonte")]
+          assert all((root/relative).read_bytes()==source.read_bytes() for root in roots)
+          reference=None
+          for i in range(2):
+              for root in (roots if i==0 else roots[::-1]):
+                  resultat,duree=capture(root,source,script,240,plans=True,complet=os.environ["MODE"]=="complet")
+                  if reference is None:
+                      reference=resultat
+                  ecarts=list(differences_exactes(reference,resultat))
+                  if ecarts:
+                      print("Écarts exacts :",len(ecarts),[x[0] for x in ecarts[:20]],flush=True)
+                      raise AssertionError("Capture non équivalente")
+                  print(root.name,"capture",i,"coups",len(resultat["coups"]),"secondes",round(duree,6),flush=True)
+          print("4 captures exactes sur ce mode")
+          PY
+      - name: Exécuter le comparateur strict en ligne de commande
+        run: |
+          args=(--exact --plans --repetitions 1 --timeout 240 --base /tmp/gaia-main --candidat /tmp/gaia-refonte --position "$POSITION")
+          if [ "$MODE" = complet ]; then args+=(--complet); fi
+          python comparer_notation_refonte.py "${args[@]}"

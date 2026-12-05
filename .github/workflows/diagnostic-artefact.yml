@@ -1,0 +1,71 @@
+name: Diagnostic indépendant - artefact et puissance
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - diagnostic_artefact_puissance.py
+      - verifier_reconstruction_puissance.py
+      - comparer_reconstruction_plans.py
+      - comparer_politiques_plans.py
+      - plans.py
+      - evaluation.py
+      - .github/workflows/diagnostic-artefact.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 120s python diagnostic_artefact_puissance.py
+  reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 120s python verifier_resilience_puissance.py
+      - if: always()
+        run: timeout 120s python verifier_reconstruction_puissance.py
+  classement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 1500s python comparer_reconstruction_plans.py "${{ matrix.position }}"
+  anticipation-reconstruction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 1500s python comparer_politiques_plans.py "${{ matrix.position }}" --candidat reconstruction --largeur 6 --passages --detail-public
+  passage-horizon-commun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 1500s python comparer_politiques_plans.py positions_temoin/briconautes_116.json --candidat reconstruction --largeur 6 --passages --horizon-commun --detail-public

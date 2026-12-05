@@ -27,3 +27,15 @@ for stock in range(7):
     assert all(a>b for a,b in zip(penalties,penalties[1:])), penalties
     assert penalties[-1]==0
 print('Strategic horizon: strict decrease for all 7 deficit levels.')
+
+# Profil expérimental : reconstitution payante, jamais gratuite.
+modele=Evaluation(2,2,0,0,0,race=13,institut=True)
+vide=Bols(0,0,0,0)
+assert modele.resilience_reconstituable(vide,0)==modele.resilience_puissance(vide)
+notes=[modele.resilience_reconstituable(vide,n) for n in range(6)]
+assert all(a<=b for a,b in zip(notes,notes[1:]))
+assert notes[2]>notes[0]
+assert notes[-1]<0
+assert modele.resilience_reconstituable(Bols(0,4,0,0),5)==0
+assert replace(modele,manche=6).resilience_reconstituable(vide,5)==0
+print('Reconstitution payante expérimentale :',notes)
