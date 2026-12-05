@@ -2,6 +2,7 @@
 import json
 from hashlib import sha256
 from time import monotonic
+from conversions import ECHEANCE_CALCUL, BudgetCalculAtteint, verifier_budget
 from actions import identifiant, bilan_joueur, ZERO, decision_strategique
 from evaluation import Evaluation, composantes, evaluation, potentiel_flotte
 from objectifs import objectifs_fin
@@ -21,6 +22,7 @@ def activer(etat, joueur):
 
 
 def jouer(etat, groupe, effet, limite_placement=None, indice_paiement=None):
+    verifier_budget()
     journal={}
     resultat=appliquer(etat,groupe,effet,limite_placement,journal,indice_paiement)
     if resultat is None:
@@ -67,6 +69,7 @@ def cle_cache_plan(etat, terminal, passage, prolonger, cibles):
 
 
 def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=False,couverture=None):
+    verifier_budget()
     p=etat['players'][pid]
     if (etat['board'].get('config',{}).get('lostFleet') and p['raceId']==15
             and not p.get('activeTinkerTokenId')):
@@ -400,10 +403,26 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
     borne=budget_secondes is not None
     def expire():
         return borne and monotonic()-debut>=budget_secondes
+    def sous_budget(fonction,*args,**kwargs):
+        # Le budget est transmis aux recherches internes, sans modifier
+        # leur résultat ni mettre en cache une recherche interrompue.
+        if not borne:
+            return fonction(*args,**kwargs)
+        jeton=ECHEANCE_CALCUL.set(debut+budget_secondes)
+        try:
+            verifier_budget()
+            resultat=fonction(*args,**kwargs)
+            verifier_budget()
+            return resultat
+        finally:
+            ECHEANCE_CALCUL.reset(jeton)
     pid=str(position['gamestate']['active_player'])
     if effets is None:
         effets={}
-        analyze(position,effets)
+        try:
+            sous_budget(analyze,position,effets)
+        except BudgetCalculAtteint:
+            return []
     def priorite(cle):
         g,l=cle
         n=notes.get(g,{}).get(l,{})
@@ -504,7 +523,10 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         if expire():
             break
         e=effets[g,l]
-        apres,plan=comparer_paiements(g,e)
+        try:
+            apres,plan=sous_budget(comparer_paiements,g,e)
+        except BudgetCalculAtteint:
+            break
         ligne=dict(groupe=g,coup=l,id=identifiant(g,e),transition=apres.get('derniere_action') if apres else None,**plan)
         if protege and e['passe']:
             ligne['passage_deconseille']=True
@@ -516,48 +538,75 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
                          for l in lignes)
     if comparer_passage and not expire():
         cache.clear()
+        # Ne publier les nouveaux horizons qu'en bloc : un horizon
+        # partiellement recalculé ne doit pas fausser le classement.
+        provisoires=[dict(ligne) for ligne in lignes]
+        try:
+            for ligne in provisoires:
+                if expire():
+                    raise BudgetCalculAtteint()
+                if 'plan' not in ligne:
+                    continue
+                ligne['horizon_passage']=True
+                g=ligne['groupe']
+                e=effets[g,ligne['coup']]
+                if e['passe']:
+                    continue
+                apres,suite=sous_budget(comparer_paiements,g,e,passage=True)
+                ligne['transition']=apres['derniere_action'] if apres else None
+                if 'plan' not in suite:
+                    ligne.pop('plan',None)
+                ligne.update(suite)
+        except BudgetCalculAtteint:
+            comparer_passage=False
+            for ligne in lignes:
+                ligne['comparaison_passage_interrompue']=True
+        else:
+            lignes=provisoires
+            if signaler:
+                for ligne in lignes:
+                    signaler(ligne,len(lignes),total)
+            # Une tête de série par famille pour le tour supplémentaire.
+            familles=set()
+            for ligne in sorted(lignes,key=lambda r:-r.get('plan',float('-inf'))):
+                g=ligne['groupe']
+                if 'plan' not in ligne or g in familles or g=='Passer':
+                    continue
+                if expire() or len(familles)>=(2 if borne else 6):
+                    break
+                familles.add(g)
+                e=effets[g,ligne['coup']]
+                try:
+                    apres,suite=sous_budget(comparer_paiements,g,e,passage=True,prolonger=True)
+                except BudgetCalculAtteint:
+                    break
+                if apres is not None and 'plan' in suite:
+                    ligne.update(suite,transition=apres['derniere_action'],prolonge=True)
+                    if signaler:
+                        signaler(ligne,len(lignes),total)
+    elif comparer_passage:
+        comparer_passage=False
         for ligne in lignes:
-            if expire():
-                break
-            if 'plan' not in ligne:
-                continue
-            ligne['horizon_passage']=True
-            g=ligne['groupe']
-            e=effets[g,ligne['coup']]
-            if e['passe']:
-                continue
-            apres,suite=comparer_paiements(g,e,passage=True)
-            ligne['transition']=apres['derniere_action']
-            if 'plan' not in suite:
-                del ligne['plan']
-            ligne.update(suite)
-            if signaler:
-                signaler(ligne,len(lignes)-1,len(lignes))
-        # Une tête de série par famille pour le tour supplémentaire, à horizon identique.
-        familles=set()
-        for ligne in sorted(lignes,key=lambda r:-r.get('plan',float('-inf'))):
-            g=ligne['groupe']
-            if 'plan' not in ligne or g in familles or g=='Passer':
-                continue
-            if expire() or len(familles)>=(2 if borne else 6):
-                break
-            familles.add(g)
-            e=effets[g,ligne['coup']]
-            apres,suite=comparer_paiements(g,e,passage=True,prolonger=True)
-            ligne.update(suite,transition=apres['derniere_action'],prolonge=True)
-            if signaler:
-                signaler(ligne,len(lignes)-1,len(lignes))
+            ligne['comparaison_passage_interrompue']=True
     for ligne in lignes:
         if expire():
             break
         e=effets[ligne['groupe'],ligne['coup']]
         if ligne['transition'] and e['alliance'] and e['cout'][5]:
-            apres=jouer(position,ligne['groupe'],e,indice_paiement=ligne['transition']['indice_paiement'])
+            try:
+                apres=sous_budget(jouer,position,ligne['groupe'],e,indice_paiement=ligne['transition']['indice_paiement'])
+            except BudgetCalculAtteint:
+                break
+            if apres is None:
+                continue
             b=Bols.joueur(apres['players'][pid])
             modele=Evaluation.position(apres,pid)
             ligne['puissance_alliance']=dict(bols=[b.i,b.ii,b.iii],acces=modele.acces_puissance(b))
     if not expire():
-        comparer_report(position,pid,effets,lignes,toutes_suites)
+        try:
+            sous_budget(comparer_report,position,pid,effets,lignes,toutes_suites)
+        except BudgetCalculAtteint:
+            pass
     classes=sorted((r for r in lignes if 'plan' in r),key=lambda r:-r['plan'])
     explores=set()
     for r in classes:
@@ -569,13 +618,21 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             continue
         explores.add(r['groupe'])
         effet=effets[r['groupe'],r['coup']]
-        apres=jouer(activer(position,pid),r['groupe'],effet,indice_paiement=r['transition']['indice_paiement'])
+        try:
+            apres=sous_budget(jouer,activer(position,pid),r['groupe'],effet,indice_paiement=r['transition']['indice_paiement'])
+        except BudgetCalculAtteint:
+            break
+        if apres is None:
+            continue
         variantes=[]
         passage=r.get('passage_intermediaire')
         avant_suite=passage['index'] if passage else len(r['reponses'])
         for i in range(min(avant_suite,len(position['players'])-1)):
             variante={'index':i,'cibles':(r['transition_suite'] or {}).get('conflits',())}
-            autre=simuler(position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()),toutes_suites=toutes_suites)
+            try:
+                autre=sous_budget(simuler,position,pid,apres,effet['passe'],variante=variante,comparer_passage=comparer_passage,prolonger=r.get('prolonge',False),cibles_suite=r.get('cibles_suite',()),toutes_suites=toutes_suites)
+            except BudgetCalculAtteint:
+                break
             if 'plan' in autre and 'joueur' in variante:
                 variantes.append(dict(plan=autre['plan'],suite=autre['suite'],coup=variante['coup'],
                                       joueur=position['players'][variante['joueur']].get('name') or variante['joueur']))
@@ -584,9 +641,12 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
             pire=min(variantes,key=lambda v:v['plan'])
             if pire['plan']!=r['plan'] or pire['suite']!=r['suite']:
                 r['alternative']=pire
+    if expire():
+        for ligne in lignes:
+            ligne['budget_atteint']=True
     if signaler and lignes:
         for ligne in lignes[:-1]:
-            if comparer_passage or 'puissance_alliance' in ligne or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne:
-                signaler(ligne,len(lignes)-1,len(effets))
-        signaler(lignes[-1],len(lignes),len(effets))
+            if comparer_passage or 'puissance_alliance' in ligne or 'comparaison_report' in ligne or 'reponses_alternatives' in ligne or ligne.get('budget_atteint'):
+                signaler(ligne,len(lignes),total)
+        signaler(lignes[-1],len(lignes),total)
     return lignes
