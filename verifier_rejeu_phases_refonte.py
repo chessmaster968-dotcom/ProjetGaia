@@ -156,3 +156,44 @@ for pool,ip in product((0,3,4,8),(False,True)):
     assert fin['board']['roundNum']==d['board']['roundNum'] and d==avant
     nombre+=1
 print('Itars :',nombre,'scénarios Gaia, seuils et retour contrôlés',flush=True)
+
+# Passive charges: check every enumerated state and actual application,
+# including passed players, score limits and Taklons' institute.
+from puissance import appliquer_reaction,reactions,revenus
+nombre=0
+for race,ip,score,offre,passe in product((1,5),(False,True),(0,2,10),(1,3,5),(0,1)):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=race,power=[0,2,2,1],race5brainstonePos=2 if race==5 else -1,
+             score=score,hasPassed=passe)
+    p['buildings']['9']=0 if ip else 1
+    d['gamestate'].update(name='stateChargePwr',args=[offre])
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    oracle=list(reactions(p,offre))
+    attendus={b for _,b,_ in oracle}
+    assert {b for (g,l),e in effets.items() if g=='Charge passive' for b in e['bols']}==attendus
+    for nom,b,cout in oracle:
+        fin=appliquer_reaction(p,nom,b)
+        assert fin['score']==score-cout>=0 and fin['hasPassed']==passe
+        assert fin['power']==[b.gaia,b.i,b.ii,b.iii]
+        assert d==avant
+    nombre+=1
+print('Charges passives :',nombre,'scénarios et toutes réactions proposées contrôlés',flush=True)
+
+# Income lots: compare phase generation to the dedicated resolver,
+# preserve every legal order and source state.
+nombre=0
+for race,charges,jetons in product((1,5),([1],[1,1],[2,3]),([1],[1,2],[])):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=race,power=[0,1,1,0],race5brainstonePos=2 if race==5 else -1)
+    d['gamestate'].update(name='stateIncomeChoice',args=[charges,jetons])
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    assert {b for (g,l),e in effets.items() if g=='Revenus' for b in e['bols']}==set(revenus(Bols.joueur(p),charges,jetons))
+    assert d==avant
+    nombre+=1
+print('Revenus :',nombre,'scénarios de lots, ordre et états contrôlés',flush=True)
