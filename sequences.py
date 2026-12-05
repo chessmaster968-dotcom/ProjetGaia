@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
 from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -20,6 +20,38 @@ MAX_POSITIONS = 24
 
 def stock(joueur):
     return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
+
+
+def tarif_amelioration_valide(position, pid, groupe, coup):
+    """Contrôler le coût et l'identité de l'offre avant paiement."""
+    action=coup['action']
+    special=AMELIORATIONS_VAISSEAUX.get(groupe)
+    if special is not None or action in (39,40):
+        return bool(special and action==special[0]
+                    and coup['construction'] and coup['construction'][1]==special[1]
+                    and tuple(coup['cout'])==special[2])
+    # Base p. 13, action 3 : le tarif de l'amélioration ordinaire
+    # dépend du voisinage actuel, jamais du tarif mémorisé dans l'offre.
+    # Les actions à coût spécial (vaisseaux, Firaks) ont leurs propres règles.
+    tarifs_amelioration={'Amélioration':(5,), 'Laboratoire':(6,),
+                         'Institut':(9,), 'Académie':(7,8)}
+    if coup['construction'] and groupe in tarifs_amelioration:
+        coord,batiment=coup['construction']
+        q,r=map(str,coord)
+        case=position['map'].get(q,{}).get(r)
+        if not case or batiment not in tarifs_amelioration[groupe] or action:
+            return False
+        if groupe=='Amélioration':
+            voisin=any(distance(case,h)<=2
+                       and any(str(b['playerId'])!=pid and b['buildingId']>=4
+                               for b in h['buildings'])
+                       for row in position['map'].values() for h in row.values())
+            prix=(3 if voisin else 6,2)
+        else:
+            prix={'Laboratoire':(5,3),'Institut':(6,4),'Académie':(6,6)}[groupe]
+        if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
+            return False
+    return True
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
@@ -261,27 +293,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         attendu=(0,0,int(action==37),qic,2*int(action==38),tokens,1)
         if tuple(coup['cout'])!=attendu or bool(coup['vers_gaia'])!=normal:
             return None
-    # Base p. 13, action 3 : le tarif de l'amélioration ordinaire
-    # dépend du voisinage actuel, jamais du tarif mémorisé dans l'offre.
-    # Les actions à coût spécial (vaisseaux, Firaks) ont leurs propres règles.
-    tarifs_amelioration={'Amélioration':(5,), 'Laboratoire':(6,),
-                         'Institut':(9,), 'Académie':(7,8)}
-    if coup['construction'] and groupe in tarifs_amelioration:
-        coord,batiment=coup['construction']
-        q,r=map(str,coord)
-        case=position['map'].get(q,{}).get(r)
-        if not case or batiment not in tarifs_amelioration[groupe] or action:
-            return None
-        if groupe=='Amélioration':
-            voisin=any(distance(case,h)<=2
-                       and any(str(b['playerId'])!=pid and b['buildingId']>=4
-                               for b in h['buildings'])
-                       for row in position['map'].values() for h in row.values())
-            prix=(3 if voisin else 6,2)
-        else:
-            prix={'Laboratoire':(5,3),'Institut':(6,4),'Académie':(6,6)}[groupe]
-        if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
-            return None
+    if not tarif_amelioration_valide(position,pid,groupe,coup):
+        return None
     # Base p. 11-12, action 1 ; extension p. 10 : une offre de
     # mine ordinaire conserve sa cible mais pas nécessairement son tarif.
     # Les actions à prix spécial et les mines bonus sont traitées à part.
