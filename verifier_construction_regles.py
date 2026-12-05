@@ -559,7 +559,9 @@ for renoncer in (False,True):
     analyze(d,effets,ignorer_alliances=True)
     premier,=choix(d,'Mine bonus',(1,0),4)
     autre,=choix(d,'Mine bonus',(2,0),4)
-    refus=effets['Mine bonus','Renoncer']
+    # Le libellé public est enrichi des PV ; identifier le choix par groupe et préfixe.
+    refus,=(e for (g,l),e in effets.items() if g=='Mine bonus' and l.startswith('Renoncer'))
+    assert refus['construction'] is None and not any(refus['cout'])
     avant=deepcopy(d)
     apres,_=appliquer(d,'Mine bonus',refus if renoncer else premier)
     assert apres['gamestate']['name']=='stateConvert', ('V70 bonus non consommé',renoncer)
