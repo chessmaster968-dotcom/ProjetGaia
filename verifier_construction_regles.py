@@ -331,3 +331,96 @@ actuelle, = choix(test, 'Mine ordinaire', (1,0), 4)
 suite, _ = appliquer(test, 'Mine ordinaire', actuelle)
 assert suite['players'][PID]['numAvailGaiaformers'] == 1
 print('V64 mine ordinaire : coûts courants, terrains, phase, origine et retour du Gaïaformeur.')
+
+# V66 : coût courant des mines avec terraformation offerte (cases puissance).
+for groupe,action,etapes,puissance in (
+        ('Mine avec 1 étape offerte',11,1,3),
+        ('Mine avec 2 étapes offertes',12,2,5)):
+    d,p=position()
+    p.update(gold=15,ore=15,qic=5,knowledge=0,power=[0,0,0,6])
+    d['board']['usedActions'][action]=0
+    d['map']['1']['0']['planetType']=4
+    p['research'][1]=3
+    e,=choix(d,groupe,(1,0),4)
+    assert e['cout']==(2,1+3-etapes,0,0,puissance,0,0)
+    assert appliquer(d,groupe,e) is not None
+    p['research'][1]=0
+    avant=deepcopy(d)
+    assert appliquer(d,groupe,e) is None,(groupe,'terraformation périmée')
+    assert d==avant
+    actuelle,=choix(d,groupe,(1,0),4)
+    assert actuelle['cout']==(2,1+3*(3-etapes),0,0,puissance,0,0)
+    assert appliquer(d,groupe,actuelle) is not None
+    test=deepcopy(d)
+    test['map']['1']['0']['planetType']=1
+    assert appliquer(test,groupe,actuelle) is None
+print('V66 : mines avec étapes offertes, prix courant et immutabilité.')
+
+# V66 boosters : un pouvoir conservé ne fige ni le coût ni la portée.
+for groupe,action,booster in (('Booster terraformation',13,1),('Booster portée',14,2)):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(gold=15,ore=15,qic=5,knowledge=0,boosterId=booster,hasPassed=0)
+    d['board']['usedActions'][action]=0
+    if action==13:
+        cible=(1,0)
+        d['map']['1']['0']['planetType']=4
+        p['research'][1]=3
+        attendu=(2,3,0,0,0,0,0)
+        actuel=(2,7,0,0,0,0,0)
+        piste=1
+    else:
+        cible=(5,0)
+        d['map']['5']={'0':case(5)}
+        p['research'][2]=2
+        attendu=(2,1,0,0,0,0,0)
+        actuel=(2,1,0,1,0,0,0)
+        piste=2
+    offre,=choix(d,groupe,cible,4)
+    assert offre['cout']==attendu,(groupe,offre['cout'])
+    assert appliquer(d,groupe,offre) is not None
+    p['research'][piste]=0
+    avant=deepcopy(d)
+    assert appliquer(d,groupe,offre) is None,(groupe,'tarif périmé')
+    assert d==avant
+    e,=choix(d,groupe,cible,4)
+    assert e['cout']==actuel,(groupe,e['cout'])
+    suite,_=appliquer(d,groupe,e)
+    assert suite['board']['usedActions'][action] and d==avant
+    assert appliquer(suite,groupe,e) is None
+    sans=deepcopy(d)
+    sans['players'][PID]['boosterId']=6
+    assert appliquer(sans,groupe,e) is None
+    assert appliquer(d,groupe,{**e,'action':None}) is None
+print('V66 boosters : coût courant de terraformation et portée, consommation, immutabilité.')
+
+# V67 : pouvoirs de construction des Gleens et des Géants.
+for race,groupe,action,terrain,coord in (
+        (4,'Exploration Gleens',16,4,(4,0)),
+        (18,'Exploration des Géants',17,12,(1,0))):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(raceId=race,gold=30,ore=15,qic=8,knowledge=0,hasPassed=0)
+    d['board']['usedActions'][action]=0
+    q,r=coord
+    d['map'][str(q)]={'0':case(q,terrain)}
+    p['research'][1]=3
+    e,=choix(d,groupe,coord,4)
+    assert appliquer(d,groupe,e) is not None, (groupe,'nominal')
+    modifie=deepcopy(d)
+    if action==16:
+        modifie['players'][PID]['research'][2]=0
+        # Le niveau 2 donne une portée totale de 4, le niveau 0 de 3.
+        d['players'][PID]['research'][2]=2
+        e,=choix(d,groupe,coord,4)
+        assert e['cout'][3]==0
+        assert appliquer(d,groupe,e) is not None
+    else:
+        modifie['players'][PID]['research'][1]=0
+    avant=deepcopy(modifie)
+    assert appliquer(modifie,groupe,e) is None,(groupe,'tarif périmé')
+    assert modifie==avant
+    nouveau,=choix(modifie,groupe,coord,4)
+    assert nouveau['cout']!=e['cout']
+    assert appliquer(modifie,groupe,nouveau) is not None
+print('V67 : Gleens et Géants, tarifs courants, nouveaux paiements et immutabilité.')
