@@ -342,6 +342,26 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                  int(asteroide and action_attendue!=36))
         if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
             return None
+    # Base p. 22 (Navigation 5), p. 11 (portée) : placement immédiat
+    # unique, hors stock de mines, avec seulement le coût actuel de portée.
+    if groupe=='Planète perdue':
+        if (position['gamestate'].get('name')!='statePlaceLost'
+                or joueur['research'][2]!=5 or action
+                or not coup['construction'] or coup['construction'][1]!=10):
+            return None
+        q,r=map(str,coup['construction'][0])
+        case=position['map'].get(q,{}).get(r)
+        if not case or case['planetType'] or case['buildings']:
+            return None
+        portee=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
+            t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
+        dist=min((distance(case,h) for row in position['map'].values() for h in row.values()
+                  if any(str(b['playerId'])==pid and b['buildingId']>=3 for b in h['buildings'])),
+                 default=None)
+        if dist is None or tuple(coup['cout'])!=(0,0,0,max(0,(dist-portee+1)//2),0,0,0):
+            return None
+        if coup['vers_gaia'] or coup['pierre_gaia']:
+            return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
     paiements = moteur.premiers_paiements(tuple(coup['cout']),coup['vers_gaia'],coup['pierre_gaia'])
     if not paiements:
@@ -591,6 +611,10 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             flotte.pop(cle,None)
         suivant={**suivant,'board':{**suivant['board'],'lostFleet':flotte},
                  'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
+    if groupe=='Planète perdue':
+        # Même convention de fin de tour que la mine bonus ; le résolveur
+        # imbriqué restitue le contexte appelant après ce sous-choix.
+        suivant={**suivant,'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
     # Une transition d'action ne peut jamais rouvrir une case d'action
     # commune : seul le changement explicite de manche le permet.
     if suivant['board']['roundNum']!=board_depart['roundNum']:
