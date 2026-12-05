@@ -1,7 +1,7 @@
 {
-  "version": 75,
+  "version": 76,
   "date": "2026-12-05",
-  "base_commit": "b223d546dfd659cfe884d1de2678a570e9790c9a",
+  "base_commit": "367b55578400eda0304618a177dd0d558bdb8d6f",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -578,7 +578,7 @@
       "test": "verifier_puissance.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 10, phase I (revenus).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les lots de charge et de gain peuvent être pris dans plusieurs ordres sans être fusionnés. Le test obtient des états réellement distincts."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s) sur 3d192b3. Les lots de charge et de gain peuvent être pris dans plusieurs ordres sans être fusionnés. Le test obtient des états réellement distincts.\nV76 : Les deux résultats légaux des lots de puissance importés (charge et gain) sont rejouables une fois, sans réappliquer les autres revenus. Base p.10. Témoin 66dfb79, CI 47568903288 job 145826928382 : échecs attendus revenus et fin Gaia Terraniens (Itars non atteint). Correctif beb24a0, CI 47568967789 job 145827131938 : deux batteries réussies et immutabilité. Les marqueurs de résolution sont locaux et ne prétendent pas reproduire l'ordre BGA. Recettes publique/privée finales à relever ; statut inchangé.\nV76 : recette privée 47569079158, 1029 transitions identiques, aucune sous-phase réelle cible. Recette publique 47569152657 et Architecture 47569152746 vertes sur f96b3528 ; consolidation sur nouveau main requise, preuve spécifique synthétique."
     },
     {
       "id": "R-055",
@@ -1679,7 +1679,7 @@
       "test": "verifier_factions.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 10 (plafonds et phase Gaia) et p. 20 (Terraniens).",
-      "evidence": "Rejeu avec et sans institut, réserve plafonnée, conversions mixtes et retour intégral en bol II."
+      "evidence": "Rejeu avec et sans institut, réserve plafonnée, conversions mixtes et retour intégral en bol II.\nV76 : Retour Gaia vers bol II et conversion Terraniens, gains plafonnés via Reserve, refus d'une offre falsifiée et d'un second retour. Base p.10,20. Témoin 66dfb79, CI 47568903288 job 145826928382 : échecs attendus revenus et fin Gaia Terraniens (Itars non atteint). Correctif beb24a0, CI 47568967789 job 145827131938 : deux batteries réussies et immutabilité. Les marqueurs de résolution sont locaux et ne prétendent pas reproduire l'ordre BGA. Recettes publique/privée finales à relever ; statut inchangé.\nV76 : recette privée 47569079158, 1029 transitions identiques, aucune sous-phase réelle cible. Recette publique 47569152657 et Architecture 47569152746 vertes sur f96b3528 ; consolidation sur nouveau main requise, preuve spécifique synthétique."
     },
     {
       "id": "R-160",
@@ -1847,7 +1847,7 @@
       "test": "verifier_factions.py;verifier_transitions.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 21 (Institut des Itars) ; p. 10 (phase Gaïa).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py et python verifier_transitions.py réussi(s) sur 3d192b3. Une acquisition consomme 4 jetons Gaïa ; avec 8 jetons il est possible d’acquérir deux technologies successives et de terminer sans jeton Gaïa."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_factions.py et python verifier_transitions.py réussi(s) sur 3d192b3. Une acquisition consomme 4 jetons Gaïa ; avec 8 jetons il est possible d’acquérir deux technologies successives et de terminer sans jeton Gaïa.\nV76 : Retour Gaia vers bol I ou achat de technologie Itars après retrait de quatre jetons, réutilisation de la transition Technologie, répétition autorisée jusqu'à épuisement. Base p.10,21. Témoin 66dfb79, CI 47568903288 job 145826928382 : échecs attendus revenus et fin Gaia Terraniens (Itars non atteint). Correctif beb24a0, CI 47568967789 job 145827131938 : deux batteries réussies et immutabilité. Les marqueurs de résolution sont locaux et ne prétendent pas reproduire l'ordre BGA. Recettes publique/privée finales à relever ; statut inchangé."
     },
     {
       "id": "R-176",

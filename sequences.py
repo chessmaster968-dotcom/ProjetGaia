@@ -58,9 +58,10 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
 
 def sous_choix_valide(position,groupe,coup,indice_paiement):
     """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
-    phases={'Recherche offerte':'stateResearchAdv','Technologie':'stateGainTech',
-            'Charge passive':'stateChargePwr'}
-    if position['gamestate'].get('name')!=phases[groupe] or indice_paiement not in (None,0):
+    phases={'Recherche offerte':('stateResearchAdv',),'Technologie':('stateGainTech',),
+            'Charge passive':('stateChargePwr',),'Revenus':('stateIncome','stateIncomeChoice'),
+            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14')}
+    if position['gamestate'].get('name') not in phases[groupe] or indice_paiement not in (None,0):
         return False
     choix={}
     analyze(position,choix,ignorer_alliances=True)
@@ -81,9 +82,54 @@ def rejouer_charge_passive(position,coup,indice_paiement):
              'gamestate':{**position['gamestate'],'name':'stateChargePwrResolved','args':[]}},())
 
 
-def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
+def rejouer_itars(position,coup,limite_placement,journal):
+    """Base p.21 : quatre jetons Gaia par technologie, puis nouveau choix."""
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    reserve=Reserve.joueur(joueur)
+    paye=replace(reserve.bols,gaia=reserve.bols.gaia-4).appliquer(joueur)
+    phase={**position,'players':{**position['players'],pid:paye},
+           'gamestate':{**position['gamestate'],'name':'stateGainTech','args':[]}}
+    choix={}
+    analyze(phase,choix,ignorer_alliances=True)
+    for (g,_),e in choix.items():
+        if g=='Technologie' and all(e[k]==coup[k] for k in ('tech','cover','piste')):
+            resultat=appliquer(phase,g,e,limite_placement,journal,indice_paiement=0)
+            if resultat is None:
+                return None
+            fin,trace=resultat
+            return {**fin,'gamestate':position['gamestate']},('Défausser 4 jetons Gaia',)+tuple(trace)
+    return None
+
+
+def rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal):
+    """Rejouer les lots restants ou le choix Gaia importé, pas l'ordre serveur."""
+    if not sous_choix_valide(position,groupe,coup,indice_paiement):
+        return None
+    if groupe=='Phase Gaia' and coup['tech']:
+        return rejouer_itars(position,coup,limite_placement,journal)
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    solde=Reserve.joueur(joueur).changer(**coup['gains'])
+    apres=coup['bols'][0].appliquer(joueur)
+    apres.update(gold=solde.credits,ore=solde.minerai,knowledge=solde.connaissance,
+                 qic=solde.qic,score=joueur['score']+coup['pv'])
+    # Ces marqueurs locaux consomment seulement la décision importée.
+    # BGA est responsable de l'ordre des joueurs et des phases suivantes.
+    nom='stateIncomeResolved' if groupe=='Revenus' else 'stateGaiaResolved'
+    return ({**position,'players':{**position['players'],pid:apres},
+             'gamestate':{**position['gamestate'],'name':nom,'args':[]}},())
+
+
+def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal):
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
+    return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
+
+
+def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
+    if groupe in ('Charge passive','Revenus','Phase Gaia'):
+        return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
         return None
     action=coup['action']
