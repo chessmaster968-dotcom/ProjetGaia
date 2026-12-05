@@ -41,6 +41,14 @@ for action,navire in attendu.items():
     assert valide,action
     g,e,suite=valide
     assert str(suite['board']['usedActions'][action])==pid,action
+    # Une case partagée consomme un tour : une offre ancienne ne peut
+    # pas être rejouée pendant une réponse ou un choix obligatoire.
+    for phase in ('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost','stateIncome','stateConvert'):
+        d=deepcopy(source)
+        d['gamestate']['name']=phase
+        avant=deepcopy(d)
+        assert appliquer(d,g,e) is None,(action,phase)
+        assert d==avant
     for motif in ('acces','occupee','extension_absente'):
         d=deepcopy(source)
         ship=next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)
@@ -68,7 +76,30 @@ analyze(d,choix,ignorer_alliances=True)
 for action in (6,7,10):
     possibles=[(g,e) for (g,l),e in choix.items() if e['action']==action]
     assert possibles,action
+    for phase in ('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost','stateIncome','stateConvert'):
+        hors_tour=deepcopy(d)
+        hors_tour['gamestate']['name']=phase
+        avant=deepcopy(hors_tour)
+        assert all(appliquer(hors_tour,g,e) is None for g,e in possibles),(action,phase)
+        assert hors_tour==avant
     interdit=deepcopy(d)
     interdit['board']['config']['lostFleet']=True
     assert all(appliquer(interdit,g,e) is None for g,e in possibles),action
 print('12 actions de vaisseau : accès individuel, occupation, activation de l’extension ; 3 actions QIC de base recouvertes.')
+
+# Les cinq actions de puissance à effet direct, sans choix secondaire.
+for action in (1,2,3,4,5):
+    etat=deepcopy(source)
+    etat['board']['usedActions'][action]=0
+    etat['players'][pid]['power']=[0,0,0,8]
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    g,e=next((g,e) for (g,l),e in effets.items() if e['action']==action)
+    assert appliquer(etat,g,e) is not None,action
+    for phase in ('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost','stateIncome','stateConvert'):
+        hors_tour=deepcopy(etat)
+        hors_tour['gamestate']['name']=phase
+        avant=deepcopy(hors_tour)
+        assert appliquer(hors_tour,g,e) is None,(action,phase)
+        assert hors_tour==avant
+print('Phase normale obligatoire pour les 12 actions de vaisseau, 3 QIC de base et 5 actions de puissance.')

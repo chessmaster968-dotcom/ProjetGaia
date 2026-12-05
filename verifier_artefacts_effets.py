@@ -69,6 +69,12 @@ for art, delta in ATTENDUS.items():
             futur = suite['players'][PID]
             assert futur['power']==([0,0,0,2*n] if art==12 else [0]*4)
             assert (futur['ore'],futur['knowledge'])==((0,0) if art==12 else (n,n))
+    for phase in ('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost','stateIncome','stateConvert'):
+        hors_tour=deepcopy(d)
+        hors_tour['gamestate']['name']=phase
+        avant_hors_tour=deepcopy(hors_tour)
+        assert appliquer(hors_tour,'Artefact',e) is None,(art,phase)
+        assert hors_tour==avant_hors_tour
     sans_extension = deepcopy(d)
     sans_extension['board']['config']['lostFleet'] = False
     assert not options(sans_extension,art)

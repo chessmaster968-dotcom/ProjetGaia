@@ -33,6 +33,14 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     pid = str(position['gamestate']['active_player'])
     joueur = position['players'][pid]
     fleet=bool(board_depart.get('config',{}).get('lostFleet'))
+    # Base p. 10 et 15 ; extension p. 9-10 : une case commune,
+    # une exploration ou un artefact constituent l'action du tour.
+    # Les sous-choix (technologie, mine bonus, planète perdue) restent
+    # possibles, mais ne permettent pas de déclencher une autre action.
+    if (action in range(1,13) or action in ACTIONS_VAISSEAUX
+            or groupe in ('Explorer','Artefact')):
+        if position['gamestate'].get('name')!='statePlayerTurn':
+            return None
     if action in ACTIONS_QIC_BASE and fleet:
         return None  # Les trois cases de base sont recouvertes par l'extension.
     if action in ACTIONS_VAISSEAUX:
