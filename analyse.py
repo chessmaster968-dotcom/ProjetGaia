@@ -203,7 +203,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0,choix_bricolage=None):
 
         if prix_pv and p['score']<prix_pv:
             return
@@ -439,10 +439,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
-                    'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
+                    'action':None if choix_bricolage is not None else (action or action_personnelle or ACTIONS_PERSONNELLES.get(group)),'cible':planete,
                     'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
-                if group=='Bricolage' and d['gamestate']['name']=='statePlayerTurn':
-                    projections[group,label]['tuile_bricolage']=p.get('activeTinkerTokenId',0)
+                if group=='Bricolage':
+                    projections[group,label]['tuile_bricolage']=choix_bricolage if choix_bricolage is not None else p.get('activeTinkerTokenId',0)
                 if nature==4 and construit and cohabitation_possible(race,pid,construit):
                     projections[group,label]['cohabitation']=True
             results[group].append((label,cost,' → '.join(path) or 'direct'))
@@ -520,7 +520,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             fins=None
         if fleet and race==15 and not p.get('activeTinkerTokenId'):
             for tile in tuiles_bricolage(p,board):
-                add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
+                for etat in fins or (None,):
+                    add('Bricolage',f'Choisir la tuile {tile}',fins=[etat] if etat is not None else None,choix_bricolage=tile)
         elif fins:
             for etat in fins: add('Revenus','Percevoir',fins=[etat])
         else:
