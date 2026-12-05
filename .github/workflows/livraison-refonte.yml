@@ -1,0 +1,96 @@
+name: Refonte A - validation de livraison
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths: ['.github/workflows/livraison-refonte.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  equivalence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+        mode: ['', '--complet']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-main 26f6100d6fd5e5e20921288a3fd88457d5cbe3eb
+          cmp "${{ matrix.position }}" "/tmp/gaia-main/${{ matrix.position }}"
+          python comparer_notation_refonte.py --base /tmp/gaia-main --position "${{ matrix.position }}" --exact --plans --repetitions 3 ${{ matrix.mode }} --detail-public
+  navigateur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        position: [coup61.json, positions_temoin/briconautes_116.json]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python verifier_navigateur.py "${{ matrix.position }}"
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-main 26f6100d6fd5e5e20921288a3fd88457d5cbe3eb
+          timeout 1500s python comparer_planete_perdue.py --base /tmp/gaia-main --candidat "$GITHUB_WORKSPACE" --repetitions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-livraison
+          path: bilan-planete-perdue.json
+  ivits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: timeout 360s python verifier_alliances.py
+  legalite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d10357694c1c04ac33af0882f33de0356b80b3d9
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python verifier_construction_regles.py
+          python verifier_rejeu_phases_refonte.py
+          node verifier_interface.mjs
