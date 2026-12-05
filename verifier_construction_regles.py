@@ -355,3 +355,41 @@ for groupe,action,etapes,puissance in (
     test['map']['1']['0']['planetType']=1
     assert appliquer(test,groupe,actuelle) is None
 print('V66 : mines avec étapes offertes, prix courant et immutabilité.')
+
+# V66 boosters : un pouvoir conservé ne fige ni le coût ni la portée.
+for groupe,action,booster in (('Booster terraformation',13,1),('Booster portée',14,2)):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    p.update(gold=15,ore=15,qic=5,knowledge=0,boosterId=booster,hasPassed=0)
+    d['board']['usedActions'][action]=0
+    if action==13:
+        cible=(1,0)
+        d['map']['1']['0']['planetType']=4
+        p['research'][1]=3
+        attendu=(2,3,0,0,0,0,0)
+        actuel=(2,7,0,0,0,0,0)
+        piste=1
+    else:
+        cible=(5,0)
+        d['map']['5']={'0':case(5)}
+        p['research'][2]=2
+        attendu=(2,1,0,0,0,0,0)
+        actuel=(2,1,0,1,0,0,0)
+        piste=2
+    offre,=choix(d,groupe,cible,4)
+    assert offre['cout']==attendu,(groupe,offre['cout'])
+    assert appliquer(d,groupe,offre) is not None
+    p['research'][piste]=0
+    avant=deepcopy(d)
+    assert appliquer(d,groupe,offre) is None,(groupe,'tarif périmé')
+    assert d==avant
+    e,=choix(d,groupe,cible,4)
+    assert e['cout']==actuel,(groupe,e['cout'])
+    suite,_=appliquer(d,groupe,e)
+    assert suite['board']['usedActions'][action] and d==avant
+    assert appliquer(suite,groupe,e) is None
+    sans=deepcopy(d)
+    sans['players'][PID]['boosterId']=6
+    assert appliquer(sans,groupe,e) is None
+    assert appliquer(d,groupe,{**e,'action':None}) is None
+print('V66 boosters : coût courant de terraformation et portée, consommation, immutabilité.')
