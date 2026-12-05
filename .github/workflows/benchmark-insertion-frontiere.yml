@@ -1,0 +1,49 @@
+name: Refonte A5 - insertion unique dans la frontière
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/benchmark-insertion-frontiere.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tracages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-avant-insertion 5bab7158525da8bfc629faceb3701f9a71d7fb4b
+          git worktree add --detach /tmp/gaia-apres-insertion 8a3a5517fa903f7e1f12b54cbf1dbe59821e61d8
+          test "$(git diff --name-only 5bab7158525da8bfc629faceb3701f9a71d7fb4b 8a3a5517fa903f7e1f12b54cbf1dbe59821e61d8)" = factions.py
+          cd /tmp/gaia-apres-insertion
+          timeout 360s python comparer_traces_refonte.py --base /tmp/gaia-avant-insertion --repetitions 5
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-avant-insertion 5bab7158525da8bfc629faceb3701f9a71d7fb4b
+          git worktree add --detach /tmp/gaia-apres-insertion 8a3a5517fa903f7e1f12b54cbf1dbe59821e61d8
+          test "$(git diff --name-only 5bab7158525da8bfc629faceb3701f9a71d7fb4b 8a3a5517fa903f7e1f12b54cbf1dbe59821e61d8)" = factions.py
+          timeout 1500s python comparer_planete_perdue.py --base /tmp/gaia-avant-insertion --candidat /tmp/gaia-apres-insertion --repetitions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-insertion-frontiere-publiques
+          path: bilan-planete-perdue.json
+          if-no-files-found: warn
