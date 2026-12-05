@@ -373,7 +373,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                              for priorite in (False,True)})
                 if not fins:
                     return
-            offres=voisinage(construit) if construit else {}
+            # Base p. 17/19 : le placement initial n'est pas une action de tour.
+            offres=voisinage(construit) if construit and group!='Placement initial' else {}
             charge_adverse=0
             if offres:
                 descriptions=[]
