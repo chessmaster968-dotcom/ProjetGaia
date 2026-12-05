@@ -100,3 +100,59 @@ for g,l,e in technos:
     assert etat['board']['roundNum']==d['board']['roundNum']
     assert d==avant
 print('Technologie :',len(technos),'acquisitions rejouées, recherche et source vérifiées',flush=True)
+
+# Gaia: use the actual round-transition resolver, not appliquer(), whose
+# ordinary-action protocol does not support standalone Gaia choices.
+from report import resoudre_gaia
+from puissance import Bols
+from factions import conversions_gaia_terraniens
+from itertools import product
+
+nombre=0
+for pool,ip,plafonds in product((0,3,4,8),(False,True),(False,True)):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=1,power=[pool,2,1,1],race5brainstonePos=-1,
+             gold=29 if plafonds else 2,ore=14 if plafonds else 2,
+             knowledge=14 if plafonds else 2,qic=0)
+    p['buildings']['9']=0 if ip else 1
+    d['gamestate']['name']='stateGaiaRace1'
+    avant=deepcopy(d)
+    budget=pool if ip else 0
+    oracle={(c,o,k,q) for c,o,k,q in product(range(min(budget,30-p['gold'])+1),
+                range(min(budget//3,15-p['ore'])+1),range(min(budget//4,15-p['knowledge'])+1),
+                range(budget//4+1)) if c+3*o+4*k+4*q<=budget}
+    gains=list(conversions_gaia_terraniens(p))
+    assert {tuple(g.get(k,0) for k in ('credits','minerai','connaissance','qic')) for g in gains}==oracle
+    fin=resoudre_gaia(d,pid)
+    apres=fin['players'][pid]
+    assert apres['power']==[0,2,1+pool,1]
+    assert tuple(apres[k]-p[k] for k in ('gold','ore','knowledge','qic')) in oracle
+    assert fin['board']==d['board'] and fin['map']==d['map'] and d==avant
+    nombre+=1
+print('Terraniens :',nombre,'scénarios Gaia, conversions et plafonds contrôlés',flush=True)
+
+nombre=0
+for pool,ip in product((0,3,4,8),(False,True)):
+    d=position()
+    p=d['players'][pid]
+    p.update(raceId=14,power=[pool,2,1,1],race5brainstonePos=-1,research=[0]*7,techs=[])
+    p['buildings']['9']=0 if ip else 1
+    d['gamestate']['name']='stateGaiaRace14'
+    avant=deepcopy(d)
+    effets={}
+    analyze(d,effets)
+    acquisitions=[e for (g,l),e in effets.items() if g=='Phase Gaia' and e.get('tech')]
+    assert bool(acquisitions)==bool(ip and pool>=4)
+    fin=resoudre_gaia(d,pid)
+    apres=fin['players'][pid]
+    n=len(apres['techs'])-len(p['techs'])
+    assert 0<=n<=pool//4 and (ip or n==0)
+    assert apres['power'][0]==0
+    # Technology/research can grant new tokens, but cannot undo the four-token
+    # cost in Gaia. With no acquisition the return is exact.
+    if n==0:
+        assert apres['power']==[0,2+pool,1,1]
+    assert fin['board']['roundNum']==d['board']['roundNum'] and d==avant
+    nombre+=1
+print('Itars :',nombre,'scénarios Gaia, seuils et retour contrôlés',flush=True)
