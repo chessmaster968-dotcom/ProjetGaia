@@ -1,5 +1,5 @@
 {
-  "version": 62,
+  "version": 63,
   "date": "2026-12-05",
   "base_commit": "f56bedb8c3e9fb83e66544dffc6545f117d4f1ec",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -315,9 +315,9 @@
       "source": "base",
       "code": "analyse.py;factions.py",
       "test": "verifier_construction_regles.py",
-      "status": "valide",
+      "status": "test_identifie",
       "reference_precise": "Livret de base, pp. 11–12, action 1 (habitabilité et étapes).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Les sept types ordinaires sont testés contre les coûts attendus de 0, 1, 2 ou 3 étapes de la roue du Terran.\nV64 candidate 6c161ee, 5 décembre : contrôle du terrain et recalcul du tarif courant de la mine ordinaire au rejeu (base p. 11-12 ; extension p. 10), test témoin 185f24c CI 47496672007, candidat CI 47496692215. Lecture statique de la lacune ; exécution CI en attente, aucune nouvelle validation revendiquée. Actions spéciales et gains/PV à auditer séparément.\nV64 : témoin 185f24c, CI 47496672007 job 145601243955 : AssertionError mine : terraformation périmée (ligne 286) après cas nominal ; candidat 6c161ee CI 47496692215 job 145601307585 : 13 scripts autonomes et 11 assertions Node réussis. Cas synthétiques : sept transitions nominales et onze refus (tarifs, terrain, phase, origine), Gaïaformeur rendu, immutabilité des cas vérifiés. Quatre jobs intégrés bloqués avant tests (checkout privé, moteur job 145601307635 code 128). Pas de validation globale des modes spéciaux ou du score recalculé."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Les sept types ordinaires sont testés contre les coûts attendus de 0, 1, 2 ou 3 étapes de la roue du Terran.\nV64 candidate 6c161ee, 5 décembre : contrôle du terrain et recalcul du tarif courant de la mine ordinaire au rejeu (base p. 11-12 ; extension p. 10), test témoin 185f24c CI 47496672007, candidat CI 47496692215. Lecture statique de la lacune ; exécution CI en attente, aucune nouvelle validation revendiquée. Actions spéciales et gains/PV à auditer séparément.\nV64 : témoin 185f24c, CI 47496672007 job 145601243955 : AssertionError mine : terraformation périmée (ligne 286) après cas nominal ; candidat 6c161ee CI 47496692215 job 145601307585 : 13 scripts autonomes et 11 assertions Node réussis. Cas synthétiques : sept transitions nominales et onze refus (tarifs, terrain, phase, origine), Gaïaformeur rendu, immutabilité des cas vérifiés. Quatre jobs intégrés bloqués avant tests (checkout privé, moteur job 145601307635 code 128). Pas de validation globale des modes spéciaux ou du score recalculé. V66 candidate : contrôles de rejeu des mines à une/deux étapes offertes (actions 11/12) ; témoin 2cf9c8e, correctif 12732ac, tests non encore vérifiés. Statut conservatoire jusqu'à validation."
     },
     {
       "id": "R-030",
