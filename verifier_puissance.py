@@ -278,3 +278,63 @@ avant=deepcopy(d)
 assert appliquer(d,'Explorer',offre_taklon) is None
 assert d==avant
 print('Exploration différée : 4 rangs réévalués, accès, navettes, PV et pierre-esprit vérifiés.')
+
+
+# R-038/119 : portée et coût des explorations sur l'état courant.
+# Position synthétique : Mars à distance 4 de la seule colonie.
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,score=20,numShuttles=2,qic=8,power=[0,3,0,0],
+         race5brainstonePos=-1,knowledge=4,boosterId=0,
+         techs=[{'techId':41,'isCovered':0,'isActionUsed':0}])
+p['research'][2]=0
+d['gamestate']['name']='statePlayerTurn'
+d['map']={'0':{'0':{'q':0,'r':0,'planetType':1,'tileNum':1,
+                  'buildings':[{'playerId':1,'buildingId':4,'isPartOfFed':0}]}},
+          '4':{'0':{'q':4,'r':0,'planetType':16,'tileNum':100,'buildings':[]}}}
+for navire in d['board']['lostFleet']['ships']:
+    navire['playerIds']=[]
+ancien=exploration(d)
+assert ancien['cout']==(0,0,0,1,0,0,0)
+assert appliquer(d,'Explorer',ancien,indice_paiement=0) is not None
+recouvert=deepcopy(d)
+recouvert['players']['1']['techs'][0]['isCovered']=1
+avant=deepcopy(recouvert)
+assert appliquer(recouvert,'Explorer',ancien) is None,'exploration avec portée périmée'
+assert recouvert==avant
+nouveau=exploration(recouvert)
+assert nouveau['cout']==(0,0,0,2,0,0,0)
+assert appliquer(recouvert,'Explorer',nouveau,indice_paiement=0) is not None
+for motif in ('origine_absente','gaiaformeur','vaisseau_absent','portee_amelioree'):
+    invalide=deepcopy(d)
+    if motif=='origine_absente':
+        invalide['map']['0']['0']['buildings']=[]
+    elif motif=='gaiaformeur':
+        invalide['map']['0']['0']['buildings'][0]['buildingId']=2
+    elif motif=='vaisseau_absent':
+        del invalide['map']['4']
+    else:
+        invalide['players']['1']['research'][2]=5
+    avant=deepcopy(invalide)
+    assert appliquer(invalide,'Explorer',ancien) is None,motif
+    assert invalide==avant
+# Modes spéciaux : une offre valide doit conserver son coût propre.
+for action,race,booster,knowledge in ((14,1,2,0),(16,4,0,0),(37,1,0,1)):
+    etat=deepcopy(d)
+    j=etat['players']['1']
+    j.update(raceId=race,boosterId=booster)
+    etat['board']['usedActions'][action]=0
+    if action==37:
+        next(v for v in etat['board']['lostFleet']['ships'] if v['type']==18)['playerIds']=[1]
+    offres={}
+    analyze(etat,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Explorer' and e['action']==action and e['vaisseau']==16)
+    assert e['cout']==(0,0,knowledge,0,0,0,0),(action,e['cout'])
+    assert appliquer(etat,'Explorer',e,indice_paiement=0) is not None,action
+    faux=deepcopy(e)
+    faux['cout']=(0,0,0,0,0,0,0) if action==37 else (0,0,0,1,0,0,0)
+    assert appliquer(etat,'Explorer',faux) is None,(action,'coût')
+    if action==16:
+        etat['players']['1']['raceId']=1
+        assert appliquer(etat,'Explorer',e) is None,'Gleens requis'
+print('Explorations : portée actuelle, origine, cible et quatre modes de paiement vérifiés.')
