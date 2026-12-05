@@ -1,0 +1,126 @@
+name: Refonte A - attribution des écarts V64
+on:
+  push:
+    branches: [refonte-evaluation]
+    paths:
+      - '.github/workflows/attribution-refonte-v64.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - position: coup61.json
+            mode: rapide
+          - position: coup61.json
+            mode: complet
+          - position: positions_temoin/briconautes_116.json
+            mode: rapide
+          - position: positions_temoin/briconautes_116.json
+            mode: complet
+    env:
+      POSITION: ${{ matrix.position }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Quatre versions isolées
+        run: |
+          git worktree add --detach /tmp/gaia-base-v63 fe03b3f6f79207a279e58c8890e0afb14cc13038
+          git worktree add --detach /tmp/gaia-premerge 0f070c555a1d8b79f337988171a9e7724ef939e3
+          git worktree add --detach /tmp/gaia-main-v64 f56bedb8c3e9fb83e66544dffc6545f117d4f1ec
+          git worktree add --detach /tmp/gaia-merge-v64 0f1377746620fa3b52bf9d4fd772fa8976e9c189
+      - name: Comparaison stricte et attribution, sans exclusion de champs
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          import json
+          from pathlib import Path
+          from comparer_notation_refonte import capture, differences
+
+          position = Path(os.environ["POSITION"]).resolve()
+          complet = os.environ["MODE"] == "complet"
+          script = Path("capturer_notation.py").read_text()
+          roots = {
+              "base_v63": Path("/tmp/gaia-base-v63"),
+              "premerge": Path("/tmp/gaia-premerge"),
+              "main_v64": Path("/tmp/gaia-main-v64"),
+              "candidat": Path("/tmp/gaia-merge-v64"),
+          }
+          relative = Path(os.environ["POSITION"])
+          assert all((root / relative).read_bytes() == position.read_bytes() for root in roots.values()), "Témoin modifié entre versions"
+          versions = list(roots)
+          captures = {}
+          stable = True
+          for i in range(3):
+              ordre = versions[i:] + versions[:i]
+              for nom in ordre:
+                  resultat, duree = capture(roots[nom], position, script, 240,
+                                            plans=True, complet=complet)
+                  if nom in captures:
+                      ecarts = list(differences(captures[nom], resultat))
+                      if ecarts:
+                          stable = False
+                          print("INSTABILITE", nom, i, repr(ecarts[:20]), flush=True)
+                  else:
+                      captures[nom] = resultat
+                  print("CAPTURE", nom, i, round(duree, 6), flush=True)
+
+          base_v63 = captures["base_v63"]
+          premerge = captures["premerge"]
+          main = captures["main_v64"]
+          candidat = captures["candidat"]
+          avant = list(differences(base_v63, premerge))
+          entrants = list(differences(base_v63, main))
+          integres = list(differences(premerge, candidat))
+          residuels = list(differences(main, candidat))
+          print(json.dumps({"position": position.name, "mode": os.environ["MODE"],
+                            "stable": stable, "avant_merge": len(avant),
+                            "entrants_main": len(entrants), "integres_refonte": len(integres),
+                            "residuels_main_refonte": len(residuels),
+                            "attribution_exacte": entrants == integres},
+                           ensure_ascii=False), flush=True)
+          for nom, ecarts in (("avant", avant), ("entrants", entrants),
+                              ("integres", integres), ("residuels", residuels)):
+              for chemin, ancien, nouveau in ecarts[:50]:
+                  print(nom, chemin, repr(ancien)[:200], repr(nouveau)[:200])
+          # Le test historique global reste séparé et strict. Ici les écarts
+          # entrants sont acceptés uniquement s'ils sont reproduits exactement
+          # et si la refonte est identique à main V64 sur ce témoin.
+          sys.exit(0 if stable and not avant and entrants == integres and not residuels else 1)
+          PY
+  legalite-v64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git worktree add --detach /tmp/gaia-main-v64 f56bedb8c3e9fb83e66544dffc6545f117d4f1ec
+          git worktree add --detach /tmp/gaia-merge-v64 0f1377746620fa3b52bf9d4fd772fa8976e9c189
+      - name: Prix et terrains courants des mines V64
+        shell: bash
+        run: |
+          status=0
+          for engine in /tmp/gaia-main-v64 /tmp/gaia-merge-v64; do
+            echo "::group::$engine"
+            (cd "$engine" && timeout 180s python verifier_construction_regles.py) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
