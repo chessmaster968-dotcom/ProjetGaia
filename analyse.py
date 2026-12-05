@@ -506,7 +506,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         for h in cells:
             if h['planetType']==HOME[race] and not h['buildings']:
                 add('Placement initial',f"{kind} ({h['q']}, {h['r']})",
-                    construit=h if kind=='Institut' else None,nature=9 if kind=='Institut' else None)
+                    construit=h,nature=9 if kind=='Institut' else 4)
         return results
     if phase in ('stateIncome','stateIncomeChoice'):
         args=d['gamestate'].get('args') or []
