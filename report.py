@@ -12,6 +12,7 @@ from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
+BUDGET_REPORT_RAPIDE=8.0
 
 
 def resoudre_gaia(position,pid):
@@ -107,9 +108,13 @@ def prochaine_manche(position,pid,booster,variation,differer_gaia=False):
     return debut if differer_gaia else resoudre_gaia(debut,pid)
 
 
-def meilleure_ouverture(position,pid,cibles_accessibles):
+def meilleure_ouverture(position,pid,cibles_accessibles,expire=lambda:False):
+    if expire():
+        return None
     choix={}
     analyze(position,choix,ignorer_alliances=True)
+    if expire():
+        return None
     avant=sum(valeur(position,pid))
     meilleure=(0,'Conserver ses ressources')
     constructions=[]
@@ -123,7 +128,11 @@ def meilleure_ouverture(position,pid,cibles_accessibles):
             estimation=estimation_ouverture(coup)
             constructions.append((estimation,groupe,label,coup))
     for groupe,label,coup in personnels+[item[1:] for item in sorted(constructions,key=lambda x:-x[0])[:4]]:
+        if expire():
+            return None
         resultat=appliquer(position,groupe,coup)
+        if expire():
+            return None
         if resultat:
             gain=sum(valeur(resultat[0],pid))-avant
             if gain>meilleure[0]:
@@ -150,7 +159,11 @@ def avant_passage(position,pid,coup):
     return meilleure,libelle
 
 
-def comparer(position,details,notes,cibles_accessibles):
+def comparer(position,details,notes,cibles_accessibles,budget_secondes=None):
+    from time import monotonic
+    debut_calcul=monotonic()
+    def expire():
+        return budget_secondes is not None and monotonic()-debut_calcul>=budget_secondes
     manche=position['board']['roundNum']
     if not 1<=manche<6:
         return
@@ -186,11 +199,16 @@ def comparer(position,details,notes,cibles_accessibles):
     depart={}
     for label in passages:
         booster=details['Passer',label]['booster_suivant']
+        if expire():
+            break
         if booster in BOOST:
             depart[label]=(booster,prochaine_manche(position,pid,booster,ZERO))
     compares=0
     for _,groupe,label,coup,note in sorted(candidats,key=lambda x:-x[0]):
         info=note['report']
+        if expire():
+            info['limite']='Comparaison détaillée interrompue : budget de calcul atteint.'
+            continue
         if compares>=MAX_CANDIDATS:
             info['limite']='Hors des quatre comparaisons détaillées.'
             continue
@@ -203,11 +221,16 @@ def comparer(position,details,notes,cibles_accessibles):
         variation=variation_revenu(position,p,coup)
         diff=coup['bonus_suivant']-coup['bonus_manche']
         for passage,(booster,apres_passage) in depart.items():
+            if expire():
+                break
             tard=appliquer(apres_passage,groupe,{**coup,'pv':coup['pv']+diff})
             if not tard:
                 continue
             debut=prochaine_manche(anticipe,pid,booster,ZERO)
-            ouverture,action=meilleure_ouverture(debut,pid,cibles_accessibles)
+            resultat_ouverture=meilleure_ouverture(debut,pid,cibles_accessibles,expire)
+            if resultat_ouverture is None or expire():
+                break
+            ouverture,action=resultat_ouverture
             ecart=round(sum(valeur(tard[0],pid))-sum(valeur(debut,pid))-ouverture,2)
             bilan={**{k:info[k] for k in ('manche','actuel','suivant')},'booster':booster,
                    'revenu':', '.join(f'{v:+d} {u}' for v,u in zip(variation,UNITES) if v) or 'aucun',
@@ -221,6 +244,11 @@ def comparer(position,details,notes,cibles_accessibles):
             priorite=round(note['score']+ecart,2)
             if priorite>n.get('priorite',n['score']):
                 n.update(priorite=priorite,report_passage=bilan)
+        if expire():
+            info['limite']='Comparaison détaillée partielle : budget de calcul atteint.'
+    if expire():
+        for n in passages.values():
+            n['report_incomplet']=True
 
 
 def tresorerie(position,p,coup,credits,groupe):
