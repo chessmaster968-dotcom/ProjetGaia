@@ -391,3 +391,27 @@ for extension in (False,True):
             assert appliquer(hors,g,e) is None
         assert d==avant and len(effets)>=2
 print('V75 : charge passive, passage, Taklons, refus et immutabilité.')
+
+# V76 : les revenus de puissance importés se rejouent une seule fois.
+for nom in ('stateIncome','stateIncomeChoice'):
+    d=deepcopy(sample)
+    pid=str(d['gamestate']['active_player'])
+    p=d['players'][pid]
+    p.update(raceId=1,race5brainstonePos=-1,power=[0,0,1,0])
+    d['gamestate'].update(name=nom,args=[[1],[1]])
+    choix={}
+    analyze(d,choix,ignorer_alliances=True)
+    avant=deepcopy(d)
+    offres=[e for (g,_),e in choix.items() if g=='Revenus']
+    assert len(offres)==2
+    for e in offres:
+        resultat=appliquer(d,'Revenus',e)
+        assert resultat is not None, 'V76 revenus non rejouables'
+        suite,_=resultat
+        assert Bols.joueur(suite['players'][pid])==e['bols'][0]
+        assert suite['board']==d['board'] and suite['map']==d['map']
+        assert appliquer(suite,'Revenus',e) is None
+        assert appliquer(d,'Revenus',{**e,'gains':{'minerai':3}}) is None
+        assert appliquer(d,'Revenus',e,indice_paiement=1) is None
+        assert d==avant
+print('V76 : deux ordres de revenus, consommation, refus et immutabilité.')
