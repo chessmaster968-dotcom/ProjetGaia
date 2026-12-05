@@ -4,6 +4,18 @@ from functools import lru_cache
 from itertools import islice
 from dataclasses import dataclass, replace
 from puissance import Bols
+from contextvars import ContextVar
+from time import monotonic
+
+ECHEANCE_CALCUL = ContextVar('echeance_calcul', default=None)
+
+class BudgetCalculAtteint(Exception):
+    pass
+
+def verifier_budget():
+    echeance=ECHEANCE_CALCUL.get()
+    if echeance is not None and monotonic()>=echeance:
+        raise BudgetCalculAtteint()
 
 
 @dataclass(frozen=True)
@@ -146,6 +158,18 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
             return False
         monnaie=potentiel-pw
         if self.race==7 and self.institut:
+            # Toutes les ressources déficitaires partagent la même réserve
+            # de crédits/puissance. Un QIC excédentaire finance d'abord un
+            # minerai manquant ; les autres excédents valent au plus 1 crédit.
+            surplus_q=max(0,qic-q)
+            manque_o=max(0,o-s.minerai)
+            direct=min(surplus_q,manque_o)
+            disponible=(s.credits+monnaie+max(0,s.minerai-o)
+                         +max(0,s.connaissance-k)+surplus_q-direct)
+            necessaire=(c+3*(manque_o-direct)+4*max(0,k-s.connaissance)
+                        +4*max(0,q-qic))
+            if necessaire>disponible:
+                return False
             monnaie+=s.credits+s.connaissance+s.minerai+qic
         if q>qic+(monnaie//4 if self.qic_autorise else 0):
             return False
@@ -162,7 +186,11 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
         """Un chemin le plus court par réserve atteinte, sans seuil de profondeur."""
         file=deque([(self.depart,())])
         vus={self.depart}
+        compteur=0
         while file:
+            if compteur%64==0:
+                verifier_budget()
+            compteur+=1
             s,chemin=file.popleft()
             if (garder_pierre and s.bols.pierre<=0) or not self.possible(s,cout):
                 continue
