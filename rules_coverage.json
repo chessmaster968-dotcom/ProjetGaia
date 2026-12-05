@@ -1,7 +1,7 @@
 {
-  "version": 72,
+  "version": 73,
   "date": "2026-12-05",
-  "base_commit": "9982a4c57504b049d79bc240fb3f774593aa18ed",
+  "base_commit": "f36b3433f37c95fb06d67cc0d1910bb282f09fde",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -1321,8 +1321,9 @@
       "title": "Laboratoire du Crépuscule",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "code_identifie",
+      "evidence": "V73 (5 décembre 2026) : extension p.13, appendice II, coût exact de 3 puissances et 1 minerai (comptoir) ou 2 minerais (laboratoire). Témoin e72e188, CI 47539121121 job 145733156935 : AssertionError V73 prix falsifié Comptoir via Rébellion (minerai). Correctif e08141a, CI 47539158607 job 145733277571 : 13 scripts autonomes et 11 assertions JS réussis ; deux offres nominales, consommation, refus des prix falsifiés, action absente et construction absente, immutabilité. Coût partagé entre génération et rejeu. Preuves sur exports réels et recette finale encore attendues ; aucun statut rehaussé."
     },
     {
       "id": "R-126",
@@ -1421,8 +1422,9 @@
       "title": "Comptoir de la Rébellion",
       "source": "extension",
       "code": "analyse.py;sequences.py",
-      "test": "",
-      "status": "code_identifie"
+      "test": "verifier_construction_regles.py",
+      "status": "code_identifie",
+      "evidence": "V73 (5 décembre 2026) : extension p.13, appendice II, coût exact de 3 puissances et 1 minerai (comptoir) ou 2 minerais (laboratoire). Témoin e72e188, CI 47539121121 job 145733156935 : AssertionError V73 prix falsifié Comptoir via Rébellion (minerai). Correctif e08141a, CI 47539158607 job 145733277571 : 13 scripts autonomes et 11 assertions JS réussis ; deux offres nominales, consommation, refus des prix falsifiés, action absente et construction absente, immutabilité. Coût partagé entre génération et rejeu. Preuves sur exports réels et recette finale encore attendues ; aucun statut rehaussé."
     },
     {
       "id": "R-136",
@@ -1955,7 +1957,7 @@
       "code": "sequences.py;report.py",
       "test": "verifier.py;verifier_construction_regles.py",
       "status": "test_identifie",
-      "evidence": "V63, 5 décembre 2026 : livret officiel de base p. 13, action 3 (Ivits p. 20 : station non structure). Reproduction 6ee0ad2, CI 47491881482 job 145586248106, AssertionError « comptoir : ancien tarif réduit ». Correctif d126f00, CI 47491909148 job 145586331283 : 13 scripts Python et 11 assertions Node réussis ; rejet des tarifs périmés 3→6 et 6→3, satellites/Gaïaformeurs/stations exclus, huit rejets de coûts falsifiés laboratoire/institut/2 académies, transitions nominales et immutabilité. Les actions spéciales de vaisseaux et Firaks ne sont pas modifiées. Quatre jobs privés en échec avant tests. Contrôle géométrique indépendant de l'export 160 : quatre mines Moweyds avec tarif réduit ; pas de rejeu moteur."
+      "evidence": "V63, 5 décembre 2026 : livret officiel de base p. 13, action 3 (Ivits p. 20 : station non structure). Reproduction 6ee0ad2, CI 47491881482 job 145586248106, AssertionError « comptoir : ancien tarif réduit ». Correctif d126f00, CI 47491909148 job 145586331283 : 13 scripts Python et 11 assertions Node réussis ; rejet des tarifs périmés 3→6 et 6→3, satellites/Gaïaformeurs/stations exclus, huit rejets de coûts falsifiés laboratoire/institut/2 académies, transitions nominales et immutabilité. Les actions spéciales de vaisseaux et Firaks ne sont pas modifiées. Quatre jobs privés en échec avant tests. Contrôle géométrique indépendant de l'export 160 : quatre mines Moweyds avec tarif réduit ; pas de rejeu moteur.\nV73 (5 décembre 2026) : extension p.13, appendice II, coût exact de 3 puissances et 1 minerai (comptoir) ou 2 minerais (laboratoire). Témoin e72e188, CI 47539121121 job 145733156935 : AssertionError V73 prix falsifié Comptoir via Rébellion (minerai). Correctif e08141a, CI 47539158607 job 145733277571 : 13 scripts autonomes et 11 assertions JS réussis ; deux offres nominales, consommation, refus des prix falsifiés, action absente et construction absente, immutabilité. Coût partagé entre génération et rejeu. Preuves sur exports réels et recette finale encore attendues ; aucun statut rehaussé."
     },
     {
       "id": "R-187",
