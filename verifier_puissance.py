@@ -230,6 +230,12 @@ mars=next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)
 mars['playerIds']=[]
 ancien=exploration(d)
 assert ancien['charge']==0
+for phase in ('stateChargePwr','stateGainTech','stateExtraMineBuild','statePlaceLost','stateIncome','stateConvert'):
+    invalide=deepcopy(d)
+    invalide['gamestate']['name']=phase
+    avant=deepcopy(invalide)
+    assert appliquer(invalide,'Explorer',ancien) is None,phase
+    assert invalide==avant
 for rang,charge in enumerate((0,2,2,3)):
     mars['playerIds']=[2,3,4][:rang]
     frais=exploration(d)
