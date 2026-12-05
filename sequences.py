@@ -8,7 +8,7 @@ from factions import cohabitation_possible, poser_anneau, etendre_alliance, terr
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
-from objectifs import technologies
+from objectifs import technologies, pistes
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
@@ -30,6 +30,8 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return bool(special and action==special[0]
                     and coup['construction'] and coup['construction'][1]==special[1]
                     and tuple(coup['cout'])==special[2])
+    if groupe=='Institut Firaks':
+        return tuple(coup['cout'])==(0,0,0,0,0,0,0) and coup['piste'] in (pistes(position,pid) or [0])
     # Base p. 13, action 3 : le tarif de l'amélioration ordinaire
     # dépend du voisinage actuel, jamais du tarif mémorisé dans l'offre.
     # Les actions à coût spécial (vaisseaux, Firaks) ont leurs propres règles.
