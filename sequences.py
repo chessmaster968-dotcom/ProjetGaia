@@ -25,6 +25,8 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    if groupe=='Institut Firaks':
+        return tuple(coup['cout'])==(0,)*7
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
         return bool(special and action==special[0]
