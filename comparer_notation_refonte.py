@@ -93,11 +93,13 @@ def main():
     parser.add_argument("--plans",action="store_true")
     parser.add_argument("--complet",action="store_true")
     parser.add_argument("--repetitions",type=int,default=1)
+    parser.add_argument("--exact",action="store_true",help="Comparer sans tolérance, y compris les types et les clés absentes")
     parser.add_argument("--detail-public",action="store_true",help="Diagnostics détaillés réservés aux témoins publics")
     args=parser.parse_args()
     if args.repetitions<1:
         parser.error('--repetitions doit être positif')
     script=Path(__file__).with_name("capturer_notation.py").read_text()
+    comparer=differences_exactes if args.exact else differences
     ok=True
     for p in args.position:
         try:
@@ -112,19 +114,20 @@ def main():
                 av,ap,tav,tap=(x,y,tx,ty) if i%2==0 else (y,x,ty,tx)
                 temps_a.append(tav)
                 temps_b.append(tap)
-                ecarts.extend(differences(av,ap,f'$essai{i+1}'))
+                ecarts.extend(comparer(av,ap,f'$essai{i+1}'))
                 if a is None:
                     a,b=av,ap
                 else:
-                    ecarts.extend(differences(a,av,f'$stabilite_reference{i+1}'))
-                    ecarts.extend(differences(b,ap,f'$stabilite_candidat{i+1}'))
+                    ecarts.extend(comparer(a,av,f'$stabilite_reference{i+1}'))
+                    ecarts.extend(comparer(b,ap,f'$stabilite_candidat{i+1}'))
             ta,tb=median(temps_a),median(temps_b)
             print(f"{p.name}: {len(a['coups'])} coups de référence; {len(a['transitions'])} transitions; "
                   f"{len(a['plans'])} plans; {len(ecarts)} écarts; médiane {ta:.3f}s -> {tb:.3f}s "
-                  f"({args.repetitions} répétition(s), charge déterministe)",flush=True)
+                  f"({args.repetitions} répétition(s), charge déterministe, comparaison {'exacte' if args.exact else 'historique'})",flush=True)
             if args.detail_public:
                 for path,x,y in ecarts[:20]:
-                    print(path,repr(x)[:200],repr(y)[:200])
+                    fmt=lambda v: '<CLE ABSENTE>' if v is _ABSENT else repr(v)[:200]
+                    print(path,fmt(x),fmt(y))
             ok=ok and not ecarts
         except (RuntimeError,subprocess.TimeoutExpired,ValueError) as e:
             print(f"{p.name}: NON VALIDÉ — {type(e).__name__}")
