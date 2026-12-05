@@ -58,8 +58,10 @@ def worker(engine, mode):
         if mode == 'controle':
             sequences.monotonic = lambda: 0
         debut = perf_counter()
-        resultat = sequences.anticiper(position, {g: {label: {'score':0}}},
-                                       diagnostic=diagnostic)
+        from inspect import signature
+        options = ({'diagnostic': diagnostic}
+                   if 'diagnostic' in signature(sequences.anticiper).parameters else {})
+        resultat = sequences.anticiper(position, {g: {label: {'score':0}}}, **options)
         duree = perf_counter() - debut
     finally:
         sequences.monotonic = horloge
