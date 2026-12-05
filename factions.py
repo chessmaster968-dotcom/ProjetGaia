@@ -491,17 +491,13 @@ def chercher_routes(puissances, space, existing, threshold, maximum, cible=None)
         # Transposer la borne : un masque de cases par bâtiment atteignable.
         # L'intersection avec l'état remplace l'union sur toutes ses cases.
         bornes = []
-        # Construire directement chaque masque de destination par événements
-        # de distance, plutôt que transposer toutes les unions cumulées.
-        masques = [0] * len(powers)
-        ajouts = [[] for _ in range(budget+1)]
-        for i, couts in enumerate(distances.values()):
-            for node, d in couts.items():
-                if node in bits and 0 <= d <= budget:
-                    ajouts[d].append((i, bits[node]))
-        for ev in ajouts:
-            for i, bit in ev:
-                masques[i] |= bit
+        for valeurs in atteignables:
+            masques = [0] * len(powers)
+            for node, potentiel in valeurs.items():
+                while potentiel:
+                    bit = potentiel & -potentiel
+                    masques[bit.bit_length()-1] |= bits[node]
+                    potentiel ^= bit
             bornes.append(tuple(zip(masques, powers)))
 
         def union_voisins(mask):
