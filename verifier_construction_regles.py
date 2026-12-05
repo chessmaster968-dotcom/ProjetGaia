@@ -541,3 +541,30 @@ for etapes,illimitee,cout in (
     assert appliquer(d,'Mine bonus',gaia) is not None
     assert appliquer(d,'Mine bonus',{**gaia,'cout':(0,)*7}) is None
 print('V69 : trois bonus de mine, phase, gratuité, portée, terraformation et supplément Gaia.')
+
+# V70 : une mine bonus ou son abandon clôt le sous-choix, une seule fois.
+d,p=position()
+d['board']['config']['lostFleet']=True
+p.update(gold=20,ore=12,qic=8,hasPassed=0)
+p['buildings']['4']=3
+d['map']['2']={'0':case(2)}
+d['gamestate']['name']='stateExtraMineBuild'
+d['board']['lostFleet'].update(extraMineFree=1,extraMineDist=0,
+                              extraMineSteps=2,extraMineUnlimited=True)
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+mine=next(e for (g,l),e in effets.items() if g=='Mine bonus' and e['construction'])
+renoncer=next(e for (g,l),e in effets.items() if g=='Mine bonus' and not e['construction'])
+avant=deepcopy(d)
+for e in (mine,renoncer):
+    suite,_=appliquer(d,'Mine bonus',e)
+    assert suite['gamestate']['name']=='statePlayerTurn', 'V70 : bonus non consommé'
+    assert appliquer(suite,'Mine bonus',renoncer) is None
+    assert appliquer(suite,'Mine bonus',mine) is None
+    assert not analyze(suite,ignorer_alliances=True).get('Mine bonus')
+    assert all(not suite['board']['lostFleet'].get(k) for k in
+               ('extraMineFree','extraMineDist','extraMineSteps','extraMineUnlimited'))
+    assert suite['board']['roundNum']==d['board']['roundNum']
+    assert suite['board']['usedActions']==d['board']['usedActions']
+    assert d==avant
+print('V70 : consommation unique du bonus après construction ou renoncement.')
