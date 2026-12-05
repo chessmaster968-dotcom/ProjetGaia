@@ -52,6 +52,7 @@
 #duel-colonnes article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
 #duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
 @media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
+.execution-guide{margin:12px 0;padding:12px;border:1px solid #6dcab8;border-radius:8px;background:#10232f;text-align:left}.execution-guide ol{padding-left:1.4rem;margin:8px 0}.execution-guide li{margin:6px 0;color:#edf5f5}.execution-guide p{margin:6px 0;color:#d4e5e9;font-size:.88rem}.execution-cible{color:#ffd77a;font-size:1.05rem;margin:6px 0}.execution-futur{border-top:1px solid #395364;margin-top:12px;padding-top:10px}.execution-futur>strong:first-child{color:#a7e9da}
 .plan-suite{display:block;color:#a7e9da;font-weight:650;margin-top:8px}.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
 </style><link rel="stylesheet" href="assets/interface.css">
 <main>
@@ -329,6 +330,34 @@ function actionLisible(r){
  }
  return r.group==='Puissance'?titre:r.group+' · '+titre;
 }
+// Guide opérationnel : distinguer le coup à exécuter des actions futures.
+function guideExecution(r,n){
+ const titre=presenterCoup(r.label).titre;
+ const cible=r.label.match(/\((-?\d+),\s*(-?\d+)\)/)?.[0];
+ const t=n?.transition;
+ const paiements=t?.paiement??n?.mine?.conversions??[];
+ const etapes=paiements.map(p=>'Conversion libre : '+p);
+ const rechercheEclipse=r.group==='Recherche via Éclipse';
+ const asteroideEclipse=r.group==='Astéroïde via Éclipse';
+ const mine= /^Mine |^Booster terraformation$|^Booster portée$|^Exploration Gleens$|^Exploration des Géants$|^Astéroïde via Éclipse$/.test(r.group);
+ if(rechercheEclipse){
+  etapes.push('Sur le vaisseau Éclipse, sélectionner l’action de recherche (2 connaissances et 3 puissances).');
+  etapes.push('Choisir la piste '+titre+'. Valider la progression.');
+ }else if(asteroideEclipse){
+  etapes.push('Sur le vaisseau Éclipse, sélectionner l’action de colonisation d’un astéroïde.');
+  if(cible)etapes.push('Sélectionner l’astéroïde '+cible+' et construire la mine. Coût total : '+r.cost+'.');
+ }else if(mine&&cible){
+  if(r.group!=='Mine ordinaire')etapes.push('Sélectionner l’action « '+r.group+' ».');
+  etapes.push('Construire la mine sur '+titre+' ; coût total : '+r.cost+'.');
+ }else{
+  etapes.push(actionLisible(r)+' ; coût total : '+r.cost+'.');
+ }
+ for(const c of t?.complements??[])etapes.push('Choix immédiat : '+decrireTuiles(c));
+ const suite=n?.suite_plan?decrireTuiles(n.suite_plan.split(' · +')[0]):null;
+ const suiteCible=suite?.match(/\((-?\d+),\s*(-?\d+)\)/)?.[0]??null;
+ return {etapes,cible:rechercheEclipse?null:cible??null,rechercheEclipse,suite,suiteCible,
+         complement:!!t?.complements?.length,mancheSuite:n?.transition_suite?.manche};
+}
 function syntheseDuel(resultats,selection){
  const possibles=resultats.map(r=>!r.raison);
  if(!possibles.some(Boolean))return 'Aucun des deux ordres n’aboutit dans les scénarios examinés.';
@@ -428,6 +457,24 @@ function render(){
   const premier=plans && classement[0]===r && evaluation?.transition && !passageProtege(r);
   contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(premier){
+   const g=guideExecution(r,evaluation);
+   const guide=el('div',undefined,'execution-guide');
+   guide.append(el('strong','À faire sur BGA — maintenant'));
+   if(g.cible)guide.append(el('strong','Cible : '+g.cible,'execution-cible'));
+   if(g.rechercheEclipse&&!g.complement)guide.append(el('p','Ce coup est une progression de recherche, pas une construction de mine.'));
+   const liste=el('ol');
+   for(const instruction of g.etapes)liste.append(el('li',instruction));
+   guide.append(liste);
+   if(g.suite){
+    const futur=el('div',undefined,'execution-futur');
+    futur.append(el('strong','Plus tard — après les autres joueurs'),el('p',g.suite));
+    if(g.suiteCible)futur.append(el('strong','Cible envisagée : '+g.suiteCible,'execution-cible'));
+    futur.append(el('small','Ne pas exécuter maintenant : réévaluer après les réponses adverses.'));
+    guide.append(futur);
+   }
+   contenu.append(guide);
+  }
   if(passageProtege(r))contenu.append(el('strong','Passage déconseillé : gain de faction définitivement perdu.','loss'));
   if(evaluation?.gain_irrevocable)contenu.append(el('strong','Gain de faction gratuit à ne pas laisser expirer.','gain'));
   const variantes=groupes.get(signatureDecision(r))||[];
