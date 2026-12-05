@@ -591,6 +591,13 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         raise RuntimeError('Une action a réinitialisé une case déjà utilisée')
     if action and finales[action]!=int(pid):
         raise RuntimeError('Action utilisée non enregistrée')
+    if groupe=='Mine bonus':
+        # Le sous-choix est consommé même en cas de renoncement.
+        flotte={**suivant['board']['lostFleet']}
+        for cle in ('extraMineFree','extraMineDist','extraMineSteps','extraMineUnlimited'):
+            flotte.pop(cle,None)
+        suivant={**suivant,'board':{**suivant['board'],'lostFleet':flotte},
+                 'gamestate':{**suivant['gamestate'],'name':'statePlayerTurn'}}
     return suivant, chemin
 
 
