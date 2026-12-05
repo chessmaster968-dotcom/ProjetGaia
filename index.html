@@ -52,6 +52,7 @@
 #duel-colonnes article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
 #duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
 @media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
+.execution-guide{margin:12px 0;padding:12px;border:1px solid #6dcab8;border-radius:8px;background:#10232f;text-align:left}.execution-guide ol.execution-steps{list-style:none;padding:0;margin:8px 0}.execution-steps li{display:flex;align-items:flex-start;gap:10px}.execution-numero{display:inline-flex;flex:0 0 25px;height:25px;align-items:center;justify-content:center;border-radius:50%;background:#315c67;color:white;font-weight:700;font-variant-numeric:tabular-nums}.execution-guide li{margin:6px 0;color:#edf5f5}.execution-guide p{margin:6px 0;color:#d4e5e9;font-size:.88rem}.execution-cible{color:#ffd77a;font-size:1.05rem;margin:6px 0}.execution-futur{border-top:1px solid #395364;margin-top:12px;padding-top:10px}.execution-futur>strong:first-child{color:#a7e9da}
 .plan-suite{display:block;color:#a7e9da;font-weight:650;margin-top:8px}.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
 </style><link rel="stylesheet" href="assets/interface.css">
 <main>
@@ -329,6 +330,34 @@ function actionLisible(r){
  }
  return r.group==='Puissance'?titre:r.group+' · '+titre;
 }
+// Guide opérationnel : distinguer le coup à exécuter des actions futures.
+function guideExecution(r,n){
+ const titre=presenterCoup(r.label).titre;
+ const cible=r.label.match(/\((-?\d+),\s*(-?\d+)\)/)?.[0];
+ const t=n?.transition;
+ const paiements=t?.paiement??n?.mine?.conversions??[];
+ const etapes=paiements.map(p=>'Conversion libre : '+p);
+ const rechercheEclipse=r.group==='Recherche via Éclipse';
+ const asteroideEclipse=r.group==='Astéroïde via Éclipse';
+ const mine= /^Mine |^Booster terraformation$|^Booster portée$|^Exploration Gleens$|^Exploration des Géants$|^Astéroïde via Éclipse$/.test(r.group);
+ if(rechercheEclipse){
+  etapes.push('Sur le vaisseau Éclipse, sélectionner l’action de recherche (2 connaissances et 3 puissances).');
+  etapes.push('Choisir la piste '+titre+'. Valider la progression.');
+ }else if(asteroideEclipse){
+  etapes.push('Sur le vaisseau Éclipse, sélectionner l’action de colonisation d’un astéroïde.');
+  if(cible)etapes.push('Sélectionner l’astéroïde '+cible+' et construire la mine. Coût total : '+r.cost+'.');
+ }else if(mine&&cible){
+  if(r.group!=='Mine ordinaire')etapes.push('Sélectionner l’action « '+r.group+' ».');
+  etapes.push('Construire la mine sur '+titre+' ; coût total : '+r.cost+'.');
+ }else{
+  etapes.push(actionLisible(r)+' ; coût total : '+r.cost+'.');
+ }
+ for(const c of t?.complements??[])etapes.push('Choix immédiat : '+decrireTuiles(c));
+ const suite=n?.suite_plan?decrireTuiles(n.suite_plan.split(' · +')[0]):null;
+ const suiteCible=suite?.match(/\((-?\d+),\s*(-?\d+)\)/)?.[0]??null;
+ return {etapes,cible:rechercheEclipse?null:cible??null,rechercheEclipse,suite,suiteCible,
+         complement:!!t?.complements?.length,mancheSuite:n?.transition_suite?.manche};
+}
 function syntheseDuel(resultats,selection){
  const possibles=resultats.map(r=>!r.raison);
  if(!possibles.some(Boolean))return 'Aucun des deux ordres n’aboutit dans les scénarios examinés.';
@@ -428,6 +457,38 @@ function render(){
   const premier=plans && classement[0]===r && evaluation?.transition && !passageProtege(r);
   contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  {
+   const g=guideExecution(r,evaluation);
+   const guide=el('div',undefined,'execution-guide');
+   guide.append(el('strong',premier?'À faire sur BGA — maintenant':'Mode opératoire de ce coup'));
+   if(g.cible)guide.append(el('strong','Cible : '+g.cible,'execution-cible'));
+   if(g.rechercheEclipse&&!g.complement)guide.append(el('p','Ce coup est une progression de recherche, pas une construction de mine.'));
+   const liste=el('ol',undefined,'execution-steps');
+   for(const [i,instruction] of g.etapes.entries()){
+    const ligne=el('li');
+    ligne.append(el('span',String(i+1),'execution-numero'),el('span',instruction));
+    liste.append(ligne);
+   }
+   guide.append(liste);
+   if(g.suite){
+    const futur=el('div',undefined,'execution-futur');
+    futur.append(el('strong','Plus tard — après les autres joueurs'),el('p',g.suite));
+    if(g.suiteCible)futur.append(el('strong','Cible envisagée : '+g.suiteCible,'execution-cible'));
+    futur.append(el('small','Ne pas exécuter maintenant : réévaluer après les réponses adverses.'));
+    guide.append(futur);
+   }
+   if(r.key&&rings.has(r.key)&&g.cible){
+    const bouton=el('button','Localiser la cible sur la carte','target');bouton.type='button';
+    bouton.onclick=()=>{const cible=contenu.querySelector('button.execution-map-target');if(cible)cible.click()};
+    guide.append(bouton);
+   }
+   if(premier||r===visible[0])contenu.append(guide);
+   else{
+    const volet=panneau('execution');
+    volet.append(el('summary','Comment jouer ce coup ?'),guide);
+    contenu.append(volet);
+   }
+  }
   if(passageProtege(r))contenu.append(el('strong','Passage déconseillé : gain de faction définitivement perdu.','loss'));
   if(evaluation?.gain_irrevocable)contenu.append(el('strong','Gain de faction gratuit à ne pas laisser expirer.','gain'));
   const variantes=groupes.get(signatureDecision(r))||[];
@@ -700,7 +761,7 @@ function render(){
    contenu.append(bouton);
   }
   if(r.key&&rings.has(r.key)){
-   const target=el('button','Voir sur la carte','target');target.type='button';
+   const target=el('button','Voir sur la carte','target execution-map-target');target.type='button';
    target.setAttribute('aria-pressed',String(highlighted===r.key));
    target.onclick=()=>{
     highlighted=r.key;
@@ -764,7 +825,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-176-audit62');calculDuel=w;
+ const w=new Worker('lecteur.js?v=gaia-176-audit63');calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -837,7 +898,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-176-audit62');calculAlliance=w;
+ const w=new Worker('lecteur.js?v=gaia-176-audit63');calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -989,7 +1050,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-176-audit62');
+  worker=new Worker('lecteur.js?v=gaia-176-audit63');
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
