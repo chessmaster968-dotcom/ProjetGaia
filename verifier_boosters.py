@@ -273,3 +273,34 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+# V77 : choix obligatoire de la tuile au début de la manche (extension p.13),
+# distinct de l'action de l'institut et sans perdre un ordre légal de revenu.
+from sequences import appliquer
+from puissance import Bols, revenus
+for phase in ('stateIncome','stateIncomeChoice'):
+    etat=deepcopy(initial)
+    etat['gamestate'].update(name=phase,args=[[1],[1]])
+    joueur=etat['players'][jbr]
+    joueur.update(power=[0,0,1,0],race5brainstonePos=-1,hasUsedPiAction=0)
+    avant=deepcopy(etat)
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    offres=[e for (g,l),e in effets.items() if g=='Bricolage']
+    attendus={(t,b) for t in (1,2,3) for b in revenus(Bols.joueur(joueur),[1],[1])}
+    assert offres and all(e['action'] is None and e.get('tuile_bricolage') in (1,2,3)
+                          and len(e['bols'])==1 for e in offres), 'V77 identité choix bricolage'
+    assert {(e['tuile_bricolage'],e['bols'][0]) for e in offres}==attendus
+    for e in offres:
+        resultat=appliquer(etat,'Bricolage',e)
+        assert resultat is not None, 'V77 choix bricolage non rejouable'
+        suite,_=resultat
+        apres=suite['players'][jbr]
+        assert apres['activeTinkerTokenId']==e['tuile_bricolage']
+        assert e['tuile_bricolage'] not in apres['remainingTinkerTokens']
+        assert Bols.joueur(apres)==e['bols'][0]
+        assert not apres['hasUsedPiAction'] and suite['board']==etat['board']
+        assert appliquer(suite,'Bricolage',e) is None
+        assert appliquer(etat,'Bricolage',{**e,'tuile_bricolage':6}) is None
+        assert etat==avant
+print('V77 : choix bricolage, ordres des revenus, consommation, refus et immutabilité.')
