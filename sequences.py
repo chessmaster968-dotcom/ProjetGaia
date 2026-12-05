@@ -143,7 +143,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         eligibles=range(1,4) if board_depart['roundNum']<=3 else range(4,7)
         if (not fleet or joueur['raceId']!=15 or int(joueur['buildings']['9'])!=0
                 or joueur['hasUsedPiAction'] or position['gamestate']['name']!='statePlayerTurn'
-                or action!=45 or tink not in eligibles or coup.get('tuile_bricolage')!=tink):
+                or action!=45 or tink not in eligibles or coup.get('tuile_bricolage')!=tink
+                or bool(coup['construction'])!=(tink in (1,4))):
             return None
     if groupe=='Institut Moweyds':
         # Extension p. 13 : anneau sur un bâtiment personnel non équipé,
@@ -275,10 +276,29 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 'Booster terraformation':(13,1,0),
                 'Booster portée':(14,0,0),
                 'Exploration Gleens':(16,0,0),
-                'Exploration des Géants':(17,2,0)}
+                'Exploration des Géants':(17,2,0),
+                'Mine via T. F. Mars':(35,1,0),
+                'Astéroïde via Éclipse':(36,0,0),
+                'Mine via le Crépuscule':(37,0,0)}
+    if groupe=='Bricolage' and tink in (1,4):
+        modes_mine[groupe]=(45,{1:1,4:3}[tink],0)
+    bonus_mine=groupe=='Mine bonus'
+    bonus=board_depart.get('lostFleet') or {} if bonus_mine else {}
+    gratuite=bool(bonus.get('extraMineFree'))
+    if bonus_mine:
+        # Extension p. 15, appendices V-VI : une mine bonus appartient
+        # exclusivement au sous-choix immédiat de la technologie/alliance.
+        if (not fleet or position['gamestate'].get('name')!='stateExtraMineBuild'
+                or action):
+            return None
+        if coup['construction']:
+            modes_mine[groupe]=(0,bonus.get('extraMineSteps',0),0)
+        elif any(coup['cout']):
+            return None
     if groupe in modes_mine:
         action_attendue,etapes_offertes,puissance=modes_mine[groupe]
-        if (position['gamestate'].get('name')!='statePlayerTurn'
+        phase_mine='stateExtraMineBuild' if bonus_mine else 'statePlayerTurn'
+        if (position['gamestate'].get('name')!=phase_mine
                 or (action or 0)!=action_attendue
                 or not coup['construction'] or coup['construction'][1]!=4):
             return None
@@ -296,12 +316,14 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 or partage!=bool(coup.get('cohabitation'))):
             return None
         asteroide=pt==11 and not partage
-        terra=0 if partage or gaiaforme else terraforming(joueur,pt)
-        if etapes_offertes and not terra:
+        if action_attendue==36 and not asteroide:
             return None
-        minerai=int(not asteroide)+TERRAFORM_COST[joueur['research'][1]]*max(0,terra-etapes_offertes)
+        terra=0 if partage or gaiaforme else terraforming(joueur,pt)
+        if etapes_offertes and not terra and not bonus_mine:
+            return None
+        minerai=int(not asteroide and not gratuite)+TERRAFORM_COST[joueur['research'][1]]*max(0,terra-etapes_offertes)
         qic=0
-        if not gaiaforme:
+        if not gaiaforme and not bonus.get('extraMineUnlimited'):
             portee=NAVIGATION_RANGE[joueur['research'][2]]+int(any(
                 t['techId']==41 and not t.get('isCovered') for t in joueur['techs']))
             dist=min((distance(case,h) for row in position['map'].values() for h in row.values()
@@ -309,13 +331,15 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                      default=None)
             if dist is None:
                 return None
-            qic=max(0,(dist-portee-{14:3,16:2}.get(action_attendue,0)+1)//2)
+            qic=max(0,(dist-portee-{14:3,16:2,37:3}.get(action_attendue,0)-bonus.get('extraMineDist',0)+1)//2)
         if pt==8 and not partage and not gaiaforme:
             if joueur['raceId']==4:
                 minerai+=1
             else:
                 qic+=2 if joueur['raceId'] in (15,16,18) else 1
-        attendu=(0 if asteroide else 2,minerai,0,qic,puissance,0,int(asteroide))
+        credits=(0 if asteroide or gratuite else 2)+{35:3,36:6}.get(action_attendue,0)
+        attendu=(credits,minerai,int(action_attendue==37),qic,puissance,0,
+                 int(asteroide and action_attendue!=36))
         if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
             return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
