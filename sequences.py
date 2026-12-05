@@ -60,7 +60,9 @@ def sous_choix_valide(position,groupe,coup,indice_paiement):
     """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
     phases={'Recherche offerte':('stateResearchAdv',),'Technologie':('stateGainTech',),
             'Charge passive':('stateChargePwr',),'Revenus':('stateIncome','stateIncomeChoice'),
-            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14')}
+            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14'),
+            'Placement initial':('stateSetupPlacePI','stateSetupPlaceMine'),
+            'Booster initial':('stateSetupChooseBooster',)}
     if position['gamestate'].get('name') not in phases[groupe] or indice_paiement not in (None,0):
         return False
     choix={}
@@ -121,14 +123,48 @@ def rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement
              'gamestate':{**position['gamestate'],'name':nom,'args':[]}},())
 
 
+def rejouer_installation(position,groupe,coup,indice_paiement):
+    """Base p.7/19, extension p.7-8/13 : une décision locale d'installation."""
+    if not sous_choix_valide(position,groupe,coup,indice_paiement):
+        return None
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    if groupe=='Placement initial':
+        (q,r),piece=coup['construction']
+        q,r=str(q),str(r)
+        carte=position['map']
+        case=carte[q][r]
+        if joueur['buildings'][str(piece)]<=0 or case['buildings']:
+            return None
+        stocks={**joueur['buildings'],str(piece):joueur['buildings'][str(piece)]-1}
+        apres={**joueur,'buildings':stocks}
+        pose={'playerId':int(pid),'buildingId':piece,'isPartOfFed':0}
+        suite={**position,'map':{**carte,q:{**carte[q],r:{**case,'buildings':[pose]}}}}
+    else:
+        booster=coup['booster_suivant']
+        if joueur.get('boosterId') or booster not in map(int,position['board']['availBoosters']):
+            return None
+        apres={**joueur,'boosterId':booster}
+        board=position['board']
+        suite={**position,'board':{**board,'availBoosters':[b for b in board['availBoosters'] if int(b)!=booster]}}
+    suite={**suite,'players':{**position['players'],pid:apres},
+           'gamestate':{**position['gamestate'],'name':'stateSetupResolved','args':[]}}
+    # Le revenu exporté (s'il existe) exclut le booster et doit refléter la pièce posée.
+    if groupe=='Placement initial':
+        suite=actualiser_revenu(position,suite,pid,coup)
+    return suite,()
+
+
 def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal):
+    if groupe in ('Placement initial','Booster initial'):
+        return rejouer_installation(position,groupe,coup,indice_paiement)
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
-    if groupe in ('Charge passive','Revenus','Phase Gaia'):
+    if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial'):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
         return None
