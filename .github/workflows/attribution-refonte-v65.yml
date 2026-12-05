@@ -112,7 +112,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          git worktree add --detach /tmp/gaia-main-v65 f56bedb8c3e9fb83e66544dffc6545f117d4f1ec
+          git worktree add --detach /tmp/gaia-main-v65 3a5a5bc11f9a084efc88ed44c7f1610ec3026982
           git worktree add --detach /tmp/gaia-merge-v65 91601b0eb4847e84609221edfaf17ce755b98457
       - name: Placement initial sans charge passive V65
         shell: bash
