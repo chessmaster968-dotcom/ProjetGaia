@@ -4,6 +4,7 @@ Exécution en processus isolé avec les modules de chaque worktree.
 Les refus identiques sont comparables, mais ne prouvent pas une transition.
 """
 import json
+import os
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -16,11 +17,13 @@ from plans import jouer
 from evaluation import composantes
 
 
-def classement_stratifie(lignes):
-    """Top 5 global + extrêmes de chaque famille notée, sans doublon."""
+def classement_stratifie(lignes, exhaustif=False):
+    """Top 5 + extrêmes par défaut ; tous les coups notés en mode exhaustif."""
     ordre = sorted((x for x in lignes if x['note'] is not None),
                    key=lambda x: (-x['note'].get('priorite', x['note']['score']),
                                   x['id'], x['groupe'], x['libelle']))
+    if exhaustif:
+        return [(x, ['exhaustif']) for x in ordre]
     groupes = defaultdict(list)
     for x in ordre:
         groupes[x['groupe']].append(x)
@@ -40,7 +43,7 @@ def encoder(obj):
                       separators=(',', ':'), allow_nan=False)
 
 
-def capturer_strates(position, complet=False):
+def capturer_strates(position, complet=False, exhaustif=False):
     position = lire_phase(position)
     if position['gamestate']['name'] != 'statePlayerTurn':
         raise ValueError('Témoin hors tour normal')
@@ -50,7 +53,7 @@ def capturer_strates(position, complet=False):
     lignes = [dict(groupe=g, libelle=l, id=identifiant(g, e),
                    note=notes.get(g, {}).get(l), incomplet=bool(e.get('incomplet')))
               for (g, l), e in effets.items()]
-    selection = classement_stratifie(lignes)
+    selection = classement_stratifie(lignes, exhaustif)
     couverture = defaultdict(Counter)
     for x in lignes:
         c = couverture[x['groupe']]
@@ -79,6 +82,8 @@ def capturer_strates(position, complet=False):
         assert c['enumeres'] == c['notes'] + c['non_notes']
         assert c['tentes'] == c['rejeu'] + c['refus'] + c['refus_incomplet']
         assert (c['tentes'] > 0) == (c['notes'] > 0)
+        if exhaustif:
+            assert c['tentes'] == c['notes']
     return dict(couverture=bilan, transitions=transitions)
 
 
@@ -97,6 +102,11 @@ def verifier_selection():
     assert ('Artefact', 'a') in cles and ('Artefact', 'b') in cles
     assert all(g != 'Non noté' for g, _ in cles)
     assert selection == classement_stratifie(list(reversed(lignes)))
+    tous = classement_stratifie(lignes, exhaustif=True)
+    assert len(tous) == sum(x['note'] is not None for x in lignes)
+    assert len({(x['groupe'], x['libelle']) for x, _ in tous}) == len(tous)
+    assert tous == classement_stratifie(list(reversed(lignes)), exhaustif=True)
+    assert all(r == ['exhaustif'] for _, r in tous)
     passage = next(r for x, r in selection if x['groupe'] == 'Passer')
     assert passage == ['haut_famille', 'bas_famille']
     print('Sélection stratifiée : extrêmes, égalités, doublons, refus de notation et ordre vérifiés.')
@@ -109,5 +119,6 @@ if __name__ == '__main__':
         source = Path(sys.argv[1])
         with patch('time.monotonic', return_value=0.), patch('sequences.monotonic', return_value=0.):
             resultat = capturer_strates(json.loads(source.read_text(encoding='utf-8')),
-                                         '--complet' in sys.argv[2:])
+                                         '--complet' in sys.argv[2:],
+                                         os.environ.get('GAIA_TRANSITIONS_EXHAUSTIVES') == '1')
         print(encoder(resultat))
