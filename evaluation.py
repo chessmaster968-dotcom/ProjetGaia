@@ -30,6 +30,12 @@ def valeur_revenu_tech_reference(minerai,credits,connaissance):
     return PRIX_MINERAI*minerai+PRIX_CREDIT*credits+PRIX_CONNAISSANCE*connaissance
 
 
+def stock_jetons_cycle(b):
+    """Stock valorisé historiquement : Gaia et pierre-esprit inclus.
+    Ce n'est pas le nombre de jetons immédiatement dépensables.
+    """
+    return b.i+b.ii+b.iii+b.gaia+int(b.pierre>=0)
+
 
 @dataclass(frozen=True)
 class Evaluation:
@@ -127,6 +133,14 @@ class Evaluation:
         valeur=valeur_revenu_tech_reference(minerai,credits,connaissance)+.15*self.multiplicateur*charge
         return valeur*horizon_actualise(0,6-self.manche)
 
+    def delta_revenu_technologie(self, tech, cover):
+        """Gain net de revenu technologique, distinct du gain de PV."""
+        return self.revenu_technologie(tech)-self.revenu_technologie(cover)
+
+    def capacite_durable(self,b):
+        """Capacité du moteur incluant le retour ultérieur des jetons Gaia."""
+        return (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur+3*int(b.pierre>=0)
+
     @lru_cache(maxsize=16384)
     def acces_puissance(self, b):
         """Première manche où les bols peuvent payer quatre et six puissances."""
@@ -173,7 +187,7 @@ class Evaluation:
         horizon = max(0, 6-self.manche)
         if not horizon:
             return 0.0
-        capacite = (b.i+b.ii+b.iii+b.gaia)*self.multiplicateur + 3*int(b.pierre>=0)
+        capacite = self.capacite_durable(b)
         cible = 7
         manque = lambda n: max(0, cible-n)**2
         valeur = -.55*manque(capacite)
@@ -199,7 +213,7 @@ class Evaluation:
         valeur=self.resilience_puissance(b)
         if self.manche>=6:
             return valeur
-        capacite=(b.i+b.ii+b.iii+b.gaia)*self.multiplicateur+3*int(b.pierre>=0)
+        capacite=self.capacite_durable(b)
         cout=0.
         for n in range(1,min(minerai,max(0,(7-capacite+self.multiplicateur-1)//self.multiplicateur))+1):
             prix,retabli=self.reconstruction_jetons(b,minerai,n)
@@ -212,7 +226,7 @@ class Evaluation:
         if self.manche==6:
             return 0
         # Stock de remplacement : le minerai peut recréer un jeton I.
-        stock = b.i+b.ii+b.iii+b.gaia+int(b.pierre>=0)
+        stock = stock_jetons_cycle(b)
         valeur = .75*min(stock,8)
         # Valeur d'usage distincte du stock. Un jeton II est à mi-chemin.
         valeur += .30*self.multiplicateur*(b.iii+.5*b.ii)
@@ -288,7 +302,7 @@ def estimation_coup_dynamique(position,pid,groupe,coup,modele=None,reserve=None,
                   for j in range(max(0,coup['gains'].get(nom,0))))
     valeur=points_coup(coup,modele.manche)+gain-cout-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*jetons
     valeur+=.15*modele.multiplicateur*coup.get('charge',0)+.75*coup.get('jetons_i',0)
-    valeur+=modele.revenu_technologie(coup.get('tech'))-modele.revenu_technologie(coup.get('cover'))
+    valeur+=modele.delta_revenu_technologie(coup.get('tech'),coup.get('cover'))
     if groupe=='Académie':
         valeur+=delta_academie(position,pid,coup)
     if groupe=='Explorer':
