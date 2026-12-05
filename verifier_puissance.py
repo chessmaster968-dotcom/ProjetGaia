@@ -432,4 +432,15 @@ for power in ([0,1,1,0],[0,0,2,0],[0,1,0,1]):
         attendus={(b,-c) for _,b,c in reactions(p,3)}
         obtenus={(e['bols'][0],e['pv']) for (g,l),e in effets.items() if g=='Charge passive'}
         assert obtenus==attendus, ('V77 variantes de charge',power,pierre)
+        from actions import identifiant
+        assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Charge passive'})==len(attendus), 'V77 identifiants charge confondus'
 print('V77 : neuf configurations Taklons, états de charge distincts conservés.')
+
+# Deux états de bols de revenu distincts ne doivent pas partager un identifiant.
+d=deepcopy(sample)
+pid=str(d['gamestate']['active_player'])
+d['players'][pid].update(raceId=1,race5brainstonePos=-1,power=[0,0,1,0])
+d['gamestate'].update(name='stateIncomeChoice',args=[[1],[1]])
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Revenus'})==2, 'V77 identifiants revenus confondus'
