@@ -41,10 +41,15 @@ def worker(engine, mode):
                     if k[0] == 'Recherche' and e['piste'] == 2)
     assert effets[g, label]['choix_immediats'] == ('planète perdue',)
     avant = deepcopy(position)
-    for cache in (factions.routes_alliances, factions.geometrie_alliances,
-                  factions.distances_alliances, factions.voisinage_alliances,
-                  Conversions.premiers_paiements, Conversions.temoin,
-                  Conversions.transitions_cache):
+    caches = [factions.routes_alliances, factions.geometrie_alliances,
+              factions.distances_alliances, Conversions.premiers_paiements,
+              Conversions.temoin, Conversions.transitions_cache]
+    # Le cache de voisinage est propre à la refonte ; la production n'en a
+    # pas. Les caches communs restent obligatoires sur les deux versions.
+    voisinage = getattr(factions, 'voisinage_alliances', None)
+    if voisinage is not None:
+        caches.append(voisinage)
+    for cache in caches:
         cache.cache_clear()
         assert cache.cache_info().currsize == 0
     diagnostic = {}
