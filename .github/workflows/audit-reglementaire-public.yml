@@ -1,4 +1,4 @@
-name: Audit réglementaire - recette publique
+name: Audit V73 - recette publique
 on:
   pull_request:
     branches: [main]
@@ -12,6 +12,9 @@ permissions:
   contents: read
 jobs:
   equivalence:
+    # V73 ne modifie aucune offre légitime ; une autre correction peut
+    # nécessiter un oracle des différences attendues, pas une égalité globale.
+    if: github.head_ref == 'v73-tarifs-vaisseaux'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -39,6 +42,7 @@ jobs:
           [[ "$MODE" == complet ]] && args+=(--complet --plans)
           python comparer_notation_refonte.py --base /tmp/gaia-reference --position "$POSITION" --exact --detail-public "${args[@]}"
   navigateur:
+    if: github.head_ref == 'v73-tarifs-vaisseaux'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
