@@ -415,3 +415,32 @@ for nom in ('stateIncome','stateIncomeChoice'):
         assert appliquer(d,'Revenus',e,indice_paiement=1) is None
         assert d==avant
 print('V76 : deux ordres de revenus, consommation, refus et immutabilité.')
+
+# V77 : aucune variante de charge passive distincte des Taklons ne se perd
+# dans les projections indexées par le libellé (base p.17/20).
+from puissance import reactions
+for power in ([0,1,1,0],[0,0,2,0],[0,1,0,1]):
+    for pierre in (1,2,3):
+        d=deepcopy(sample)
+        pid=str(d['gamestate']['active_player'])
+        p=d['players'][pid]
+        p.update(raceId=5,race5brainstonePos=pierre,power=list(power),score=5)
+        p['buildings']['9']=0
+        d['gamestate'].update(name='stateChargePwr',args=[3])
+        effets={}
+        analyze(d,effets,ignorer_alliances=True)
+        attendus={(b,-c) for _,b,c in reactions(p,3)}
+        obtenus={(e['bols'][0],e['pv']) for (g,l),e in effets.items() if g=='Charge passive'}
+        assert obtenus==attendus, ('V77 variantes de charge',power,pierre)
+        from actions import identifiant
+        assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Charge passive'})==len(attendus), 'V77 identifiants charge confondus'
+print('V77 : neuf configurations Taklons, états de charge distincts conservés.')
+
+# Deux états de bols de revenu distincts ne doivent pas partager un identifiant.
+d=deepcopy(sample)
+pid=str(d['gamestate']['active_player'])
+d['players'][pid].update(raceId=1,race5brainstonePos=-1,power=[0,0,1,0])
+d['gamestate'].update(name='stateIncomeChoice',args=[[1],[1]])
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Revenus'})==2, 'V77 identifiants revenus confondus'
