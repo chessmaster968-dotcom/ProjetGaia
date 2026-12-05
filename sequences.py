@@ -582,6 +582,15 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
             return None
         suivant,placement=resultat
         chemin=tuple(chemin)+placement
+    if bonus_mine:
+        # Extension p. 15, appendices V-VI : une seule construction
+        # immédiate. Le rejeu d'un choix importé (ou du renoncement)
+        # consomme le bonus ; le tour ne doit pas redevenir une action libre.
+        flotte=dict(suivant['board']['lostFleet'])
+        for cle in ('extraMineFree','extraMineSteps','extraMineDist','extraMineUnlimited'):
+            flotte.pop(cle,None)
+        suivant={**suivant,'board':{**suivant['board'],'lostFleet':flotte},
+                 'gamestate':{**suivant['gamestate'],'name':'stateConvert','args':[]}}
     # Une transition d'action ne peut jamais rouvrir une case d'action
     # commune : seul le changement explicite de manche le permet.
     if suivant['board']['roundNum']!=board_depart['roundNum']:
