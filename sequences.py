@@ -275,7 +275,10 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 'Booster terraformation':(13,1,0),
                 'Booster portée':(14,0,0),
                 'Exploration Gleens':(16,0,0),
-                'Exploration des Géants':(17,2,0)}
+                'Exploration des Géants':(17,2,0),
+                'Mine via T. F. Mars':(35,1,0),
+                'Astéroïde via Éclipse':(36,0,0),
+                'Mine via le Crépuscule':(37,0,0)}
     if groupe in modes_mine:
         action_attendue,etapes_offertes,puissance=modes_mine[groupe]
         if (position['gamestate'].get('name')!='statePlayerTurn'
@@ -296,6 +299,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                 or partage!=bool(coup.get('cohabitation'))):
             return None
         asteroide=pt==11 and not partage
+        if action_attendue==36 and not asteroide:
+            return None
         terra=0 if partage or gaiaforme else terraforming(joueur,pt)
         if etapes_offertes and not terra:
             return None
@@ -309,13 +314,15 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
                      default=None)
             if dist is None:
                 return None
-            qic=max(0,(dist-portee-{14:3,16:2}.get(action_attendue,0)+1)//2)
+            qic=max(0,(dist-portee-{14:3,16:2,37:3}.get(action_attendue,0)+1)//2)
         if pt==8 and not partage and not gaiaforme:
             if joueur['raceId']==4:
                 minerai+=1
             else:
                 qic+=2 if joueur['raceId'] in (15,16,18) else 1
-        attendu=(0 if asteroide else 2,minerai,0,qic,puissance,0,int(asteroide))
+        credits=(0 if asteroide else 2)+{35:3,36:6}.get(action_attendue,0)
+        attendu=(credits,minerai,int(action_attendue==37),qic,puissance,0,
+                 int(asteroide and action_attendue!=36))
         if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
             return None
     moteur = Conversions(joueur, bool(position['board'].get('config',{}).get('lostFleet')))
