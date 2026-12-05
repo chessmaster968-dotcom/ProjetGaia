@@ -1,7 +1,7 @@
 {
-  "version": 57,
+  "version": 58,
   "date": "2026-12-05",
-  "base_commit": "6738f550086253f3d53328bc9927d46e4980cd9e",
+  "base_commit": "f1a2ccdf541dda18a293cd39766640bc41ab4d77",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -936,9 +936,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py;sequences.py",
       "test": "verifier_technologies.py",
-      "status": "valide",
-      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales personnelles, une fois par manche).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les quatre actions de technologie sont proposées lorsqu’elles sont disponibles ; après usage, seule l’action consommée disparaît, et son rejeu est refusé. Une action recouverte est refusée. Le renouvellement de manche est suivi séparément."
+      "status": "test_identifie",
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III.",
+      "evidence": "Audit du 4 décembre 2026 : python verifier_technologies.py réussi sur b519d8f. Les quatre actions de technologie sont proposées lorsqu’elles sont disponibles ; après usage, seule l’action consommée disparaît, et son rejeu est refusé. Une action recouverte est refusée. Le renouvellement de manche est suivi séparément.\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise."
     },
     {
       "id": "R-090",
@@ -1476,7 +1476,9 @@
       "source": "base et extension",
       "code": "boosters.py;analyse.py",
       "test": "verifier_boosters.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III.",
+      "evidence": "\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise."
     },
     {
       "id": "R-142",
@@ -2018,9 +2020,9 @@
       "source": "base et extension",
       "code": "analyse.py;sequences.py;report.py",
       "test": "verifier_boosters.py",
-      "status": "valide",
-      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les actions de terraformation, de portée et de Projet Gaïa disparaissent après consommation sur la branche simulée ; un ancien effet Projet Gaïa est refusé si le joueur ne possède plus le booster.",
-      "reference_precise": "Livret de base, p. 16, action 7 (actions spéciales). Livret de base, p. 23 (annexe IV) ; La Flotte perdue, p. 14 (annexe III)."
+      "status": "test_identifie",
+      "evidence": "Les actions 13, 14 et 15 ne sont utilisables que par le porteur du booster correspondant. Vérification du premier usage, du blocage après consommation, de l’indépendance des branches et du rejet d’un projet Gaia préparé avec un booster rendu.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Les actions de terraformation, de portée et de Projet Gaïa disparaissent après consommation sur la branche simulée ; un ancien effet Projet Gaïa est refusé si le joueur ne possède plus le booster.\nV61 candidate : garde du tour normal pour actions 13–17, académie action et technologie utilisée ; académie construite et non-cumul. Tests verifier_boosters.py ajoutés, témoin c52231a, correctif f872badd ; CI 47482213924 et 47482236935 en cours à cette lecture. Pas de nouvelle validation acquise.",
+      "reference_precise": "Livret de base p. 13 et 16, action 7 ; extension p. 14, appendice III."
     },
     {
       "id": "R-195",
