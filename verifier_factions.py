@@ -617,3 +617,19 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V78 témoin : choix individuel d'installation, distinct du tour normal (base p.7, extension p.7-8).
+for race,phase_setup,piece in [(1,'stateSetupPlaceMine',4),(8,'stateSetupPlacePI',9),(15,'stateSetupPlacePI',9)]:
+    d,p=position(race)
+    p['buildings'][str(piece)]=max(1,p['buildings'][str(piece)])
+    p['hasPassed']=0
+    d['gamestate'].update(name=phase_setup,args=[])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    avant=deepcopy(d)
+    choix=[e for (g,_),e in offres.items() if g=='Placement initial']
+    assert choix, ('V78 choix initial absent',race)
+    assert all(e['construction'] is not None for e in choix), ('V78 cible initiale absente',race)
+    e=choix[0]
+    assert appliquer(d,'Placement initial',e) is not None, ('V78 placement initial non rejouable',race)
+    assert d==avant
