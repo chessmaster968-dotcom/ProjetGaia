@@ -95,5 +95,6 @@ jobs:
             (cd "$engine" && timeout 180s python verifier_composantes_evaluation.py) || status=1
             echo "::endgroup::"
           done
-          (cd /tmp/gaia-criteres-apres && PYTHONPATH="$PWD" timeout 180s python "$GITHUB_WORKSPACE/verifier_criteres_partages.py") || status=1
+          cp "$GITHUB_WORKSPACE/verifier_criteres_partages.py" /tmp/gaia-criteres-apres/verifier_criteres_partages.py
+          (cd /tmp/gaia-criteres-apres && timeout 180s python verifier_criteres_partages.py) || status=1
           exit "$status"
