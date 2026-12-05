@@ -38,3 +38,24 @@ assert.equal(api.notes.Alliance.B.plan,undefined);
 api.afficherSequences({coups:[{groupe:'Alliance',coup:'B',plan:11}],traites:2,total:2});
 assert.equal(api.notes.Alliance.B.raison_plan,undefined);
 console.log('Interface : syntaxe et 11 assertions isolées OK.');
+
+const guide=new Function([
+ 'const decrireTuiles=x=>x;',
+ extract(h,'function presenterCoup(','function appendMove('),
+ extract(h,'function actionLisible(','function syntheseDuel('),
+ 'return guideExecution;'].join('\n'))();
+const eclipse=guide({group:'Recherche via Éclipse',label:'Terraformation · +0 PV',cost:'2 connaissances et 3 puissances'},
+ {transition:{paiement:['1 minerai → 1 crédit'],complements:[]},suite_plan:'Mine ordinaire · Désert (4, -7) · +2 PV',transition_suite:{manche:3}});
+assert.equal(eclipse.cible,null);
+assert.equal(eclipse.rechercheEclipse,true);
+assert.equal(eclipse.suiteCible,'(4, -7)');
+assert.equal(eclipse.etapes.length,3);
+assert.match(eclipse.etapes[1],/Éclipse.*recherche/);
+assert.match(eclipse.etapes[2],/Terraformation/);
+const asteroid=guide({group:'Astéroïde via Éclipse',label:'Astéroïde (2, -3)',cost:'6 crédits'}, {transition:{paiement:[],complements:[]}});
+assert.equal(asteroid.cible,'(2, -3)');
+assert.equal(asteroid.rechercheEclipse,false);
+assert.match(asteroid.etapes[1],/construire la mine/);
+const bonus=guide({group:'Recherche',label:'Navigation',cost:'4 connaissances'},{transition:{paiement:[],complements:['Planète perdue : Mine (1, 2)']}});
+assert.match(bonus.etapes.at(-1),/Choix immédiat.*Planète perdue/);
+console.log('Guide BGA : distinction Éclipse/recherche, mine future, astéroïde et complément immédiat OK.');
