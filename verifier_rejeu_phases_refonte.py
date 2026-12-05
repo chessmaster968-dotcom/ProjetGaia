@@ -175,7 +175,7 @@ for race,ip,score,offre,passe in product((1,5),(False,True),(0,2,10),(1,3,5),(0,
     attendus={b for _,b,_ in oracle}
     assert {b for (g,l),e in effets.items() if g=='Charge passive' for b in e['bols']}==attendus
     for nom,b,cout in oracle:
-        fin=appliquer_reaction(p,nom,b)
+        fin=appliquer_reaction(p,offre,nom,b)
         assert fin['score']==score-cout>=0 and fin['hasPassed']==passe
         assert fin['power']==[b.gaia,b.i,b.ii,b.iii]
         assert d==avant
