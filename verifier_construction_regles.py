@@ -541,3 +541,35 @@ for etapes,illimitee,cout in (
     assert appliquer(d,'Mine bonus',gaia) is not None
     assert appliquer(d,'Mine bonus',{**gaia,'cout':(0,)*7}) is None
 print('V69 : trois bonus de mine, phase, gratuité, portée, terraformation et supplément Gaia.')
+
+
+# V70 : l'effet immédiat des tuiles Technologie/Alliance ne donne qu'une mine.
+# Deux cibles légales distinctes sont proposées avant le choix ; après celui-ci
+# ou le renoncement, aucune n'est rejouable, sans transition légale vers un nouveau bonus.
+for renoncer in (False,True):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=3,
+                                  extraMineDist=0,extraMineUnlimited=True)
+    d['gamestate']['name']='stateExtraMineBuild'
+    p.update(gold=20,ore=12,qic=8,hasPassed=0)
+    p['buildings']['4']=3
+    d['map']['2']={'0':case(2)}
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    premier,=choix(d,'Mine bonus',(1,0),4)
+    autre,=choix(d,'Mine bonus',(2,0),4)
+    # Le libellé public est enrichi des PV ; identifier le choix par groupe et préfixe.
+    refus,=(e for (g,l),e in effets.items() if g=='Mine bonus' and l.startswith('Renoncer'))
+    assert refus['construction'] is None and not any(refus['cout'])
+    avant=deepcopy(d)
+    apres,_=appliquer(d,'Mine bonus',refus if renoncer else premier)
+    assert apres['gamestate']['name']=='stateConvert', ('V70 bonus non consommé',renoncer)
+    assert set(analyze(apres))=={'Fin de tour'}
+    assert not any(apres['board']['lostFleet'].get(k) for k in
+                   ('extraMineFree','extraMineSteps','extraMineDist','extraMineUnlimited'))
+    for effet in (premier,autre,refus):
+        assert appliquer(apres,'Mine bonus',effet) is None
+    assert apres['players'][PID]['buildings']['4']==p['buildings']['4']-int(not renoncer)
+    assert d==avant and apres['board']['usedActions']==d['board']['usedActions']
+print('V70 : bonus immédiat consommé après placement ou renoncement, aucun second choix, immutabilité.')
