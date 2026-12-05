@@ -331,3 +331,27 @@ actuelle, = choix(test, 'Mine ordinaire', (1,0), 4)
 suite, _ = appliquer(test, 'Mine ordinaire', actuelle)
 assert suite['players'][PID]['numAvailGaiaformers'] == 1
 print('V64 mine ordinaire : coûts courants, terrains, phase, origine et retour du Gaïaformeur.')
+
+# V66 : coût courant des mines avec terraformation offerte (cases puissance).
+for groupe,action,etapes,puissance in (
+        ('Mine avec 1 étape offerte',11,1,3),
+        ('Mine avec 2 étapes offertes',12,2,5)):
+    d,p=position()
+    p.update(gold=15,ore=15,qic=5,knowledge=0,power=[0,0,0,6])
+    d['board']['usedActions'][action]=0
+    d['map']['1']['0']['planetType']=4
+    p['research'][1]=3
+    e,=choix(d,groupe,(1,0),4)
+    assert e['cout']==(2,1+3-etapes,0,0,puissance,0,0)
+    assert appliquer(d,groupe,e) is not None
+    p['research'][1]=0
+    avant=deepcopy(d)
+    assert appliquer(d,groupe,e) is None,(groupe,'terraformation périmée')
+    assert d==avant
+    actuelle,=choix(d,groupe,(1,0),4)
+    assert actuelle['cout']==(2,1+3*(3-etapes),0,0,puissance,0,0)
+    assert appliquer(d,groupe,actuelle) is not None
+    test=deepcopy(d)
+    test['map']['1']['0']['planetType']=1
+    assert appliquer(test,groupe,actuelle) is None
+print('V66 : mines avec étapes offertes, prix courant et immutabilité.')
