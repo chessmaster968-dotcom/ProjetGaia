@@ -250,6 +250,8 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
+    if not tarif_amelioration_valide(position,pid,groupe,coup):
+        return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
     if piste and joueur['research'][piste]>=5:
@@ -295,8 +297,6 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         attendu=(0,0,int(action==37),qic,2*int(action==38),tokens,1)
         if tuple(coup['cout'])!=attendu or bool(coup['vers_gaia'])!=normal:
             return None
-    if not tarif_amelioration_valide(position,pid,groupe,coup):
-        return None
     # Base p. 11-12, action 1 ; extension p. 10 : une offre de
     # mine ordinaire conserve sa cible mais pas nécessairement son tarif.
     # Les actions à prix spécial et les mines bonus sont traitées à part.
