@@ -6,6 +6,16 @@ from conversions import Reserve
 from boosters import BOOST, points_booster, points_passage
 from factions import a_passe, qic_income
 
+# Référentiel économique historique partagé. Les prix de menace et de
+# renoncement restent des profils distincts, même lorsque des valeurs coïncident.
+PRIX_RESSOURCES_REFERENCE = (.3,.75,.8,1.1)
+PRIX_CREDIT, PRIX_MINERAI, PRIX_CONNAISSANCE, PRIX_QIC = PRIX_RESSOURCES_REFERENCE
+PRIX_PUISSANCE_FILTRE = .22
+PRIX_JETON_FILTRE = .25
+PRIX_PUISSANCE_RENONCEMENT = .3
+GAIN_GENERIQUE_FILTRE = .4
+PRIX_MENACE = (.3,.65,.7,.22,.25)  # QIC : soustraction historique à coefficient entier 1.
+
 
 
 @dataclass(frozen=True)
@@ -37,13 +47,13 @@ class Evaluation:
 
     # Besoin de référence : un petit programme de construction/recherche.
     # Les seuils sont des heuristiques, pas des coûts réglementaires.
-    COEFFICIENTS = (.3,.75,.8,1.1)
+    COEFFICIENTS = PRIX_RESSOURCES_REFERENCE
     BESOINS = (10,5,4,2)
 
     def ressources_reference(self, r):
         if self.manche==6:
             return self.points_ressources_fin(r)
-        return .3*r.credits+.75*r.minerai+.8*r.connaissance+1.1*r.qic
+        return PRIX_CREDIT*r.credits+PRIX_MINERAI*r.minerai+PRIX_CONNAISSANCE*r.connaissance+PRIX_QIC*r.qic
 
     def marginale(self, index, stock):
         base=self.COEFFICIENTS[index]
@@ -101,7 +111,7 @@ class Evaluation:
 
     def revenu_technologie(self, tile):
         minerai,credits,connaissance,charge=REVENUS_TECH.get(tile,(0,0,0,0))
-        valeur=.75*minerai+.3*credits+.8*connaissance+.15*self.multiplicateur*charge
+        valeur=PRIX_MINERAI*minerai+PRIX_CREDIT*credits+PRIX_CONNAISSANCE*connaissance+.15*self.multiplicateur*charge
         return valeur*sum(.85**tour for tour in range(6-self.manche))
 
     @lru_cache(maxsize=16384)
@@ -233,8 +243,8 @@ def estimation_coup(coup,prime_flotte=0):
     """Filtre historique des suites : approximation économique, pas une note finale."""
     cr,o,k,q,pw,jetons,_=coup['cout']
     return (coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+prime_flotte
-            -.3*cr-.75*o-.8*k-1.1*q-.22*pw-.25*jetons
-            +sum(coup['gains'].get(r,0)*v for r,v in [('minerai',.75),('credits',.3),('connaissance',.8),('qic',1.1)]))
+            -PRIX_CREDIT*cr-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*jetons
+            +sum(coup['gains'].get(r,0)*v for r,v in [('minerai',PRIX_MINERAI),('credits',PRIX_CREDIT),('connaissance',PRIX_CONNAISSANCE),('qic',PRIX_QIC)]))
 
 
 def estimation_coup_dynamique(position,pid,groupe,coup,modele=None,reserve=None,prime_flotte=0):
@@ -255,7 +265,7 @@ def estimation_coup_dynamique(position,pid,groupe,coup,modele=None,reserve=None,
         cout+=sum(modele.marginale(i,max(0,stock-j-1)) for j in range(depense))
         gain+=sum(modele.marginale(i,max(0,stock-depense)+j)
                   for j in range(max(0,coup['gains'].get(nom,0))))
-    valeur=points_coup(coup,modele.manche)+gain-cout-.22*pw-.25*jetons
+    valeur=points_coup(coup,modele.manche)+gain-cout-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*jetons
     valeur+=.15*modele.multiplicateur*coup.get('charge',0)+.75*coup.get('jetons_i',0)
     valeur+=modele.revenu_technologie(coup.get('tech'))-modele.revenu_technologie(coup.get('cover'))
     if groupe=='Académie':
@@ -304,39 +314,40 @@ def valeur_revenu_reference(revenu):
 
 def cout_menace_reference(coup):
     c,o,k,q,pw,tokens,_=coup['cout']
-    return 0.3*c+0.65*o+0.7*k+q+0.22*pw+0.25*tokens
+    credit,minerai,connaissance,puissance,jeton=PRIX_MENACE
+    return credit*c+minerai*o+connaissance*k+q+puissance*pw+jeton*tokens
 
 
 def estimation_urgence(coup):
     cout=cout_menace_reference(coup)
     return (coup['pv']+coup['recherche']+(coup['pv_fin']+coup.get('correction_distance',0))-cout
-            +0.4*sum(coup['gains'].values()))
+            +GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values()))
 
 
 def estimation_recherche_adverse(coup):
     if coup['passe']:
         return 0
     cout=cout_menace_reference(coup)
-    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+0.4*sum(coup['gains'].values())
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-cout+GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values())
 
 
 def estimation_anticipation(e):
     c,o,k,q,pw,tokens,_=e['cout']
-    return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-.3*c-.75*o-.8*k-1.1*q-.22*pw-.25*tokens+.4*sum(e['gains'].values())
+    return e['pv']+(e['pv_fin']+e.get('correction_distance',0))+e['recherche']-PRIX_CREDIT*c-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_FILTRE*pw-PRIX_JETON_FILTRE*tokens+GAIN_GENERIQUE_FILTRE*sum(e['gains'].values())
 
 
 def estimation_ouverture(coup):
     c,o,k,q,*_=coup['cout']
-    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-.3*c-.75*o-.8*k-1.1*q
+    return coup['pv']+(coup['pv_fin']+coup.get('correction_distance',0))+coup['recherche']-PRIX_CREDIT*c-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q
 
 
 def estimation_renoncement(c2):
     cr,o,k,q,pw,tokens,_=c2['cout']
-    return c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+.4*sum(c2['gains'].values())-.3*cr-.75*o-.8*k-1.1*q-.3*pw-.25*tokens
+    return c2['pv']+(c2['pv_fin']+c2.get('correction_distance',0))+c2['recherche']+GAIN_GENERIQUE_FILTRE*sum(c2['gains'].values())-PRIX_CREDIT*cr-PRIX_MINERAI*o-PRIX_CONNAISSANCE*k-PRIX_QIC*q-PRIX_PUISSANCE_RENONCEMENT*pw-PRIX_JETON_FILTRE*tokens
 
 
 def estimation_initiative(coup):
-    return coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+.4*sum(coup['gains'].values())-.3*coup['cout'][0]-.75*coup['cout'][1]-.8*coup['cout'][2]
+    return coup['pv']+coup['pv_fin']+coup.get('correction_distance',0)+coup['recherche']+GAIN_GENERIQUE_FILTRE*sum(coup['gains'].values())-PRIX_CREDIT*coup['cout'][0]-PRIX_MINERAI*coup['cout'][1]-PRIX_CONNAISSANCE*coup['cout'][2]
 
 
 def valeur_action_academie(joueur, manche):
@@ -528,7 +539,7 @@ def composantes(etat,pid,objectifs_arretes=None):
             if not qic_income(p):
                 o+=q
                 q=0
-            booster=.3*cr+.75*o+.8*k+1.1*q+.22*charge+.25*jetons
+            booster=PRIX_CREDIT*cr+PRIX_MINERAI*o+PRIX_CONNAISSANCE*k+PRIX_QIC*q+PRIX_PUISSANCE_FILTRE*charge+PRIX_JETON_FILTRE*jetons
         inc=(etat.get('income') or {}).get(pid)
         if inc:
             revenu=valeur_revenu_reference(inc)
@@ -536,7 +547,7 @@ def composantes(etat,pid,objectifs_arretes=None):
             for t in p['techs']:
                 if not t.get('isCovered'):
                     o,cr,k,_=REVENUS_TECH.get(t['techId'],(0,0,0,0))
-                    technologies-=.75*o+.3*cr+.8*k
+                    technologies-=PRIX_MINERAI*o+PRIX_CREDIT*cr+PRIX_CONNAISSANCE*k
     return dict(pv=pv,recherche=recherche,objectifs=objectifs,ressources=ressources,
                 puissance=cycle,technologies=technologies,revenu=revenu,booster=booster)
 
