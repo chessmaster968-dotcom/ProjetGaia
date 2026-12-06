@@ -12,6 +12,9 @@ from objectifs import technologies, pistes
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
+# Base p. 10, 13, 14 et 16 : actions principales, même sans case commune.
+ACTIONS_PRINCIPALES = frozenset({'Explorer','Artefact','Amélioration','Laboratoire','Institut','Académie',
+                               'Passer','Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'})
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
 MAX_PREMIERS_COUPS = 6
@@ -145,7 +148,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Les sous-choix (technologie, mine bonus, planète perdue) restent
     # possibles, mais ne permettent pas de déclencher une autre action.
     if (action in range(1,13) or action in ACTIONS_VAISSEAUX
-            or groupe in ('Explorer','Artefact')):
+            or groupe in ACTIONS_PRINCIPALES):
         if position['gamestate'].get('name')!='statePlayerTurn':
             return None
     if action in ACTIONS_QIC_BASE and fleet:
