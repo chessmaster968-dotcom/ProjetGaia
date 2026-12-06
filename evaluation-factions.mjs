@@ -116,8 +116,8 @@ export function compareSetup(d){
  return {...comparison,bid:recommendBid(comparison)};
 }
 
-// Conversion prudente d'un écart de note en budget d'enchère.
-// Barème heuristique non calibré : 1 point sur 10 = 5 PV ; plafond volontaire de 8 PV.
+// Conversion indicative d'un écart de note en budget d'enchère.
+// Barème heuristique non calibré : 1 point sur 10 = 15 PV ; plafond volontaire de 25 PV.
 // Ce n'est ni une prévision de score final, ni une limite réglementaire de BGA.
 export function recommendBid(result){
  const rows=result?.rows;
@@ -125,8 +125,8 @@ export function recommendBid(result){
     rows.some(r=>r.total===null||!Number.isFinite(r.total)||r.coverage!==100))return null;
  const ordered=[...rows].sort((a,b)=>b.total-a.total);
  const gap100=Math.max(0,Math.round(100*ordered[0].total)-Math.round(100*ordered[1].total));
- const maxPV=Math.min(8,Math.floor(gap100/20));
+ const maxPV=Math.min(25,Math.floor(gap100*15/100));
  if(gap100===0)return {factionId:null,maxPV:0,gap:0,reason:'Égalité en tête : aucun supplément d’enchère justifié.'};
  return {factionId:ordered[0].id,maxPV,gap:gap100/100,
-  reason:'Avantage sur '+ordered[1].name+' : '+(gap100/100).toFixed(2).replace('.',',')+' point(s) sur 10. Barème prudent : 5 PV par point d’écart, arrondi inférieur, plafond indicatif de 8 PV. Les enchères adverses restent inconnues.'};
+  reason:'Avantage sur '+ordered[1].name+' : '+(gap100/100).toFixed(2).replace('.',',')+' point(s) sur 10. Barème offensif : 15 PV par point d’écart, arrondi inférieur, plafond indicatif de 25 PV. Les enchères adverses restent inconnues.'};
 }
