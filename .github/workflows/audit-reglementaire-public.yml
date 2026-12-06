@@ -14,7 +14,7 @@ jobs:
   equivalence:
     # V73 ne modifie aucune offre légitime ; une autre correction peut
     # nécessiter un oracle des différences attendues, pas une égalité globale.
-    if: github.head_ref == 'v73-tarifs-vaisseaux' || github.head_ref == 'perf-coup181-compteurs' || github.head_ref == 'v74-firaks-gratuite' || github.head_ref == 'v75-sous-choix' || github.head_ref == 'v76-revenus-gaia'
+    if: github.head_ref == 'v73-tarifs-vaisseaux' || github.head_ref == 'perf-coup181-compteurs' || github.head_ref == 'v74-firaks-gratuite' || github.head_ref == 'v75-sous-choix' || github.head_ref == 'v76-revenus-gaia' || github.head_ref == 'v100-charge-passive-courante'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -42,7 +42,7 @@ jobs:
           [[ "$MODE" == complet ]] && args+=(--complet --plans)
           python comparer_notation_refonte.py --base /tmp/gaia-reference --position "$POSITION" --exact --detail-public "${args[@]}"
   navigateur:
-    if: github.head_ref == 'v73-tarifs-vaisseaux' || github.head_ref == 'perf-coup181-compteurs' || github.head_ref == 'v74-firaks-gratuite' || github.head_ref == 'v75-sous-choix' || github.head_ref == 'v76-revenus-gaia'
+    if: github.head_ref == 'v73-tarifs-vaisseaux' || github.head_ref == 'perf-coup181-compteurs' || github.head_ref == 'v74-firaks-gratuite' || github.head_ref == 'v75-sous-choix' || github.head_ref == 'v76-revenus-gaia' || github.head_ref == 'v100-charge-passive-courante'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

@@ -66,7 +66,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -183,18 +183,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         xy=(h['q'],h['r'])
         if xy in offres_par_case:
             return offres_par_case[xy]
-        offres = {}
-        for case in cases_adverses:
-            if distance(h,case)>2:
-                continue
-            for piece in case['buildings']:
-                autre=str(piece['playerId'])
-                if autre==pid or autre not in d['players'] or piece['buildingId']<4:
-                    continue
-                valeur=structure_power(d['players'][autre],case,piece)
-                offres[autre]=max(valeur,offres.get(autre,0))
-        offres_par_case[xy]=offres
-        return offres
+        offres_par_case[xy]=offres_charge_passive(d['players'],pid,h,cases_adverses,distance)
+        return offres_par_case[xy]
 
     def recompense_alliance(tuile,accepte_qic):
         points, gains=ALLIANCE_REWARDS.get(tuile,(0,''))

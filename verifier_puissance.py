@@ -415,3 +415,46 @@ for nom in ('stateIncome','stateIncomeChoice'):
         assert appliquer(d,'Revenus',e,indice_paiement=1) is None
         assert d==avant
 print('V76 : deux ordres de revenus, consommation, refus et immutabilité.')
+
+
+# V100 — base p. 17 : offre passive selon la carte courante, non le coup mémorisé.
+from analyse import distance
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,gold=20,ore=12,qic=12,hasPassed=0)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+d['board']['config']['lostFleet']=True
+cases=[h for row in d['map'].values() for h in row.values()]
+cible=next(h for h in cases if not h['buildings'] and h['planetType']==1)
+for h in cases:
+    if distance(h,cible)<=3:
+        h['buildings']=[b for b in h['buildings'] if str(b['playerId'])=='1']
+for autre in ('2','3'):
+    d['players'][autre].update(raceId=1,techs=[],power=[0,3,0,0],score=10,race5brainstonePos=-1)
+voisins=[next(h for h in cases if distance(h,cible)==n and not h['buildings']) for n in (1,2,3)]
+def offre_v100():
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                and e['construction']==((cible['q'],cible['r']),4))
+ancien=offre_v100()
+assert ancien['offres']=={},'V100 témoin sans voisin'
+for h,autre,piece in zip(voisins,(2,2,3),(4,9,8)):
+    h.update(planetType=5,buildings=[{'playerId':autre,'buildingId':piece,'isPartOfFed':0}])
+actuel=offre_v100()
+assert actuel['offres']=={'2':3},'V100 maximum à distance 2, exclusion à distance 3'
+def verifier_offre_v100(coup,attendu):
+    avant=deepcopy(d)
+    journal={}
+    resultat=appliquer(d,'Mine ordinaire',coup,journal=journal)
+    assert resultat is not None,'V100 mine toujours légale'
+    assert d==avant,'V100 immutabilité'
+    observe={x['joueur']:x['offre'] for x in journal.get('charges_passives',[])}
+    assert observe==attendu,('V100 offre passive périmée',observe,attendu)
+verifier_offre_v100(actuel,{'2':3})
+verifier_offre_v100(ancien,{'2':3})
+voisins[1]['buildings']=[]
+verifier_offre_v100(actuel,{'2':1})
+voisins[0]['buildings']=[]
+verifier_offre_v100(actuel,{})
+print('V100 : rayon 2, maximum non cumulé, trois offres périmées recalculées, immutabilité.')
