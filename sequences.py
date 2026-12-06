@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p.16, actions 8/9 : le passage ne se cumule pas avec une recherche.
+    if bool(coup['passe'])!=(groupe=='Passer') or (groupe=='Passer' and coup['piste']):
+        return False
     # Base p.20 / extension p.13 : ni échange ni anneau n'améliore une autre structure.
     if groupe in ('Institut Ambas','Institut Moweyds') and coup['construction']:
         return False
