@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
+from factions import RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -12,6 +12,9 @@ from objectifs import technologies, pistes
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
+# Base p. 10, 13, 14 et 16 : actions principales, même sans case commune.
+ACTIONS_PRINCIPALES = frozenset({'Explorer','Artefact','Amélioration','Laboratoire','Institut','Académie',
+                               'Passer','Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'})
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
 MAX_PREMIERS_COUPS = 6
@@ -25,6 +28,37 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p.20 / extension p.13 : ces pouvoirs ne donnent aucune technologie.
+    if groupe in ('Institut Ambas','Institut Ivits','Institut Moweyds') and (coup['tech'] or coup['cover']):
+        return False
+    # Extension p. 2/13 : aucune tuile de bricolage ne donne de recherche ou de technologie.
+    if groupe=='Bricolage' and (coup['piste'] or coup['tech'] or coup['cover']):
+        return False
+    # Base p. 20 : la pose de station ne comporte ni construction ni recherche.
+    if groupe=='Institut Ivits' and (coup['construction'] or coup['piste']):
+        return False
+    # Extension p. 2/13 : l'action de gain direct est limitée à l'effet de la tuile.
+    if groupe=='Bricolage' and not coup['construction']:
+        effet=RECOMPENSES_BRICOLAGE.get(coup.get('tuile_bricolage'))
+        if (effet is None or coup['charge']!=effet[1] or coup['gains']!=effet[2]
+                or any(coup.get(k) for k in ('pv','jetons_i','jetons_iii','offres'))):
+            return False
+    # Base p.20-21 / extension p.13 : une seule action de faction.
+    if (groupe=='Bescods' and coup['construction']) or (groupe in ('Institut Ambas','Institut Moweyds') and coup['piste']):
+        return False
+    # Base p. 21 : progression de faction, sans acquisition de technologie.
+    if groupe in ('Institut Firaks','Bescods') and (coup['tech'] or coup['cover']):
+        return False
+    # Base p.20 / extension p.13 : déplacement, anneau et station sans gain immédiat.
+    if groupe in ('Institut Ambas','Institut Moweyds','Institut Ivits') and any(coup.get(champ) for champ in (
+            'pv','gains','charge','jetons_i','jetons_iii','offres')):
+        return False
+    # Base p.20-21 : échange Ambas et progression Bescods sans paiement.
+    if groupe in ('Institut Ambas','Bescods'):
+        return tuple(coup['cout'])==(0,)*7
+    # Extension p. 13 : l'anneau et les tuiles de gain n'ont aucun coût.
+    if groupe=='Institut Moweyds' or (groupe=='Bricolage' and not coup['construction']):
+        return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
@@ -60,7 +94,9 @@ def sous_choix_valide(position,groupe,coup,indice_paiement):
     """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
     phases={'Recherche offerte':('stateResearchAdv',),'Technologie':('stateGainTech',),
             'Charge passive':('stateChargePwr',),'Revenus':('stateIncome','stateIncomeChoice'),
-            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14')}
+            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14'),'Bricolage':('stateIncome','stateIncomeChoice'),
+            'Placement initial':('stateSetupPlacePI','stateSetupPlaceMine'),
+            'Booster initial':('stateSetupChooseBooster',)}
     if position['gamestate'].get('name') not in phases[groupe] or indice_paiement not in (None,0):
         return False
     choix={}
@@ -121,14 +157,74 @@ def rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement
              'gamestate':{**position['gamestate'],'name':nom,'args':[]}},())
 
 
+def rejouer_choix_bricolage(position,coup,indice_paiement):
+    """Extension p.13 : choisir la tuile, sans utiliser son action de manche."""
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    selection=choisir_bricolage(joueur,position['board'],coup.get('tuile_bricolage'))
+    if selection is None or not sous_choix_valide(position,'Bricolage',coup,indice_paiement):
+        return None
+    phase=position['gamestate']
+    if coup['bols']:
+        selection=coup['bols'][0].appliquer(selection)
+        phase={**phase,'name':'stateIncomeResolved','args':[]}
+    # Sans lots exportés, choisir la tuile seule ; aucun revenu supposé.
+    return ({**position,'players':{**position['players'],pid:selection},'gamestate':phase},())
+
+
+def rejouer_installation(position,groupe,coup,indice_paiement):
+    """Base p.7/19, extension p.7-8/13 : une décision locale d'installation."""
+    if not sous_choix_valide(position,groupe,coup,indice_paiement):
+        return None
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    if groupe=='Placement initial':
+        (q,r),piece=coup['construction']
+        q,r=str(q),str(r)
+        carte=position['map']
+        case=carte[q][r]
+        if joueur['buildings'][str(piece)]<=0 or case['buildings']:
+            return None
+        stocks={**joueur['buildings'],str(piece):joueur['buildings'][str(piece)]-1}
+        apres={**joueur,'buildings':stocks}
+        pose={'playerId':int(pid),'buildingId':piece,'isPartOfFed':0}
+        suite={**position,'map':{**carte,q:{**carte[q],r:{**case,'buildings':[pose]}}}}
+    else:
+        booster=coup['booster_suivant']
+        if joueur.get('boosterId') or booster not in map(int,position['board']['availBoosters']):
+            return None
+        apres={**joueur,'boosterId':booster}
+        board=position['board']
+        suite={**position,'board':{**board,'availBoosters':[b for b in board['availBoosters'] if int(b)!=booster]}}
+    suite={**suite,'players':{**position['players'],pid:apres},
+           'gamestate':{**position['gamestate'],'name':'stateSetupResolved','args':[]}}
+    # Le revenu exporté (s'il existe) exclut le booster et doit refléter la pièce posée.
+    if groupe=='Placement initial':
+        suite=actualiser_revenu(position,suite,pid,coup)
+    return suite,()
+
+
 def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal):
+    if groupe in ('Placement initial','Booster initial'):
+        return rejouer_installation(position,groupe,coup,indice_paiement)
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
+    if groupe=='Bricolage':
+        return rejouer_choix_bricolage(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
 
 
+def offres_charge_rejeu(position,pid,coup):
+    """Une construction rejouée utilise les structures actuellement voisines."""
+    if not coup['construction']:
+        return {}
+    q,r=map(str,coup['construction'][0])
+    cases=(h for row in position['map'].values() for h in row.values())
+    return offres_charge_passive(position['players'],pid,position['map'][q][r],cases,distance)
+
+
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
-    if groupe in ('Charge passive','Revenus','Phase Gaia'):
+    if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
         return None
@@ -145,7 +241,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Les sous-choix (technologie, mine bonus, planète perdue) restent
     # possibles, mais ne permettent pas de déclencher une autre action.
     if (action in range(1,13) or action in ACTIONS_VAISSEAUX
-            or groupe in ('Explorer','Artefact')):
+            or groupe in ACTIONS_PRINCIPALES):
         if position['gamestate'].get('name')!='statePlayerTurn':
             return None
     if action in ACTIONS_QIC_BASE and fleet:
@@ -645,7 +741,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         board['availBoosters']=disponibles
         apres.update(hasPassed=1,boosterId=suivant or 0)
     joueurs={**position['players'],pid:apres}
-    for autre,offre in coup['offres'].items():
+    for autre,offre in offres_charge_rejeu(position,pid,coup).items():
         if offre:
             voisin=joueurs[autre]
             estimation=Evaluation.position(position,autre)

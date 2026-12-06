@@ -66,7 +66,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -76,6 +76,27 @@ def regrouper_traces_alliance(routes):
     """Éliminer uniquement les doublons exacts, pas les tracés de même coût."""
     return sorted({(tuple(sorted(batiments)), tuple(sorted(satellites)))
                    for batiments, satellites in routes})
+
+
+def projeter_revenus(d,pid,p,board,fleet,race,add):
+    """Lots importés et choix de début de manche, sans action de tour."""
+    args=d['gamestate'].get('args') or []
+    inc=d.get('income',{}).get(pid)
+    if len(args)>=2 and all(isinstance(x,list) for x in args[:2]):
+        # BGA presents only the lots still awaiting a decision.
+        fins=revenus(Bols.joueur(p),args[0],args[1])
+    elif inc:
+        fins=revenus(Bols.joueur(p),inc[4],inc[5],sum(inc[6]) if len(inc)>6 else 0)
+    else:
+        fins=None
+    if fleet and race==15 and not p.get('activeTinkerTokenId'):
+        for tile in tuiles_bricolage(p,board):
+            for etat in fins or (None,):
+                add('Bricolage',f'Choisir la tuile {tile}',fins=[etat] if etat is not None else None,choix_bricolage=tile)
+    elif fins:
+        for etat in fins: add('Revenus','Percevoir',fins=[etat])
+    else:
+        raise ValueError('Lots de puissance des revenus absents de cet export')
 
 
 def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False, passage_seul=False):
@@ -183,18 +204,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         xy=(h['q'],h['r'])
         if xy in offres_par_case:
             return offres_par_case[xy]
-        offres = {}
-        for case in cases_adverses:
-            if distance(h,case)>2:
-                continue
-            for piece in case['buildings']:
-                autre=str(piece['playerId'])
-                if autre==pid or autre not in d['players'] or piece['buildingId']<4:
-                    continue
-                valeur=structure_power(d['players'][autre],case,piece)
-                offres[autre]=max(valeur,offres.get(autre,0))
-        offres_par_case[xy]=offres
-        return offres
+        offres_par_case[xy]=offres_charge_passive(d['players'],pid,h,cases_adverses,distance)
+        return offres_par_case[xy]
 
     def recompense_alliance(tuile,accepte_qic):
         points, gains=ALLIANCE_REWARDS.get(tuile,(0,''))
@@ -203,7 +214,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0,choix_bricolage=None):
 
         if prix_pv and p['score']<prix_pv:
             return
@@ -439,10 +450,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
-                    'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
+                    'action':None if choix_bricolage is not None else (action or action_personnelle or ACTIONS_PERSONNELLES.get(group)),'cible':planete,
                     'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
-                if group=='Bricolage' and d['gamestate']['name']=='statePlayerTurn':
-                    projections[group,label]['tuile_bricolage']=p.get('activeTinkerTokenId',0)
+                if group=='Bricolage':
+                    projections[group,label]['tuile_bricolage']=choix_bricolage if choix_bricolage is not None else p.get('activeTinkerTokenId',0)
                 if nature==4 and construit and cohabitation_possible(race,pid,construit):
                     projections[group,label]['cohabitation']=True
             results[group].append((label,cost,' → '.join(path) or 'direct'))
@@ -504,30 +515,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase in ('stateSetupPlacePI','stateSetupPlaceMine'):
         kind='Institut' if race in (8,15) else 'Mine'
         for h in cells:
-            if h['planetType']==HOME[race] and not h['buildings']:
+            if h['planetType']==HOME[race] and not h['buildings'] and p['buildings'][str(9 if kind=='Institut' else 4)]:
                 add('Placement initial',f"{kind} ({h['q']}, {h['r']})",
-                    construit=h if kind=='Institut' else None,nature=9 if kind=='Institut' else None)
+                    construit=h,nature=9 if kind=='Institut' else 4)
         return results
     if phase in ('stateIncome','stateIncomeChoice'):
-        args=d['gamestate'].get('args') or []
-        inc=d.get('income',{}).get(pid)
-        if len(args)>=2 and all(isinstance(x,list) for x in args[:2]):
-            # BGA presents only the lots still awaiting a decision.
-            fins=revenus(Bols.joueur(p),args[0],args[1])
-        elif inc:
-            fins=revenus(Bols.joueur(p),inc[4],inc[5],sum(inc[6]) if len(inc)>6 else 0)
-        else:
-            fins=None
-        if fleet and race==15 and not p.get('activeTinkerTokenId'):
-            for tile in tuiles_bricolage(p,board):
-                add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
-        elif fins:
-            for etat in fins: add('Revenus','Percevoir',fins=[etat])
-        else:
-            raise ValueError('Lots de puissance des revenus absents de cet export')
+        projeter_revenus(d,pid,p,board,fleet,race,add)
         return results
     if phase=='stateSetupChooseBooster':
-        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
+        for booster in (board['availBoosters'] if not p.get('boosterId') else ()): add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
         return results
     if phase=='stateGainTech':
         tech_choices('Technologie','Acquérir')
@@ -729,10 +725,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if p['research'][track]==min(p['research'][1:]):
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
     if bricolage_disponible and free(45) and tink in (2,3,5,6):
-        label, charge, gains = {
-            2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
-            5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
-        }[tink]
+        label, charge, gains = RECOMPENSES_BRICOLAGE[tink]
         add('Bricolage',label,charge=charge,gains=gains)
     actions_personnelles()
     for track in pistes(d,pid):
