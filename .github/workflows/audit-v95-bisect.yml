@@ -74,8 +74,11 @@ jobs:
           test "$rc" = 1
           git bisect start "$bad" "$good"
           git bisect run /tmp/oracle/check.sh | tee /tmp/oracle/bisect.log
-          git bisect log
-          suspect=$(git rev-parse HEAD)
+          git bisect log | tee /tmp/oracle/bisect-history.log
+          # HEAD peut rester sur le dernier commit testé (même bon).
+          suspect=$(sed -n "s/^# first 'bad' commit: \[\([0-9a-f]*\)\].*/\1/p" /tmp/oracle/bisect-history.log)
+          test "${#suspect}" = 40
+          git cat-file -e "$suspect^{commit}"
           git bisect reset
           echo "Candidat à l'attribution : $suspect"
           git show --stat --oneline "$suspect"
@@ -85,4 +88,5 @@ jobs:
             git checkout --detach "$version"
             rc=0; /tmp/oracle/check.sh || rc=$?
             echo "PREUVE $version code=$rc (0=oracle satisfait,1=assertion ciblée,125=incompatible)"
+            if [ "$version" = "$suspect" ]; then test "$rc" = 1; else test "$rc" = 0; fi
           done
