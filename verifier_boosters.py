@@ -396,3 +396,40 @@ for manche_v106 in (3,6):
         assert etat_v106==avant_v106
 assert not acceptes_v106,('V106 passage et progression non exclusifs',acceptes_v106)
 print('V106 : quatre transitions nominales, six refus passage/recherche, immutabilite.')
+
+# V108 : base p. 16, actions 8/9 ; extension p. 14, appendice III.
+# Les gains de passage sont des PV, pas des ressources gratuites ni une charge.
+acceptes_v108=[]
+for manche_v108 in (3,6):
+    etat_v108=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v108=str(etat_v108['gamestate']['active_player'])
+    j_v108=etat_v108['players'][pid_v108]
+    etat_v108['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v108['board'].update(roundNum=manche_v108,availBoosters=[3,9,13])
+    j_v108.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v108={}
+    analyze(etat_v108,effets_v108,ignorer_alliances=True)
+    passer_v108=next(e for (g,_),e in effets_v108.items() if g=='Passer')
+    avant_v108=deepcopy(etat_v108)
+    nominal_v108=appliquer(etat_v108,'Passer',passer_v108,indice_paiement=0)
+    assert nominal_v108 is not None
+    apres_v108=nominal_v108[0]['players'][pid_v108]
+    assert apres_v108['hasPassed'] and apres_v108['ore']==6 and apres_v108['power']==j_v108['power']
+    for nom_v108,modif_v108 in (
+        ('minerai gratuit',{'gains':{'minerai':2}}),
+        ('nouveau jeton gratuit',{'jetons_i':1}),
+        ('charge gratuite',{'charge':1}),
+    ):
+        res_v108=appliquer(etat_v108,'Passer',{**passer_v108,**modif_v108},indice_paiement=0)
+        if res_v108 is not None:
+            apres_v108=res_v108[0]['players'][pid_v108]
+            assert apres_v108['hasPassed']
+            if nom_v108=='minerai gratuit':
+                assert apres_v108['ore']==8
+            else:
+                assert apres_v108['power']!=j_v108['power']
+            acceptes_v108.append((manche_v108,nom_v108))
+        assert etat_v108==avant_v108
+assert not acceptes_v108,('V108 gains indus pendant passage',acceptes_v108)
+print('V108 : deux passages nominaux, six refus de gains indus, immutabilite.')

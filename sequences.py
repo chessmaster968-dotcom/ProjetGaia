@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p. 16 / extension p. 14 : le passage ne donne pas de ressources ni de puissance.
+    if groupe=='Passer' and any(coup.get(k) for k in ('gains','jetons_i','charge')):
+        return False
     # Base p.16, actions 8/9 : le passage ne se cumule pas avec une recherche.
     if bool(coup['passe'])!=(groupe=='Passer') or (groupe=='Passer' and coup['piste']):
         return False
