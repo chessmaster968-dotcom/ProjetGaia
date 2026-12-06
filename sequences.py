@@ -25,6 +25,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p.20-21 : échange Ambas et progression Bescods sans paiement.
+    if groupe in ('Institut Ambas','Bescods'):
+        return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
