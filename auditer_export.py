@@ -79,7 +79,7 @@ def verifier_choix(position):
     phase=etat['name']
     if phase=='stateSetupChooseBooster':
         famille='Booster initial'
-        attendus=position['board']['availBoosters']
+        attendus=[] if position['players'][str(etat['active_player'])].get('boosterId') else position['board']['availBoosters']
         commande='actionChooseBoosterTile'
     elif phase=='statePlayerTurn':
         famille='Passer'
