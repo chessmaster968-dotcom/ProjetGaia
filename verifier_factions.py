@@ -662,5 +662,17 @@ for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
     analyze(etat,choix,alliances_seules=True)
     e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet'])
     verifier_phase_principale(etat,groupe,e)
+# Ivits : une extension d'alliance constitue également une action principale.
+j.update(raceId=8,qic=1,fedTiles=[{'fedTokenId':1,'isGreen':0}],
+         buildings={'4':8,'5':2,'6':3,'7':0,'8':0,'9':0})
+etat['map']=carte_v80([9,7,8,5,5,3])
+etat['map']['5']['0']['planetType']=0
+for colonne in etat['map'].values():
+    for piece in colonne['0']['buildings']:
+        piece['isPartOfFed']=1
+choix={}
+analyze(etat,choix,alliances_seules=True)
+e=next(e for (g,_),e in choix.items() if g=='Agrandir l’alliance Ivits' and not e['incomplet'])
+verifier_phase_principale(etat,'Agrandir l’alliance Ivits',e)
 assert not acceptes, ('V80 actions principales hors tour acceptées',acceptes)
-print('V80 : 7 actions principales nominales, 56 refus hors tour, immutabilité.')
+print('V80 : 8 actions principales nominales, 64 refus hors tour, immutabilité.')
