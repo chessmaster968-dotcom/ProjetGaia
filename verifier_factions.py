@@ -617,3 +617,24 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V94 — base p. 20 : une station spatiale est une action personnelle distincte.
+d,p=position(8)
+p['buildings']['9']=0
+p['buildings']['5']=max(1,p['buildings']['5'])
+p.update(hasUsedPiAction=0,hasPassed=0,research=[0,0,1,0,0,0,0],qic=8)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+offres={}
+analyze(d,offres,ignorer_alliances=True)
+station=next(e for (g,_),e in offres.items() if g=='Institut Ivits')
+avant=deepcopy(d)
+nominal=appliquer(d,'Institut Ivits',station)
+assert nominal is not None and nominal[0]['players']['1']['research']==p['research']
+mine=next(h for row in d['map'].values() for h in row.values()
+          if h['planetType']!=10 and any(str(b['playerId'])=='1' and b['buildingId']==4 for b in h['buildings']))
+variantes={'recherche':{**station,'piste':1},
+           'construction':{**station,'construction':((mine['q'],mine['r']),5)}}
+acceptes=[nom for nom,coup in variantes.items() if appliquer(d,'Institut Ivits',coup) is not None]
+assert d==avant
+assert not acceptes, ('V94 station Ivits avec action supplémentaire',acceptes)
+print('V94 : station Ivits nominale, deux cumuls refusés et immutabilité.')
