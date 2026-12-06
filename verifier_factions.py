@@ -617,3 +617,50 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V80 — base p. 10, 13, 14 et 16 : un tour normal est requis.
+# Réutiliser des offres nominales sur un état dont seule la phase change.
+phases_hors_tour=('stateChargePwr','stateGainTech','stateResearchAdv',
+                  'stateIncomeChoice','stateGaiaRace1','stateExtraMineBuild',
+                  'statePlaceLost','stateConvert')
+acceptes=[]
+def verifier_phase_principale(etat,groupe,offre):
+    avant=deepcopy(etat)
+    assert appliquer(etat,groupe,offre) is not None, ('V80 offre nominale',groupe)
+    assert etat==avant
+    for phase in phases_hors_tour:
+        autre={**etat,'gamestate':{**etat['gamestate'],'name':phase}}
+        copie=deepcopy(autre)
+        if appliquer(autre,groupe,offre) is not None:
+            acceptes.append((groupe,phase))
+        assert autre==copie, ('V80 mutation',groupe,phase)
+
+def carte_v80(batiments):
+    return {str(q):{'0':dict(q=q,r=0,tileNum=1,planetType=int(bool(b)),
+                buildings=[dict(playerId=1,buildingId=b,isPartOfFed=0)] if b else [])}
+            for q,b in enumerate(batiments)}
+
+etat,j=position(1)
+j.update(gold=30,ore=15,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+         research=[0]*7,buildings={'4':7,'5':3,'6':2,'7':1,'8':1,'9':1})
+etat['map']=carte_v80([4,5,6])
+etat['board']['lostFleet']['ships']=[]
+choix={}
+analyze(etat,choix,ignorer_alliances=True)
+for groupe in ('Amélioration','Laboratoire','Institut','Académie','Passer'):
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet']
+           and e['tech']!=40 and (g=='Passer' or e['construction']))
+    verifier_phase_principale(etat,groupe,e)
+
+j.update(power=[0,14,0,0],buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+etat['board']['availFedTokens']=[0,0,1,0,0,0,0]
+for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
+                         ('Alliance avec satellites',[9,7,0,4])]:
+    etat['map']=carte_v80(batiments)
+    choix={}
+    analyze(etat,choix,alliances_seules=True)
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet'])
+    verifier_phase_principale(etat,groupe,e)
+assert not acceptes, ('V80 actions principales hors tour acceptées',acceptes)
+print('V80 : 7 actions principales nominales, 56 refus hors tour, immutabilité.')
