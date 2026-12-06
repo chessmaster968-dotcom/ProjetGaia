@@ -1,6 +1,6 @@
 {
-  "version": 76,
-  "date": "2026-12-05",
+  "version": 108,
+  "date": "2026-12-06",
   "base_commit": "367b55578400eda0304618a177dd0d558bdb8d6f",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
@@ -49,7 +49,7 @@
       "test": "verifier_boosters.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. La simulation acquiert un booster disponible, rend celui de la manche en cours, enregistre le passage et refuse un second passage."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. La simulation acquiert un booster disponible, rend celui de la manche en cours, enregistre le passage et refuse un second passage.\nV108 (6 décembre) : base p.16, actions 8/9 et extension p.14, appendice III. Témoin a0707d08, globale 47708075836, autonome 146267103490 : AssertionError explicite, six falsifications aux manches 3/6 réellement acceptées (2 minerais, 1 jeton I, charge 1), deux passages nominaux et immutabilité passent. Correction : garde locale du rejeu dans tarif_amelioration_valide, trois champs éprouvés, sans toucher à la génération, aux conversions libres ni aux PV normaux. Tests après correction à relever ; aucun statut rehaussé."
     },
     {
       "id": "R-005",
@@ -60,7 +60,7 @@
       "test": "verifier_boosters.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. À la sixième manche, aucun nouveau booster n’est attribué et le booster rendu ne peut pas rapporter une seconde fois."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. À la sixième manche, aucun nouveau booster n’est attribué et le booster rendu ne peut pas rapporter une seconde fois.\nV108 (6 décembre) : base p.16, actions 8/9 et extension p.14, appendice III. Témoin a0707d08, globale 47708075836, autonome 146267103490 : AssertionError explicite, six falsifications aux manches 3/6 réellement acceptées (2 minerais, 1 jeton I, charge 1), deux passages nominaux et immutabilité passent. Correction : garde locale du rejeu dans tarif_amelioration_valide, trois champs éprouvés, sans toucher à la génération, aux conversions libres ni aux PV normaux. Tests après correction à relever ; aucun statut rehaussé."
     },
     {
       "id": "R-006",
@@ -1010,7 +1010,7 @@
       "code": "objectifs.py;boosters.py;report.py;plans.py",
       "test": "verifier_boosters.py",
       "status": "valide",
-      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Boosters et technologie active se cumulent ; la tuile recouverte est ignorée. Passage joué et implicite donnent le même score lors des revenus suivants.",
+      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Boosters et technologie active se cumulent ; la tuile recouverte est ignorée. Passage joué et implicite donnent le même score lors des revenus suivants.\nV108 (6 décembre) : base p.16, actions 8/9 et extension p.14, appendice III. Témoin a0707d08, globale 47708075836, autonome 146267103490 : AssertionError explicite, six falsifications aux manches 3/6 réellement acceptées (2 minerais, 1 jeton I, charge 1), deux passages nominaux et immutabilité passent. Correction : garde locale du rejeu dans tarif_amelioration_valide, trois champs éprouvés, sans toucher à la génération, aux conversions libres ni aux PV normaux. Tests après correction à relever ; aucun statut rehaussé.",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer). Livret de base, p. 24 (technologies de passage)."
     },
     {
