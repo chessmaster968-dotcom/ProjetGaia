@@ -198,8 +198,8 @@ for race,charges,jetons in product((1,5),([1],[1,1],[2,3]),([1],[1,2],[])):
     nombre+=1
 print('Revenus :',nombre,'scénarios de lots, ordre et états contrôlés',flush=True)
 
-# The setup and gifted-research phases expose choices, not ordinary-action
-# transitions. Compare generated choices to independent fixture expectations.
+# Setup exposes individual choices (V78 also replays these decisions).
+# Compare generated choices to independent fixture expectations.
 from factions import HOME
 import re
 nombre=0
@@ -207,6 +207,7 @@ for race in (1,3,5,8,9,10,12,13,14,15,16,17,18):
     d=position()
     p=d['players'][pid]
     p.update(raceId=race,race5brainstonePos=1 if race==5 else -1)
+    p['buildings']['9']=1  # Le témoin de tour contient déjà un institut.
     d['gamestate']['name']='stateSetupPlacePI' if race in (8,15) else 'stateSetupPlaceMine'
     avant=deepcopy(d)
     effets={}
@@ -227,6 +228,7 @@ print('Placements initiaux :',nombre,'profils, exhaustivité des sites et gratui
 for disponibles in ([1,3,7],[4],[2,9,13]):
     d=position()
     d['board']['availBoosters']=disponibles[:]
+    d['players'][pid]['boosterId']=0
     d['gamestate']['name']='stateSetupChooseBooster'
     avant=deepcopy(d)
     effets={}
