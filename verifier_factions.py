@@ -968,3 +968,35 @@ for race,groupe in ((6,'Institut Ambas'),(8,'Institut Ivits'),(17,'Institut Mowe
     assert d==avant,groupe
 assert not acceptes_v98,('V98 acquisitions indues sans recherche',acceptes_v98)
 print('V98 : trois actions nominales, trois acquisitions indues refusées, immutabilité.')
+
+
+# V104 — base p.20 / extension p.13 : l'échange et l'anneau
+# ne sont pas une amélioration gratuite sur un autre hexagone.
+acceptes_v104=[]
+for race,groupe in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,gold=20,ore=10,knowledge=8,qic=8)
+    p['buildings']['9']=0
+    p['buildings']['6']=max(1,p['buildings']['6'])
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                  if h['planetType']!=10 and any(str(b['playerId'])=='1' and b['buildingId']==5 for b in h['buildings']))
+    coord=(comptoir['q'],comptoir['r'])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet']
+               and e.get('anneau')!=coord and coord not in e['lieux'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None,('V104 action nominale',groupe)
+    assert nominal[0]['players']['1']['buildings']==p['buildings']
+    modifie={**offre,'construction':(coord,6)}
+    resultat=appliquer(d,groupe,modifie,indice_paiement=0)
+    if resultat is not None:
+        case=resultat[0]['map'][str(coord[0])][str(coord[1])]
+        assert any(str(b['playerId'])=='1' and b['buildingId']==6 for b in case['buildings']),groupe
+        acceptes_v104.append(groupe)
+    assert d==avant,groupe
+assert not acceptes_v104,('V104 ameliorations gratuites cumulees',acceptes_v104)
+print('V104 : deux pouvoirs nominaux, deux ameliorations gratuites refusees, immutabilite.')
