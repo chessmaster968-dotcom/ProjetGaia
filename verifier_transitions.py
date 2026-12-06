@@ -75,6 +75,7 @@ assert nouvelle_manche(d,[pid]) is None
 
 # Le nom de phase est résolu dans le catalogue de l’export, même si son numéro change.
 d=deepcopy(source)
+d['players'][pid]['boosterId']=0  # Pas encore de booster lors de l'installation.
 d['gamestates']={'812':{'name':'stateSetupChooseBooster'}}
 d['gamestate']={'id':812,'active_player':pid,'possibleactions':['actionChooseBoosterTile']}
 assert lire_phase(d)['gamestate']['name']=='stateSetupChooseBooster'

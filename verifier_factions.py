@@ -20,6 +20,7 @@ def phase(d,name):
 for race in range(1,19):
     d,p=position(race)
     assert 'Passer' in analyze(d),race
+    p['buildings']['9']=1  # Le témoin de tour avait déjà construit son institut.
     setup=phase(d,'stateSetupPlaceMine')['Placement initial']
     assert all(label.startswith('Institut' if race in (8,15) else 'Mine') for label,*_ in setup)
     assert terraforming(p,HOME[race])==0 if race<=14 else True
@@ -617,3 +618,179 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V78 témoin : choix individuel d'installation, distinct du tour normal (base p.7, extension p.7-8).
+for race,phase_setup,piece in [(1,'stateSetupPlaceMine',4),(8,'stateSetupPlacePI',9),(15,'stateSetupPlacePI',9)]:
+    d,p=position(race)
+    p['buildings'][str(piece)]=max(1,p['buildings'][str(piece)])
+    p['hasPassed']=0
+    d['gamestate'].update(name=phase_setup,args=[])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    avant=deepcopy(d)
+    choix=[e for (g,_),e in offres.items() if g=='Placement initial']
+    assert choix, ('V78 choix initial absent',race)
+    assert all(e['construction'] is not None for e in choix), ('V78 cible initiale absente',race)
+    e=choix[0]
+    assert appliquer(d,'Placement initial',e) is not None, ('V78 placement initial non rejouable',race)
+    assert d==avant
+
+# V78 complément : 18 factions, pose individuelle gratuite et consommation unique.
+for race in range(1,19):
+    d,p=position(race)
+    piece=9 if race in (8,15) else 4
+    p['buildings'][str(piece)]=1 if piece==9 else 8
+    phase_setup='stateSetupPlacePI' if piece==9 else 'stateSetupPlaceMine'
+    d['gamestate'].update(name=phase_setup,args=[])
+    d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
+              '1':{'0':{'q':1,'r':0,'planetType':1 if HOME[race]!=1 else 2,'tileNum':1,'buildings':[]}},
+              '2':{'0':{'q':2,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[
+                  {'playerId':2,'buildingId':4,'isPartOfFed':0}]}}}
+    d['income']={'1':[0,0,0,0,[],[],[],0]}
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e,=offres.values()
+    assert e['construction']==((0,0),piece) and not any(e['cout']) and not e['offres']
+    suite,trace=appliquer(d,'Placement initial',e)
+    assert suite['map']['0']['0']['buildings']==[{'playerId':1,'buildingId':piece,'isPartOfFed':0}]
+    j=suite['players']['1']
+    assert j['buildings'][str(piece)]==p['buildings'][str(piece)]-1
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','score','power','techs','research'))
+    assert suite['players']['2']==d['players']['2'] and suite['board']==d['board']
+    assert suite['income']['1'][1]==int(piece==4)
+    assert appliquer(suite,'Placement initial',e) is None
+    for faux in ({**e,'cout':(1,0,0,0,0,0,0)},{**e,'construction':((1,0),piece)},{**e,'construction':((2,0),piece)}):
+        assert appliquer(d,'Placement initial',faux) is None
+    assert d==avant
+    p['buildings'][str(piece)]=0
+    assert not analyze(d).get('Placement initial') and appliquer(d,'Placement initial',e) is None
+print('V78 : 18 poses individuelles, stocks, revenus, gratuité, refus et immutabilité.')
+
+
+# V80 — base p. 10, 13, 14 et 16 : un tour normal est requis.
+# Réutiliser des offres nominales sur un état dont seule la phase change.
+phases_hors_tour=('stateChargePwr','stateGainTech','stateResearchAdv',
+                  'stateIncomeChoice','stateGaiaRace1','stateExtraMineBuild',
+                  'statePlaceLost','stateConvert')
+acceptes=[]
+def verifier_phase_principale(etat,groupe,offre):
+    avant=deepcopy(etat)
+    assert appliquer(etat,groupe,offre) is not None, ('V80 offre nominale',groupe)
+    assert etat==avant
+    for phase in phases_hors_tour:
+        autre={**etat,'gamestate':{**etat['gamestate'],'name':phase}}
+        copie=deepcopy(autre)
+        if appliquer(autre,groupe,offre) is not None:
+            acceptes.append((groupe,phase))
+        assert autre==copie, ('V80 mutation',groupe,phase)
+
+def carte_v80(batiments):
+    return {str(q):{'0':dict(q=q,r=0,tileNum=1,planetType=int(bool(b)),
+                buildings=[dict(playerId=1,buildingId=b,isPartOfFed=0)] if b else [])}
+            for q,b in enumerate(batiments)}
+
+etat,j=position(1)
+j.update(gold=30,ore=15,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+         research=[0]*7,buildings={'4':7,'5':3,'6':2,'7':1,'8':1,'9':1})
+etat['map']=carte_v80([4,5,6])
+etat['board']['lostFleet']['ships']=[]
+choix={}
+analyze(etat,choix,ignorer_alliances=True)
+for groupe in ('Amélioration','Laboratoire','Institut','Académie','Passer'):
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet']
+           and e['tech']!=40 and (g=='Passer' or e['construction']))
+    verifier_phase_principale(etat,groupe,e)
+
+j.update(power=[0,14,0,0],buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+etat['board']['availFedTokens']=[0,0,1,0,0,0,0]
+for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
+                         ('Alliance avec satellites',[9,7,0,4])]:
+    etat['map']=carte_v80(batiments)
+    choix={}
+    analyze(etat,choix,alliances_seules=True)
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet'])
+    verifier_phase_principale(etat,groupe,e)
+# Ivits : une extension d'alliance constitue également une action principale.
+j.update(raceId=8,qic=1,fedTiles=[{'fedTokenId':1,'isGreen':0}],
+         buildings={'4':8,'5':2,'6':3,'7':0,'8':0,'9':0})
+etat['map']=carte_v80([9,7,8,5,5,3])
+etat['map']['5']['0']['planetType']=0
+for colonne in etat['map'].values():
+    for piece in colonne['0']['buildings']:
+        piece['isPartOfFed']=1
+choix={}
+analyze(etat,choix,alliances_seules=True)
+e=next(e for (g,_),e in choix.items() if g=='Agrandir l’alliance Ivits' and not e['incomplet'])
+verifier_phase_principale(etat,'Agrandir l’alliance Ivits',e)
+assert not acceptes, ('V80 actions principales hors tour acceptées',acceptes)
+print('V80 : 8 actions principales nominales, 64 refus hors tour, immutabilité.')
+
+# V81 : pouvoirs gratuits des Ambas et Bescods (base, appendice I p. 20-21).
+# Les offres sont générées avec un tarif nul et ne doivent pas être payantes
+# lorsqu'elles sont rejouées sur un état qui dispose des ressources.
+erreurs_v81=[]
+for race,g in ((6,'Institut Ambas'),(12,'Bescods')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in offres.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(d,g,offre) is not None,g
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(d,g,{**offre,'cout':tuple(cout)}) is not None:
+            erreurs_v81.append((g,i))
+        assert d==avant,g
+assert not erreurs_v81,('V81 coûts illicites',erreurs_v81)
+print('V81 : deux transitions gratuites, huit rejets de coût et immutabilité.')
+
+# V82 : extension p.13, anneau et actions de gain de bricolage sans coût.
+indus=[]
+for race,g,tuile in [(17,'Institut Moweyds',0)]+[(15,'Bricolage',t) for t in (2,3,5,6)]:
+    etat,j=position(race)
+    j.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=10,ore=6,knowledge=4,qic=4,power=[4,4,0,0])
+    j['buildings']['9']=0
+    etat['board']['config']['lostFleet']=True
+    etat['board']['roundNum']=2 if tuile<=3 else 4
+    choix={}
+    analyze(etat,choix,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in choix.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(etat,g,offre) is not None,(g,tuile)
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(etat,g,{**offre,'cout':tuple(cout)}) is not None:
+            indus.append((g,tuile,i))
+        assert etat==avant,(g,tuile,i)
+assert not indus,('V82 coûts indus',indus)
+print('V82 : cinq pouvoirs gratuits, vingt refus de coûts et immutabilité.')
+
+
+# V84 : échange Ambas (base p.20) et anneau Moweyds (extension p.13).
+# Les effets sur la carte ne sont ni une construction ni une récompense immédiate.
+falsifications = []
+for race, famille in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
+    etat,j = position(race)
+    etat['board']['config']['lostFleet']=True
+    j.update(gold=15,ore=6,knowledge=4,qic=4,power=[0,5,0,0],hasUsedPiAction=0)
+    offres = {}
+    analyze(etat,offres,ignorer_alliances=True)
+    offre = next(e for (g,_),e in offres.items() if g==famille and not e['incomplet'])
+    avant=deepcopy(etat)
+    suite,trace=appliquer(etat,famille,offre,indice_paiement=0)
+    assert not trace
+    assert suite['players']['1']['score']==j['score']
+    assert suite['players']['1']['power']==j['power']
+    assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
+    for champ, valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
+                          ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+        if appliquer(etat,famille,{**offre,champ:valeur},indice_paiement=0) is not None:
+            falsifications.append((famille,champ))
+        assert etat==avant
+assert not falsifications, ('V84 effets illicites', falsifications)
+print('V84 : deux pouvoirs sans gain direct, douze effets falsifiés rejetés, immutabilité.')
