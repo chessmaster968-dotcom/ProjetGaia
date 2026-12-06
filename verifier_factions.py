@@ -617,3 +617,30 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V86 : une station Ivits n'est pas une structure (base p.20).
+# Elle peut coûter des QIC de portée, mais ne déclenche pas de charge adverse.
+etat,j=position(8)
+etat['board']['config']['lostFleet']=True
+j.update(gold=15,ore=6,knowledge=4,qic=4,power=[0,5,0,0],techs=[],hasUsedPiAction=0)
+j['research'][2]=0
+offres={}
+analyze(etat,offres,ignorer_alliances=True)
+offre=next(e for (g,_),e in offres.items() if g=='Institut Ivits'
+           and e['cout']==(0,0,0,1,0,0,0) and not e['incomplet'])
+avant=deepcopy(etat)
+assert not offre['pv'] and not offre['gains'] and not offre['offres']
+suite,trace=appliquer(etat,'Institut Ivits',offre,indice_paiement=0)
+assert suite['players']['1']['qic']==j['qic']-1 and not trace
+assert suite['players']['1']['score']==j['score']
+assert suite['players']['1']['power']==j['power']
+assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
+indus_v86=[]
+for champ,valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
+                     ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+    if appliquer(etat,'Institut Ivits',{**offre,champ:valeur},indice_paiement=0) is not None:
+        indus_v86.append(champ)
+    assert etat==avant
+assert not indus_v86,('V86 effets illicites station Ivits',indus_v86)
+print('V86 : station avec portée payante, six effets illicites refusés, immutabilité.')
