@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Extension p. 2/13 : aucune tuile de bricolage ne donne de recherche ou de technologie.
+    if groupe=='Bricolage' and (coup['piste'] or coup['tech'] or coup['cover']):
+        return False
     # Base p. 20 : la pose de station ne comporte ni construction ni recherche.
     if groupe=='Institut Ivits' and (coup['construction'] or coup['piste']):
         return False
