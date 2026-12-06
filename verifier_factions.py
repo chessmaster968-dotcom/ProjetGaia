@@ -617,3 +617,29 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V96, extension p. 2 et 13 : une tuile de bricolage ne fournit
+# jamais de progression de recherche ni de technologie.
+from objectifs import technologies
+acceptes=[]
+for tuile in range(1,7):
+    d,p=position(15)
+    p.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8,power=[4,4,0,0])
+    d['board']['roundNum']=2 if tuile<=3 else 4
+    p['remainingTinkerTokens']=[t for t in range(1,7) if t!=tuile]
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Bricolage' and not e['incomplet'])
+    avant=deepcopy(d)
+    assert appliquer(d,'Bricolage',e) is not None,tuile
+    piste=next(i for i in range(1,7) if p['research'][i]<4)
+    t,c,tracks=next((t,c,tracks) for t,c,tracks in technologies(d,'1')[0] if not c and tracks)
+    mutations={'recherche':{'piste':piste},
+               'technologie':{'tech':t,'cover':c,'piste':next(iter(tracks))}}
+    for nom,modif in mutations.items():
+        if appliquer(d,'Bricolage',{**e,**modif}) is not None:
+            acceptes.append((tuile,nom))
+        assert d==avant,tuile
+assert not acceptes, ('V96 bricolage, effets cumules acceptes',acceptes)
+print('V96 : six offres nominales, douze cumuls recherche/technologie refuses, immutabilite.')
