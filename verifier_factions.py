@@ -617,3 +617,25 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V82 : extension p.13, anneau et actions de gain de bricolage sans coût.
+indus=[]
+for race,g,tuile in [(17,'Institut Moweyds',0)]+[(15,'Bricolage',t) for t in (2,3,5,6)]:
+    etat,j=position(race)
+    j.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=10,ore=6,knowledge=4,qic=4,power=[4,4,0,0])
+    j['buildings']['9']=0
+    etat['board']['config']['lostFleet']=True
+    etat['board']['roundNum']=2 if tuile<=3 else 4
+    choix={}
+    analyze(etat,choix,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in choix.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(etat,g,offre) is not None,(g,tuile)
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(etat,g,{**offre,'cout':tuple(cout)}) is not None:
+            indus.append((g,tuile,i))
+        assert etat==avant,(g,tuile,i)
+assert not indus,('V82 coûts indus',indus)
+print('V82 : cinq pouvoirs gratuits, vingt refus de coûts et immutabilité.')
