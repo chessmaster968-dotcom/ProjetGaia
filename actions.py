@@ -39,6 +39,10 @@ def identifiant(groupe, e):
     if not (e['alliance'] or e['construction']):
         # Les actions de récompense peuvent proposer plusieurs conversions ou gains.
         parametres.extend([e['gains'],e['jetons_i'],e['jetons_iii'],e['pierre_gaia']])
+    # Identité des sous-choix : ne pas confondre deux tuiles ou états de bols légaux.
+    if groupe in ('Charge passive','Revenus','Phase Gaia') or (groupe=='Bricolage' and e['action'] is None):
+        parametres.extend([e.get('tuile_bricolage'),e['pv'],
+                           [(b.gaia,b.i,b.ii,b.iii,b.pierre) for b in sorted(e['bols'])]])
     return sha256(json.dumps(parametres,sort_keys=True).encode()).hexdigest()[:32]
 
 
