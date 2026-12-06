@@ -28,8 +28,8 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
-    # Base p.20 / extension p.13 : déplacement et anneau seuls, sans gain immédiat.
-    if groupe in ('Institut Ambas','Institut Moweyds') and any(coup.get(champ) for champ in (
+    # Base p.20 / extension p.13 : déplacement, anneau et station sans gain immédiat.
+    if groupe in ('Institut Ambas','Institut Moweyds','Institut Ivits') and any(coup.get(champ) for champ in (
             'pv','gains','charge','jetons_i','jetons_iii','offres')):
         return False
     # Base p.20-21 : échange Ambas et progression Bescods sans paiement.
