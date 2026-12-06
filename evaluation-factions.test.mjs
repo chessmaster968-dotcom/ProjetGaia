@@ -32,3 +32,12 @@ test('jeu de base : concurrence inconnue neutre et alliances seules',()=>{
  assert.equal(row.criteria.concurrence.score,5);
  assert.match(row.criteria.flotte.reason,/alliances seules/);
 });
+
+// Export 16 : projection minimale anonymisée, sans identifiants ni noms de joueurs.
+test('export 16 : classement et six notes sur une configuration réelle',()=>{
+ const map={};for(const [q,r,planetType,tileNum] of [[0,2,4,3],[0,4,7,2],[0,6,9,2],[0,-2,9,3],[1,0,7,3],[1,2,17,133],[1,4,4,2],[1,-4,8,16],[2,2,4,1],[2,4,12,215],[2,-1,6,3],[2,-4,9,16],[2,-6,1,16],[2,-7,9,16],[2,-3,15,131],[2,-8,11,214],[3,1,5,1],[3,-5,4,16],[3,-2,1,10],[3,-1,11,136],[4,3,2,1],[4,-2,2,10],[4,-4,4,10],[4,-7,5,9],[4,-6,11,135],[5,0,1,1],[5,2,3,1],[5,-8,6,9],[5,-10,3,9],[6,0,9,1],[6,-4,8,10],[6,-6,9,10],[6,-2,18,134],[7,0,11,213],[7,-6,9,10],[7,-9,8,9],[7,-11,9,9],[7,-7,9,212],[8,-11,7,9],[8,-1,3,15],[8,-3,8,15],[8,-8,12,212],[9,-5,7,15],[9,-6,11,211],[11,-4,2,15],[11,-5,9,15],[-2,3,12,137],[-2,4,3,2],[-2,6,5,2],[-2,7,2,2],[-2,-4,12,218],[-1,0,8,3],[-1,2,1,3],[-1,3,6,2],[-6,2,12,216],[-6,4,2,4],[-6,6,7,4],[-6,-1,9,17],[-5,0,8,17],[-5,5,3,4],[-4,1,6,17],[-4,3,5,4],[-4,7,11,217],[-4,-2,8,17],[-3,1,16,132],[-3,2,1,4],[-3,-1,5,17],[-7,4,6,4]]){(map[q]??={})[r]={q,r,planetType,tileNum,buildings:[]}}
+ const setup={gamestate:{name:'stateSetupDraft'},players:{a:{raceId:0},b:{raceId:0},c:{raceId:0}},map,board:{roundNum:0,config:{lostFleet:1},draftRaces:[17,2,14],roundBonus:[0,10,2,12,11,8,1],endGameBonus:[9,8],techs:[5,2,3,7,9,1,6,8,4],advTechs:[13,14,31,20,19,35,22],availFedTokens:[0,3,3,3,2,3,3,0],lostFleet:{MTTerraBoard:[5,7,2,4,1,3,6],ships:[{type:18,availFedTokenId:17,availArtifacts:[10,11,1,0]},{type:15,availFedTokenId:10,availTech:41},{type:16,availFedTokenId:14,availTech:42},{type:17,availFedTokenId:11,availTech:40}]}}};
+ const result=compareSetup(setup);assert.deepEqual(result.rows.map(r=>Object.values(r.criteria).map(v=>v.score)),[[9.5,6,4,5.5,4.8,6.8],[8,6,5,6.5,6.8,8],[9.5,7,5,9.5,4.8,7]]);
+ assert.deepEqual([...result.rows].sort((a,b)=>b.total-a.total).map(r=>r.id),[14,2,17]);
+ assert.ok(result.rows.every(r=>r.coverage===100));
+});
