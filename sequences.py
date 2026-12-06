@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p. 21 : progression de faction, sans acquisition de technologie.
+    if groupe in ('Institut Firaks','Bescods') and (coup['tech'] or coup['cover']):
+        return False
     # Base p.20 / extension p.13 : déplacement, anneau et station sans gain immédiat.
     if groupe in ('Institut Ambas','Institut Moweyds','Institut Ivits') and any(coup.get(champ) for champ in (
             'pv','gains','charge','jetons_i','jetons_iii','offres')):
