@@ -81,6 +81,7 @@
 </div>
 <p id="decision" role="status"></p><p id="brico-protection" role="status" hidden style="font-weight:bold;color:#d49b32"></p>
 </section>
+<section id="faction-comparison-panel" hidden style="margin-top:18px"><h2>Choix des factions</h2><p id="faction-comparison-status" role="status"></p><p>Notes indicatives sur 10, sans simulation de partie. L’enchère est un budget stratégique, pas une prévision de PV.</p><div style="overflow:auto"><table id="faction-comparison-table" style="width:100%;min-width:560px"></table></div></section>
 <div id="witness">
 <div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
@@ -1023,6 +1024,7 @@ let minuteriePlans;
 function arreterPlans(message){clearTimeout(minuteriePlans);worker?.terminate();byId('stop-plans').hidden=true;byId('sequences-status').textContent=message+' · Résultats déjà calculés conservés.';}
 byId('stop-plans').onclick=()=>arreterPlans('Anticipation interrompue');
 function resetImport(){
+ byId('faction-comparison-panel').hidden=true;byId('faction-comparison-table').replaceChildren();byId('faction-comparison-status').textContent='';
  clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;
  importActuel=undefined;
  protectionBricolage=0;byId('brico-protection').hidden=true;
@@ -1037,6 +1039,25 @@ byId('import').onchange=async e=>{
  byId('bga-status').textContent='';
  await analyserImport(file);
 };
+function afficherComparatifFactions(d){
+ const labels={geographie:'Cartographie et terraformation',economie:'Développement économique',objectifs:'Objectifs',recherche:'Technologies et recherche',concurrence:'Concurrence adverse',flotte:'Flotte perdue et alliances'};
+ const table=byId('faction-comparison-table');table.replaceChildren();
+ const complete=d.rows.length>0&&d.rows.every(r=>r.total!==null);
+ const ranked=complete?[...d.rows].sort((a,b)=>b.total-a.total):d.rows;
+ function cell(tr,tag,label,detail){
+  const el=document.createElement(tag);el.style.cssText='text-align:left;vertical-align:top;padding:12px;min-width:120px';
+  const strong=document.createElement('strong');strong.textContent=label;el.append(strong);
+  if(detail){const small=document.createElement('small');small.style.cssText='display:block;line-height:1.45;margin-top:5px;font-weight:normal';small.textContent=detail;el.append(small)}
+  tr.append(el);
+ }
+ const head=table.createTHead().insertRow();cell(head,'th','Critère');cell(head,'th','Poids');for(const r of ranked)cell(head,'th',r.name);
+ const body=table.createTBody();
+ for(const [k,w] of Object.entries(d.weights)){const tr=body.insertRow();cell(tr,'th',labels[k]);cell(tr,'td',w+' %');for(const r of ranked){const v=r.criteria[k];cell(tr,'td',v.score===null?'—':v.score.toFixed(1)+' / 10',v.reason)}}
+ const total=body.insertRow();cell(total,'th','Total pondéré');cell(total,'td','100 %');for(const r of ranked)cell(total,'td',complete?r.total.toFixed(2)+' / 10':'—','Couverture : '+r.coverage+' %');
+ if(d.bid){const bid=body.insertRow();cell(bid,'th','Enchère maximale conseillée',d.bid.factionId===null?d.bid.reason:undefined);cell(bid,'td','PV');for(const r of ranked)cell(bid,'td',r.id===d.bid.factionId?d.bid.maxPV+' PV':'—',r.id===d.bid.factionId?d.bid.reason:undefined);}
+ byId('faction-comparison-status').textContent=complete?'Classement indicatif':'Évaluation incomplète — classement global indisponible';
+ byId('faction-comparison-panel').hidden=false;
+}
 async function analyserImport(file){
  resetImport();const current=version;
  importActuel=file;
@@ -1052,6 +1073,15 @@ async function analyserImport(file){
   sourceTestPosition=source;actualiserBoutonTest();
   const definition=d.gamestates?.[state.id];
   if(!state.name && definition?.name)state.name=definition.name;
+  if(Number(d.board.roundNum)===0&&['stateSetupChooseRace','stateSetupDraft','stateSetupAddDraft','stateSetupBanRace'].includes(state.name)){
+   status.textContent='Choix des factions — Analyse stratégique…';
+   const {compareSetup}=await import('./evaluation-factions.mjs?v=1');
+   if(current!==version)return;
+   const comparison=compareSetup(d);
+   afficherComparatifFactions(comparison);
+   status.textContent='Choix des factions — '+comparison.rows.length+' factions analysées.';
+   return;
+  }
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
   const header=['V176',player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
