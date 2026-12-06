@@ -77,6 +77,8 @@ def noter_planete_perdue(position, details):
 
     pid = str(position['gamestate']['active_player'])
     def meilleure_alliance(etat, valeur):
+        # Hypothèse d'un prochain tour normal, pas d'une alliance durant le placement.
+        etat = {**etat,'gamestate':{**etat['gamestate'],'name':'statePlayerTurn'}}
         choix = {}
         analyze(etat, choix, alliances_seules=True)
         gain, suite = 0, None
