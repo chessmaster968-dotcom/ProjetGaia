@@ -617,3 +617,26 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V88 — base p. 21 : avancer en recherche n'est pas gagner une technologie.
+from objectifs import technologies
+for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+    d,p=position(race)
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8)
+    d['board']['config']['lostFleet']=True
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    tuiles=technologies(d,'1')[0]
+    offre,tuile=next((e,t) for (g,_),e in offres.items() if g==groupe and e['piste'] and not e['incomplet']
+                     for t,c,tracks in tuiles if c is None and e['piste'] in tracks and t!=40)
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players']['1']['techs']==[]
+    assert nominal[0]['players']['1']['research'][offre['piste']]==1
+    assert appliquer(d,groupe,{**offre,'tech':tuile},indice_paiement=0) is None, ('V88 technologie non autorisée',groupe,tuile)
+    assert d==avant
+print('V88 : deux progressions de faction sans acquisition de technologie, immutabilité.')
