@@ -17,6 +17,13 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+# Extension p. 2/13 : les quatre tuiles de gain direct, partagées par génération et rejeu.
+RECOMPENSES_BRICOLAGE = {
+    2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
+    5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
+}
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']
@@ -91,6 +98,21 @@ def structure_power(p, h, b):
     return base+2*int(bool(b.get('hasRing')))
 
 VOISINS=((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
+
+
+def offres_charge_passive(joueurs,pid,cible,cases,distance):
+    """Base p.17 : portée 2, maximum d'une structure par adversaire."""
+    offres={}
+    for case in cases:
+        if distance(cible,case)>2:
+            continue
+        for piece in case['buildings']:
+            autre=str(piece['playerId'])
+            if autre==pid or autre not in joueurs or piece['buildingId']<4:
+                continue
+            valeur=structure_power(joueurs[autre],case,piece)
+            offres[autre]=max(valeur,offres.get(autre,0))
+    return offres
 
 
 def etendre_alliance(carte,coord,pid):

@@ -16,6 +16,7 @@ lab = next(h for h in cases if h['planetType'] == 1 and not h['buildings'])
 lab['buildings'].append({'playerId':pid, 'buildingId':6, 'isPartOfFed':0})
 d['board']['availBoosters'] = list(range(1, 15))
 d['gamestate']['name'] = 'stateSetupChooseBooster'
+p['boosterId']=0  # État de choix initial, et non le booster du témoin de tour.
 choix = analyze(d)['Booster initial']
 assert len(choix) == 14 and all('revenu :' in label for label,_,_ in choix)
 d['gamestate']['name'] = 'statePlayerTurn'
@@ -273,3 +274,85 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+# V77 : choix obligatoire de la tuile au début de la manche (extension p.13),
+# distinct de l'action de l'institut et sans perdre un ordre légal de revenu.
+from sequences import appliquer
+from puissance import Bols, revenus
+for phase in ('stateIncome','stateIncomeChoice'):
+    etat=deepcopy(initial)
+    etat['gamestate'].update(name=phase,args=[[1],[1]])
+    joueur=etat['players'][jbr]
+    joueur.update(power=[0,0,1,0],race5brainstonePos=-1,hasUsedPiAction=0)
+    avant=deepcopy(etat)
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    offres=[e for (g,l),e in effets.items() if g=='Bricolage']
+    attendus={(t,b) for t in (1,2,3) for b in revenus(Bols.joueur(joueur),[1],[1])}
+    assert offres and all(e['action'] is None and e.get('tuile_bricolage') in (1,2,3)
+                          and len(e['bols'])==1 for e in offres), 'V77 identité choix bricolage'
+    assert {(e['tuile_bricolage'],e['bols'][0]) for e in offres}==attendus
+    from actions import identifiant
+    assert len({identifiant('Bricolage',e) for e in offres})==len(attendus), 'V77 identifiants bricolage confondus'
+    for e in offres:
+        resultat=appliquer(etat,'Bricolage',e)
+        assert resultat is not None, 'V77 choix bricolage non rejouable'
+        suite,_=resultat
+        apres=suite['players'][jbr]
+        assert apres['activeTinkerTokenId']==e['tuile_bricolage']
+        assert e['tuile_bricolage'] not in apres['remainingTinkerTokens']
+        assert Bols.joueur(apres)==e['bols'][0]
+        assert not apres['hasUsedPiAction'] and suite['board']==etat['board']
+        assert appliquer(suite,'Bricolage',e) is None
+        assert appliquer(etat,'Bricolage',{**e,'tuile_bricolage':6}) is None
+        assert etat==avant
+print('V77 : choix bricolage, ordres des revenus, consommation, refus et immutabilité.')
+
+# Sans données de revenus, aucune perception inventée ; choix seul et unique.
+etat=deepcopy(initial)
+etat.pop('income',None)
+etat['gamestate'].update(name='stateIncomeChoice',args=[])
+avant=deepcopy(etat)
+effets={}
+analyze(etat,effets,ignorer_alliances=True)
+offres=[e for (g,l),e in effets.items() if g=='Bricolage']
+assert len(offres)==3 and all(not e['bols'] for e in offres)
+e=offres[0]
+suite,_=appliquer(etat,'Bricolage',e)
+assert suite['players'][jbr]['activeTinkerTokenId']==e['tuile_bricolage']
+assert suite['players'][jbr]['power']==etat['players'][jbr]['power']
+assert suite['gamestate']==etat['gamestate']
+assert appliquer(suite,'Bricolage',e) is None and etat==avant
+print('V77 : choix seul si lots de revenus absents.')
+
+# V78 témoin : choix initial de booster, sans passage ni revenu immédiat (base p.7).
+setup=json.loads(Path(__file__).with_name('coup61.json').read_text())
+acteur=setup['gamestate']['active_player']
+setup['players'][acteur].update(boosterId=0,hasPassed=0)
+setup['board']['availBoosters']=[1,2,3]
+setup['gamestate'].update(name='stateSetupChooseBooster',args=[])
+offres={}
+analyze(setup,offres,ignorer_alliances=True)
+avant=deepcopy(setup)
+e=next(e for (g,_),e in offres.items() if g=='Booster initial')
+res=appliquer(setup,'Booster initial',e)
+assert res is not None, 'V78 booster initial non rejouable'
+suite,_=res
+assert suite['players'][acteur]['boosterId']==e['booster_suivant']
+assert e['booster_suivant'] not in suite['board']['availBoosters']
+assert suite['players'][acteur]['score']==setup['players'][acteur]['score']
+assert setup==avant
+
+# V78 complément : choix disponible, aucune perception avant le revenu.
+for e in offres.values():
+    avant=deepcopy(setup)
+    suite,_=appliquer(setup,'Booster initial',e)
+    j=suite['players'][acteur]; p=setup['players'][acteur]
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','power','score','hasPassed'))
+    assert suite.get('passOrder')==setup.get('passOrder') and suite.get('income')==setup.get('income')
+    assert appliquer(suite,'Booster initial',e) is None
+    assert appliquer(setup,'Booster initial',{**e,'booster_suivant':14}) is None
+    assert setup==avant
+    occupe=deepcopy(setup); occupe['players'][acteur]['boosterId']=2
+    assert not analyze(occupe).get('Booster initial') and appliquer(occupe,'Booster initial',e) is None
+print('V78 : boosters initiaux, stock, consommation, absence de revenu et immutabilité.')
