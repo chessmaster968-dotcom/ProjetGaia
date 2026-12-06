@@ -273,3 +273,43 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+
+# V106 : base p. 16, actions 8/9. Passer termine le tour et n'est
+# pas un effet cumulable avec une progression principale.
+acceptes_v106=[]
+for manche_v106 in (3,6):
+    etat_v106=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v106=str(etat_v106['gamestate']['active_player'])
+    joueur_v106=etat_v106['players'][pid_v106]
+    etat_v106['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v106['board'].update(roundNum=manche_v106,availBoosters=[3,9,13])
+    joueur_v106.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                       gold=20,ore=10,knowledge=8,qic=8)
+    offres_v106={}
+    analyze(etat_v106,offres_v106,ignorer_alliances=True)
+    passer_v106=next(e for (g,_),e in offres_v106.items() if g=='Passer')
+    recherche_v106=next(e for (g,_),e in offres_v106.items() if g=='Recherche' and e['piste']==6)
+    avant_v106=deepcopy(etat_v106)
+    nominal_pass=appliquer(etat_v106,'Passer',passer_v106,indice_paiement=0)
+    nominal_rech=appliquer(etat_v106,'Recherche',recherche_v106,indice_paiement=0)
+    assert nominal_pass is not None and nominal_pass[0]['players'][pid_v106]['hasPassed'],manche_v106
+    assert nominal_rech is not None and not nominal_rech[0]['players'][pid_v106]['hasPassed'],manche_v106
+    assert nominal_rech[0]['players'][pid_v106]['research'][6]==1
+    falsifications_v106=(
+        ('Recherche',{**recherche_v106,'passe':True,'booster_suivant':passer_v106['booster_suivant']},'cumul recherche/passage'),
+        ('Passer',{**passer_v106,'passe':False},'passage absent'),
+        ('Passer',{**passer_v106,'piste':6},'recherche gratuite pendant passage'),
+    )
+    for groupe_v106,faux_v106,nom_v106 in falsifications_v106:
+        resultat_v106=appliquer(etat_v106,groupe_v106,faux_v106,indice_paiement=0)
+        if resultat_v106 is not None:
+            apres_v106=resultat_v106[0]['players'][pid_v106]
+            if nom_v106=='passage absent':
+                assert not apres_v106['hasPassed']
+            else:
+                assert apres_v106['hasPassed'] and apres_v106['research'][6]==1
+            acceptes_v106.append((manche_v106,nom_v106))
+        assert etat_v106==avant_v106
+assert not acceptes_v106,('V106 passage et progression non exclusifs',acceptes_v106)
+print('V106 : quatre transitions nominales, six refus passage/recherche, immutabilite.')
