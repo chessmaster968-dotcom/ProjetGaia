@@ -75,11 +75,31 @@ export function compareSetup(d){
   nearby.sort((a,b)=>b.cheap-a.cheap);
   const best=nearby[0], scoredCost=id<=14||id===16||id===18||expensive!==null;
   const geo=scoredCost?mark(homes.length+1.5*(best?.cheap??0),homes.length+' sites natals libres ; '+(best?.cheap??0)+' planètes ordinaires à 0–1 étape dans un rayon de 2 du meilleur site'+(best?' '+hex(best.h):'')+'. Rayon indicatif, pas une portée légale.'+(expensive?' Types à 3 étapes : '+expensive.join(', ')+'.':'')):unknown(homes.length+' sites natals ; coût spécial du plateau à vérifier.');
-  const rivals=result.rows.filter(x=>x.id!==id);
-  const contested=homes.filter(h=>rivals.some(r=>cells.some(c=>c.planetType===HOME[r.id]&&distance(h,c)<=2))).length;
-  const competition=rivals.length&&homes.length?mark(10-6*contested/homes.length,contested+'/'+homes.length+' sites natals à proximité d’une planète natale d’une faction candidate. Proximité = interaction potentielle, pas blocage certain.'):unknown('Concurrence non déterminable.');
-  const ds=homes.flatMap(h=>ships.map(s=>distance(h,s)));
-  const fleet=result.fleet&&ds.length?mark(10-1.5*Math.max(0,Math.min(...ds)-1),'Vaisseau le plus proche à '+Math.min(...ds)+' case(s) d’un site natal ; artefacts et alliances non évalués.'):unknown('Pas de distance exploitable vers un vaisseau.');
+  // Draft : les autres factions sont les rivales certaines. Choix ordinaire :
+  // seules les factions déjà attribuées sont certaines ; ne pas assimiler 17 options à 17 joueurs.
+  const rivals=result.phase==='stateSetupDraft'?result.rows.filter(x=>x.id!==id).map(x=>x.id):Object.values(d.players??{}).map(p=>p.raceId).filter(x=>x>0&&x!==id);
+  const rivalHomes=cells.filter(c=>rivals.some(r=>HOME[r]===c.planetType));
+  const overlapping=homes.filter(h=>rivalHomes.some(c=>c!==h&&distance(h,c)<=2)).length;
+  const sharedTargets=ordinary.filter(p=>cost(p)!==null&&cost(p)<=1&&homes.some(h=>distance(h,p)<=2)&&rivalHomes.some(h=>distance(h,p)<=2)).length;
+  const interaction=homes.length?overlapping/homes.length:0;
+  const competition=!homes.length?unknown('Aucun site natal libre.'):mark(rivals.length?(id===2?5+3*interaction:8-3*interaction-Math.min(2,sharedTargets*.4)):5,
+    rivals.length?overlapping+'/'+homes.length+' sites natals proches des couleurs rivales ; '+sharedTargets+' cibles ordinaires bon marché proches des deux camps. '+(id===2?'Proximité favorable à la cohabitation.':'Proximité à la fois source de charge et risque de concurrence.'): 'Rivaux non attribués : note neutre, sans présumer leur choix.');
+  const compact=homes.length?Math.max(...homes.map(h=>ordinary.filter(p=>distance(h,p)<=2&&p!==h&&cost(p)!==null&&cost(p)<=2).length)):0;
+  const allianceBonus=([3,8,12,17].includes(id)?1:0);
+  const commonTokens=(b.availFedTokens??[]).filter((n,i)=>i>0&&n>0).length;
+  const alliance=clamp(4+Math.min(3,compact*.5)+allianceBonus+(commonTokens>0?.5:0));
+  const shipData=b.lostFleet?.ships??[];
+  const options=ships.map(h=>({h,dist:homes.length?Math.min(...homes.map(c=>distance(h,c))):Infinity,reward:shipData.find(x=>x.type===h.planetType)})).filter(x=>Number.isFinite(x.dist));
+  options.sort((a,b)=>a.dist-b.dist);
+  const nearest=options[0];
+  const twilight=options.find(x=>x.h.planetType===18);
+  const arts=(twilight?.reward?.availArtifacts??[]).filter(Boolean);
+  const artLabels={1:'mine virtuelle astéroïde',2:'mine virtuelle proto',8:'3 connaissances + 1 QIC (ou minerai Gleens)',9:'3 crédits + 3 minerais',10:'5 crédits + 2 minerais',11:'réactivation d’une alliance'};
+  const relevant=arts.filter(a=>a===11?[3,8,12,17].includes(id):a===8?[1,9,11,12,13,14,18].includes(id):[1,2].includes(a)?[9,15,16,17,18].includes(id):false);
+  const access=nearest?clamp(9-1.5*Math.max(0,nearest.dist-1)+(nearest.reward?.availFedTokenId ? .5 : 0)):null;
+  const artBonus=twilight&&twilight.dist<=4&&relevant.length ? .5 : 0;
+  const fleetReason='Potentiel local : '+compact+' cibles ordinaires à ≤2 étapes dans un rayon de 2 ; '+commonTokens+' types de tuiles Alliance communs disponibles.'+(allianceBonus?' Pouvoir favorable aux alliances.':'');
+  const fleet=result.fleet?(nearest?mark((alliance+access)/2+artBonus,fleetReason+' Vaisseau le plus proche : '+nearest.dist+' case(s). '+(arts.length?'Crépuscule : '+arts.map(a=>artLabels[a]??('artefact '+a)).join(', ')+'. ':'')+(artBonus?'Synergie d’artefact indicative. ':'')+' Accès et formation non simulés.'):unknown(fleetReason+' Vaisseaux non localisés.')):mark(alliance,fleetReason+' Jeu de base : alliances seules.');
   const matchedRounds=t?rounds.flatMap((x,i)=>t.round.includes(x)?['M'+(i+1)+' '+roundLabels[x]]:[]):[], matchedFinals=t?finals.filter(x=>t.final.includes(x)).map(x=>finalLabels[x]):[]; const hits=matchedRounds.length,end=matchedFinals.length;
   const advanced=b.advTechs??[];
   const techLabels={13:'mines',15:'secteurs',16:'Gaia',17:'alliances',18:'comptoirs',19:'alliances au passage',20:'laboratoires au passage',21:'types au passage',22:'recherche',23:'mines',24:'comptoirs',30:'instituts/ académies',31:'secteurs lointains',32:'secteurs lointains au passage',33:'astéroïdes au passage',34:'terraformation',35:'actions QIC'};
