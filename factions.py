@@ -17,6 +17,13 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+# Extension p. 2/13 : les quatre tuiles de gain direct, partagées par génération et rejeu.
+RECOMPENSES_BRICOLAGE = {
+    2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
+    5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
+}
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']
