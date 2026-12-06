@@ -25,6 +25,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Extension p. 13 : l'anneau et les tuiles de gain n'ont aucun coût.
+    if groupe=='Institut Moweyds' or (groupe=='Bricolage' and not coup['construction']):
+        return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
