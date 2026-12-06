@@ -617,3 +617,29 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V98 — base p.20 / extension p.13 : les trois actions personnelles
+# n'autorisent aucune acquisition de technologie, même sans recherche.
+from objectifs import technologies
+acceptes_v98=[]
+for race,groupe in ((6,'Institut Ambas'),(8,'Institut Ivits'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,gold=20,ore=10,knowledge=8,qic=8)
+    p['buildings']['9']=0
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players']['1']['techs']==[],groupe
+    tech=next(t for t,c,tracks in technologies(d,'1')[0] if not c and 0 in tracks and t!=40)
+    resultat=appliquer(d,groupe,{**offre,'tech':tech,'cover':None,'piste':0},indice_paiement=0)
+    if resultat is not None:
+        assert any(t['techId']==tech for t in resultat[0]['players']['1']['techs']),groupe
+        acceptes_v98.append(groupe)
+    assert d==avant,groupe
+assert not acceptes_v98,('V98 acquisitions indues sans recherche',acceptes_v98)
+print('V98 : trois actions nominales, trois acquisitions indues refusées, immutabilité.')
