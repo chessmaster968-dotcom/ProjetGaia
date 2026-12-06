@@ -1,7 +1,7 @@
 name: Tests choix des factions
 on:
   push:
-    branches: [evaluation-factions]
+    branches: [evaluation-factions, 'fix/import-draft-extension', main]
   workflow_dispatch:
 permissions:
   contents: read
