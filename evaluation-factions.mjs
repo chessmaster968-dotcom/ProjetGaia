@@ -35,10 +35,27 @@ export function compareSetup(d){
  const ships=cells.filter(c=>c.planetType>=15&&c.planetType<=18);
  const finals=b.endGameBonus??[], rounds=(b.roundBonus??[]).slice(1);
  const traits={
- 2:{eco:6,ecoWhy:'Cohabitation après institut : dépend des constructions adverses.',research:6,researchWhy:'Connaissances liées à la cohabitation après institut.',round:[3,2],final:[1,2],why:'Cohabitation favorise les constructions mais ne compte pas comme un nouveau type ou secteur.'},
- 14:{eco:8,ecoWhy:'Conversion des jetons Gaia en technologies avec institut.',research:9,researchWhy:'Technologies supplémentaires via quatre jetons Gaia avec institut.',round:[2,7,8],final:[4],why:'Cycle Gaia et technologies supplémentaires.'},
- 17:{eco:7,ecoWhy:'Anneau de puissance : renforce la valeur des structures, pas un revenu direct.',research:5,researchWhy:'Pas de bonus de recherche attribué à ce stade.',round:[12,11],final:[9,8],why:'Anneau utile aux alliances ; coût de terraformation spécifique.'}
+ 1:{eco:7,ecoWhy:'Recyclage de puissance Gaia et conversions avec institut.',research:7,researchWhy:'Conversion Gaia en connaissances possible.',round:[2,7,8],final:[4],why:'Cycle Gaia.'},
+ 2:{eco:6,ecoWhy:'Cohabitation dépendante des constructions adverses.',research:6,researchWhy:'Connaissances liées à la cohabitation après institut.',round:[3,2],final:[1],why:'Cohabitation favorise les constructions mais ne compte pas comme un nouveau type, secteur ou bâtiment dans le décompte final des bâtiments.'},
+ 3:{eco:7,ecoWhy:'Troisième mine de départ et conversion minerai en puissance III avec extension.',research:5,researchWhy:'Pas de gain direct de recherche retenu.',round:[3,4],final:[1,2],why:'Troisième mine et seuil d’alliance réduit avec institut.'},
+ 4:{eco:7,ecoWhy:'Colonisation Gaia spécifique ; conversion des QIC limitée avant académie.',research:5,researchWhy:'Pas de gain direct de recherche retenu.',round:[7,8,4],final:[4],why:'Affinité Gaia et tuile Alliance de l’institut.'},
+ 5:{eco:8,ecoWhy:'Pierre-esprit : efficacité des dépenses de puissance.',research:6,researchWhy:'Puissance convertible en ressources dont connaissances.',round:[],final:[],why:'Moteur de puissance polyvalent.'},
+ 6:{eco:6,ecoWhy:'Échange institut-mine : flexibilité de placement.',research:5,researchWhy:'Pas de gain direct de recherche retenu.',round:[4],final:[1,8],why:'Mobilité de l’institut pour alliances et distance.'},
+ 7:{eco:8,ecoWhy:'Conversions payées en crédits avec institut.',research:6,researchWhy:'Conversions de crédits en ressources utiles à la recherche.',round:[],final:[],why:'Économie flexible.'},
+ 8:{eco:7,ecoWhy:'Institut initial et stations spatiales.',research:5,researchWhy:'Pas de gain direct de recherche retenu.',round:[4,11],final:[1,6],why:'Réseau d’alliance extensible et stations.'},
+ 9:{eco:7,ecoWhy:'Connaissances lors de colonisation de nouveaux types après institut.',research:8,researchWhy:'Gain spécifique de connaissances.',round:[12,2],final:[3],why:'Diversification planétaire.'},
+ 10:{eco:6,ecoWhy:'Conversion de gaiaformeurs en QIC, navigation verrouillée avant institut.',research:5,researchWhy:'Restriction initiale de navigation.',round:[],final:[],why:'QIC et gaiaformeurs, contraintes de portée.'},
+ 11:{eco:7,ecoWhy:'Rétrogradation laboratoire en comptoir.',research:8,researchWhy:'Progression de recherche par rétrogradation.',round:[2,5,6,13],final:[],why:'Cycle comptoir–laboratoire.'},
+ 12:{eco:6,ecoWhy:'Arbre de construction spécifique.',research:8,researchWhy:'Progression sur une piste au niveau le plus bas.',round:[2,4],final:[1],why:'Puissance accrue sur planète natale avec institut.'},
+ 13:{eco:8,ecoWhy:'Valeur de dépense doublée des jetons avec institut.',research:8,researchWhy:'Conversion jeton III en connaissance.',round:[2],final:[],why:'Moteur puissance et recherche.'},
+ 14:{eco:7,ecoWhy:'Valorisation des jetons Gaia avec institut.',research:9,researchWhy:'Technologies supplémentaires via quatre jetons Gaia avec institut.',round:[2],final:[],why:'Recherche et accès aux technologies.'},
+ 15:{eco:7,ecoWhy:'Tuiles de bricolage et terraformation spécifique.',research:6,researchWhy:'Actions de bricolage selon les tuiles.',round:[1],final:[],why:'Coût de terraformation spécifique.'},
+ 16:{eco:7,ecoWhy:'Prime du premier établissement dans un secteur avec institut.',research:5,researchWhy:'Pas de gain direct de recherche retenu.',round:[11],final:[5,9],why:'Expansion dans les secteurs.'},
+ 17:{eco:6,ecoWhy:'Anneau de puissance : renforce la valeur des structures, pas un revenu direct.',research:5,researchWhy:'Pas de bonus de recherche attribué à ce stade.',round:[4],final:[1],why:'Anneau utile aux alliances.'},
+ 18:{eco:7,ecoWhy:'Action spéciale de construction ; terraformation à deux étapes sur les planètes ordinaires.',research:7,researchWhy:'Technologie lors de la construction de l’institut.',round:[3,10],final:[2],why:'Construction spéciale et développement de structures.'}
  };
+ const roundLabels=['','Terraformation','Recherche','Mines','Alliances','Comptoirs','Comptoirs','Mines Gaia','Mines Gaia','Académie/institut','Académie/institut','Nouveaux secteurs','Nouveaux types','Laboratoires'];
+ const finalLabels=['','Bâtiments en alliance','Bâtiments','Types de planètes','Planètes Gaia','Secteurs ordinaires','Satellites/stations','Astéroïdes','Distance institut–académie','Secteurs lointains'];
  const candidates=result.rows.map(row=>{
   const id=row.id, home=HOME[id], t=traits[id];
   const homes=cells.filter(c=>c.planetType===home&&!c.buildings?.length);
@@ -53,8 +70,8 @@ export function compareSetup(d){
   const competition=rivals.length&&homes.length?mark(10-6*contested/homes.length,contested+'/'+homes.length+' sites natals à proximité d’une planète natale d’une faction candidate. Proximité = interaction potentielle, pas blocage certain.'):unknown('Concurrence non déterminable.');
   const ds=homes.flatMap(h=>ships.map(s=>distance(h,s)));
   const fleet=result.fleet&&ds.length?mark(10-1.5*Math.max(0,Math.min(...ds)-1),'Vaisseau le plus proche à '+Math.min(...ds)+' case(s) d’un site natal ; artefacts et alliances non évalués.'):unknown('Pas de distance exploitable vers un vaisseau.');
-  const hits=t?rounds.filter(x=>t.round.includes(x)).length:0, end=t?finals.filter(x=>t.final.includes(x)).length:0;
-  const criteria={geographie:geo,economie:t?mark(t.eco,t.ecoWhy+' Note experte provisoire.'):unknown('Profil économique à documenter.'),objectifs:t?mark(4+hits+2*end,hits+' bonus de manche et '+end+' objectif(s) final(aux) identifiés comme favorables (heuristique). '+t.why):unknown('Synergies à documenter.'),recherche:t?mark(t.research,t.researchWhy+' Tuiles disponibles non évaluées.'):unknown('Profil recherche à documenter.'),concurrence:competition,flotte:fleet};
+  const matchedRounds=t?rounds.flatMap((x,i)=>t.round.includes(x)?['M'+(i+1)+' '+roundLabels[x]]:[]):[], matchedFinals=t?finals.filter(x=>t.final.includes(x)).map(x=>finalLabels[x]):[]; const hits=matchedRounds.length,end=matchedFinals.length;
+  const criteria={geographie:geo,economie:t?mark(t.eco,t.ecoWhy+' Note experte provisoire.'):unknown('Profil économique à documenter.'),objectifs:t?mark(4+hits+2*end,'Manches favorables : '+(matchedRounds.join(', ')||'aucune synergie directe retenue')+' ; fin : '+(matchedFinals.join(', ')||'aucune synergie directe retenue')+'. '+t.why):unknown('Synergies à documenter.'),recherche:t?mark(t.research,t.researchWhy+' Tuiles disponibles non évaluées.'):unknown('Profil recherche à documenter.'),concurrence:competition,flotte:fleet};
   const known=Object.entries(criteria).filter(([,v])=>v.score!==null);
   const coverage=known.reduce((s,[k])=>s+WEIGHTS[k],0);
   return {...row,criteria,coverage,total:coverage===100?Math.round(known.reduce((s,[k,v])=>s+WEIGHTS[k]*v.score,0))/100:null};
