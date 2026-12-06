@@ -67,8 +67,44 @@ assert j['power']==[0,0,4,0] and sum(j[n] for n in ('gold','qic','ore','knowledg
 assert p['power']==[4,0,0,0]
 # Deux récompenses Itars si chaque acquisition augmente la valeur de l’état.
 p.update(raceId=14,power=[8,0,0,0],techs=[],score=0,research=[0,3,3,3,3,3,3])
-fin=resoudre_gaia(d,pid)
+# Diagnostic de la régression historique : distinguer choix légal et évaluation.
+# Les deux acquisitions sont autorisées, pas obligatoires (base p. 21).
+phase=deepcopy(d)
+phase['gamestate'].update(name='stateGaiaRace14',args=[])
+for numero in range(2):
+    offres={}
+    analyze(phase,offres,ignorer_alliances=True)
+    achats=[e for (g,_),e in offres.items() if g=='Phase Gaia' and e['tech'] and not e['incomplet']]
+    valides=[]
+    for e in achats:
+        res=appliquer(phase,'Phase Gaia',e)
+        if res is not None:
+            valides.append((e,res[0]))
+    print('V79 Itars oracle',numero+1,'offres',len(achats),'rejouables',len(valides),flush=True)
+    assert valides, 'V79 acquisition légale indisponible'
+    e,suite=valides[0]
+    assert suite['players'][pid]['power'][0]==phase['players'][pid]['power'][0]-4
+    phase=suite
+assert len(phase['players'][pid]['techs'])==2 and phase['players'][pid]['power'][0]==0
+assert p['techs']==[] and p['power'][0]==8
+import report
+from unittest.mock import patch
+notes=[]
+evaluation_orig=report.evaluation
+appliquer_orig=report.appliquer
+def tracer_note(etat,joueur):
+    valeur=evaluation_orig(etat,joueur)
+    notes.append((tuple(t['techId'] for t in etat['players'][joueur]['techs']),valeur))
+    return valeur
+def tracer_rejeu(etat,famille,effet):
+    res=appliquer_orig(etat,famille,effet)
+    if res is None:
+        print('V79 Itars rejet auto',famille,effet.get('tech'),effet.get('piste'),flush=True)
+    return res
+with patch.object(report,'evaluation',tracer_note), patch.object(report,'appliquer',tracer_rejeu):
+    fin=resoudre_gaia(d,pid)
 j=fin['players'][pid]
+print('V79 Itars notes automatiques',notes,'choix',j['techs'],'bols',j['power'],flush=True)
 assert len(j['techs'])==2 and j['power'][0]==0 and p['techs']==[]
 d['board']['roundNum']=6
 assert nouvelle_manche(d,[pid]) is None
