@@ -24,6 +24,8 @@ minerai=next(k for k,e in effets.items() if k[0]=='Puissance' and e['action']==2
 academie=next(k for k,e in effets.items() if k[0]=='Académie' and e['construction']==((4,-2),8)
              and e['tech']==3 and e['piste']==2)
 premier,inverse=comparer_selection(position,[minerai,academie])
+print('Diagnostic duel :', [(r.get('note'),len(r.get('mines',[])),r.get('couts'),
+       [t.get('apres',{}).get('qic') for t in r.get('traces',[])],r.get('rivaux')) for r in (premier,inverse)],flush=True)
 assert premier['note']==5.7 and inverse['note']==5.015
 assert [len(r['mines']) for r in (premier,inverse)]==[17,7]
 assert premier['traces'][1]['apres']['qic']==1 and inverse['traces'][1]['apres']['qic']==0

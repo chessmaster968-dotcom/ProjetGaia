@@ -69,6 +69,37 @@ assert p['power']==[4,0,0,0]
 p.update(raceId=14,power=[8,0,0,0],techs=[],score=0,research=[0,3,3,3,3,3,3])
 fin=resoudre_gaia(d,pid)
 j=fin['players'][pid]
+print('Diagnostic Itars : résultat',len(j['techs']),j['power'],[t['techId'] for t in j['techs']],flush=True)
+from evaluation import evaluation
+from puissance import Bols
+from dataclasses import replace
+def diagnostic_itars(etat):
+    # Reconstituer les comparaisons de report.resoudre_gaia sans changer les oracles.
+    for numero in (1,2):
+        joueur=etat['players'][pid]
+        b=Bols.joueur(joueur)
+        def rendre(e):
+            jp=e['players'][pid]; bp=Bols.joueur(jp)
+            return {**e,'players':{**e['players'],pid:replace(bp,gaia=0,i=bp.i+bp.gaia).appliquer(jp)}}
+        if b.gaia<4:
+            break
+        refus=evaluation(rendre(etat),pid)
+        paye=replace(b,gaia=b.gaia-4).appliquer(joueur)
+        phase={**etat,'players':{**etat['players'],pid:paye},
+               'gamestate':{**etat['gamestate'],'active_player':pid,'name':'stateGainTech'}}
+        offres={}; analyze(phase,offres)
+        possibles=[]
+        for (g,l),e in offres.items():
+            res=appliquer(phase,g,e)
+            if res:
+                possibles.append((evaluation(rendre(res[0]),pid),g,l,res[0]))
+        possibles.sort(key=lambda t:-t[0])
+        print('Diagnostic Itars étape',numero,'offres',len(offres),'rejouables',len(possibles),
+              'refus',refus,'meilleurs',[(n,l) for n,g,l,_ in possibles[:4]],flush=True)
+        if not possibles or possibles[0][0]<=refus:
+            break
+        etat=possibles[0][3]
+diagnostic_itars(d)
 assert len(j['techs'])==2 and j['power'][0]==0 and p['techs']==[]
 d['board']['roundNum']=6
 assert nouvelle_manche(d,[pid]) is None
