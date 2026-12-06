@@ -34,7 +34,8 @@ def main():
                 page.locator('#import').set_input_files(dict(name='position.json',mimeType='application/json',buffer=json.dumps(data).encode()))
             panel=page.locator('#faction-comparison-panel')
             table=page.locator('#faction-comparison-table')
-            upload(draft())
+            position=draft();position['gamestate']={'id':77};position['board']['roundNum']='0'
+            upload(position)
             expect(panel).to_be_visible(timeout=15000)
             expect(page.locator('#witness')).to_be_hidden()
             expect(table.locator('thead th')).to_have_text(['Critère','Poids','Itars','Lantides','Moweyds'])

@@ -5,7 +5,7 @@ const HOME=[0,1,1,4,4,5,5,2,2,3,3,6,6,7,7,11,11,12,12];
 export function distance(a,b){const q=a.q-b.q,r=a.r-b.r;return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));}
 export function analyzeSetup(d){
  const phase=d?.gamestate?.name, board=d?.board;
- if(!board || board.roundNum!==0 || !['stateSetupChooseRace','stateSetupDraft','stateSetupAddDraft','stateSetupBanRace'].includes(phase))throw Error('Export hors phase de sélection des factions.');
+ if(!board || Number(board.roundNum)!==0 || !['stateSetupChooseRace','stateSetupDraft','stateSetupAddDraft','stateSetupBanRace'].includes(phase))throw Error('Export hors phase de sélection des factions.');
  const fleet=!!board.config?.lostFleet, max=fleet?18:14;
  const assigned=Object.values(d.players??{}).map(p=>p.raceId).filter(Boolean);
  const banned=new Set(board.bannedRaces??[]);
