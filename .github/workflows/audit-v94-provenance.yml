@@ -1,0 +1,41 @@
+name: Audit V94 - provenance des oracles publics
+on:
+  push:
+    branches: [audit-v94-diagnostic-historique]
+    paths: ['.github/workflows/audit-v94-provenance.yml']
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['3d192b3c91b464d659217bd199e324dd3ec19071','9982a4c57504b049d79bc240fb3f774593aa18ed','bc6a17a3ab2ff337d80a58774f46181b0e36632e']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Préparer moteur immuable et vérifier les témoins publics
+        env:
+          REF: ${{ matrix.version }}
+        run: |
+          git worktree add --detach /tmp/gaia-version "$REF"
+          git -C /tmp/gaia-version rev-parse HEAD
+          for p in coup61.json positions_temoin/briconautes_116.json; do
+            sha256sum "$p" "/tmp/gaia-version/$p"
+            cmp "$p" "/tmp/gaia-version/$p" || echo "Témoin différent : attribution à confirmer"
+          done
+          cp verifier_duel.py verifier_transitions.py /tmp/gaia-version/
+      - name: Duel historique avec assertion d'origine
+        working-directory: /tmp/gaia-version
+        run: timeout 300s python verifier_duel.py
+      - name: Itars historique avec assertion d'origine
+        if: always()
+        working-directory: /tmp/gaia-version
+        run: timeout 300s python verifier_transitions.py
