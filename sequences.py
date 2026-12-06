@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p. 20 : la pose de station ne comporte ni construction ni recherche.
+    if groupe=='Institut Ivits' and (coup['construction'] or coup['piste']):
+        return False
     # Extension p. 2/13 : l'action de gain direct est limitée à l'effet de la tuile.
     if groupe=='Bricolage' and not coup['construction']:
         effet=RECOMPENSES_BRICOLAGE.get(coup.get('tuile_bricolage'))
