@@ -524,7 +524,8 @@
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : L’offre d’un voisin dans le rayon est vérifiée ; il manque le cas contraire isolé à distance 3 dans ce script."
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : L’offre d’un voisin dans le rayon est vérifiée ; il manque le cas contraire isolé à distance 3 dans ce script.\nV100 (6 décembre 2026), base p.17, action passive : rayon 2 et maximum de puissance par adversaire ; p.20 station Ivits non structure. Sur main bc6a17a3, le rejeu exploite coup['offres'] mémorisé alors que le voisinage peut avoir changé depuis la génération. Témoin synthétique #59, SHA 6257eaff479dfc6fe7ecec6182f17d98f440d12d, CI Architecture 47665128632 et globale 47665122958 lancées ; résultat avant correction non encore constaté. Correction candidate : primitive commune dans factions.py (même filtre et maximum que génération), génération conservée à cache local identique, rejeu des constructions recalculé sur carte courante, aucune offre pour absence de construction. Test : distance 1/2, exclusion 3, maximum non cumulé, ajout/retrait successif d'un voisin dans l'état courant, immutabilité. Aucun changement de stratégie, budget, seuil ou variante. La correction peut intentionnellement changer les réponses dans les séquences où le voisinage a évolué ; toute autre différence devra être expliquée. Recettes et preuve avant/après requises ; statut non rehaussé.",
+      "reference_precise": "Livret de base p.17, action passive (et p.20 pour station Ivits)."
     },
     {
       "id": "R-050",
@@ -534,7 +535,8 @@
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Un bâtiment voisin de puissance 3 est testé. La comparaison entre plusieurs bâtiments différents d’un même adversaire reste à isoler."
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Un bâtiment voisin de puissance 3 est testé. La comparaison entre plusieurs bâtiments différents d’un même adversaire reste à isoler.\nV100 (6 décembre 2026), base p.17, action passive : rayon 2 et maximum de puissance par adversaire ; p.20 station Ivits non structure. Sur main bc6a17a3, le rejeu exploite coup['offres'] mémorisé alors que le voisinage peut avoir changé depuis la génération. Témoin synthétique #59, SHA 6257eaff479dfc6fe7ecec6182f17d98f440d12d, CI Architecture 47665128632 et globale 47665122958 lancées ; résultat avant correction non encore constaté. Correction candidate : primitive commune dans factions.py (même filtre et maximum que génération), génération conservée à cache local identique, rejeu des constructions recalculé sur carte courante, aucune offre pour absence de construction. Test : distance 1/2, exclusion 3, maximum non cumulé, ajout/retrait successif d'un voisin dans l'état courant, immutabilité. Aucun changement de stratégie, budget, seuil ou variante. La correction peut intentionnellement changer les réponses dans les séquences où le voisinage a évolué ; toute autre différence devra être expliquée. Recettes et preuve avant/après requises ; statut non rehaussé.",
+      "reference_precise": "Livret de base p.17, action passive (et p.20 pour station Ivits)."
     },
     {
       "id": "R-051",
@@ -2066,7 +2068,8 @@
       "code": "analyse.py;sequences.py;plans.py;index.html",
       "test": "verifier_puissance.py",
       "status": "test_identifie",
-      "evidence": "Les offres de charge sont calculées par voisin. La trace enregistre le choix simulé et les PV dépensés, également pour le placement bonus retenu. Test de réaction des Taklons déjà passés avec pierre-esprit et comparaison de la trace avec les bols et les PV effectivement obtenus."
+      "evidence": "Les offres de charge sont calculées par voisin. La trace enregistre le choix simulé et les PV dépensés, également pour le placement bonus retenu. Test de réaction des Taklons déjà passés avec pierre-esprit et comparaison de la trace avec les bols et les PV effectivement obtenus.\nV100 (6 décembre 2026), base p.17, action passive : rayon 2 et maximum de puissance par adversaire ; p.20 station Ivits non structure. Sur main bc6a17a3, le rejeu exploite coup['offres'] mémorisé alors que le voisinage peut avoir changé depuis la génération. Témoin synthétique #59, SHA 6257eaff479dfc6fe7ecec6182f17d98f440d12d, CI Architecture 47665128632 et globale 47665122958 lancées ; résultat avant correction non encore constaté. Correction candidate : primitive commune dans factions.py (même filtre et maximum que génération), génération conservée à cache local identique, rejeu des constructions recalculé sur carte courante, aucune offre pour absence de construction. Test : distance 1/2, exclusion 3, maximum non cumulé, ajout/retrait successif d'un voisin dans l'état courant, immutabilité. Aucun changement de stratégie, budget, seuil ou variante. La correction peut intentionnellement changer les réponses dans les séquences où le voisinage a évolué ; toute autre différence devra être expliquée. Recettes et preuve avant/après requises ; statut non rehaussé.",
+      "reference_precise": "Livret de base p.17, action passive (et p.20 pour station Ivits)."
     },
     {
       "id": "R-198",
