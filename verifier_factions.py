@@ -617,3 +617,25 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V81 : pouvoirs gratuits des Ambas et Bescods (base, appendice I p. 20-21).
+# Les offres sont générées avec un tarif nul et ne doivent pas être payantes
+# lorsqu'elles sont rejouées sur un état qui dispose des ressources.
+erreurs_v81=[]
+for race,g in ((6,'Institut Ambas'),(12,'Bescods')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in offres.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(d,g,offre) is not None,g
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(d,g,{**offre,'cout':tuple(cout)}) is not None:
+            erreurs_v81.append((g,i))
+        assert d==avant,g
+assert not erreurs_v81,('V81 coûts illicites',erreurs_v81)
+print('V81 : deux transitions gratuites, huit rejets de coût et immutabilité.')
