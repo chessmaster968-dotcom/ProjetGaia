@@ -1,0 +1,64 @@
+"""Smoke test du routage dans Chromium. Le worker tactique est isolé ici ;
+les tests navigateur historiques vérifient séparément le calcul réel."""
+import json
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT=Path(__file__).resolve().parent
+CELLS=json.loads("[[0,2,4,3],[0,4,7,2],[0,6,9,2],[0,-2,9,3],[1,0,7,3],[1,2,17,133],[1,4,4,2],[1,-4,8,16],[2,2,4,1],[2,4,12,215],[2,-1,6,3],[2,-4,9,16],[2,-6,1,16],[2,-7,9,16],[2,-3,15,131],[2,-8,11,214],[3,1,5,1],[3,-5,4,16],[3,-2,1,10],[3,-1,11,136],[4,3,2,1],[4,-2,2,10],[4,-4,4,10],[4,-7,5,9],[4,-6,11,135],[5,0,1,1],[5,2,3,1],[5,-8,6,9],[5,-10,3,9],[6,0,9,1],[6,-4,8,10],[6,-6,9,10],[6,-2,18,134],[7,0,11,213],[7,-6,9,10],[7,-9,8,9],[7,-11,9,9],[7,-7,9,212],[8,-11,7,9],[8,-1,3,15],[8,-3,8,15],[8,-8,12,212],[9,-5,7,15],[9,-6,11,211],[11,-4,2,15],[11,-5,9,15],[-2,3,12,137],[-2,4,3,2],[-2,6,5,2],[-2,7,2,2],[-2,-4,12,218],[-1,0,8,3],[-1,2,1,3],[-1,3,6,2],[-6,2,12,216],[-6,4,2,4],[-6,6,7,4],[-6,-1,9,17],[-5,0,8,17],[-5,5,3,4],[-4,1,6,17],[-4,3,5,4],[-4,7,11,217],[-4,-2,8,17],[-3,1,16,132],[-3,2,1,4],[-3,-1,5,17],[-7,4,6,4]]")
+def draft():
+    carte={}
+    for q,r,t,n in CELLS:
+        carte.setdefault(str(q),{})[str(r)]=dict(q=q,r=r,planetType=t,tileNum=n,buildings=[])
+    return dict(gamestate=dict(name='stateSetupDraft'),players={k:dict(raceId=0) for k in ('a','b','c')},map=carte,board=dict(roundNum=0,config=dict(lostFleet=1),draftRaces=[17,2,14],roundBonus=[0,10,2,12,11,8,1],endGameBonus=[9,8],techs=[5,2,3,7,9,1,6,8,4],advTechs=[13,14,31,20,19,35,22],availFedTokens=[0,3,3,3,2,3,3,0],lostFleet=dict(MTTerraBoard=[5,7,2,4,1,3,6],ships=[dict(type=18,availFedTokenId=17,availArtifacts=[10,11,1,0]),dict(type=15,availFedTokenId=10,availTech=41),dict(type=16,availFedTokenId=14,availTech=42),dict(type=17,availFedTokenId=11,availTech=40)])))
+
+def main():
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            page=browser.new_page()
+            errors=[]
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            page.add_init_script("""window.__workerCalls=[]; window.Worker=class {
+              constructor(url){this.url=url;window.__workerCalls.push({url,posts:[]});this.call=window.__workerCalls.at(-1)}
+              postMessage(message){this.call.posts.push(message)}
+              terminate(){this.call.terminated=true}
+            };""")
+            page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+            def upload(data):
+                page.locator('#import').set_input_files(dict(name='position.json',mimeType='application/json',buffer=json.dumps(data).encode()))
+            panel=page.locator('#faction-comparison-panel')
+            table=page.locator('#faction-comparison-table')
+            upload(draft())
+            expect(panel).to_be_visible(timeout=15000)
+            expect(page.locator('#witness')).to_be_hidden()
+            expect(table.locator('thead th')).to_have_text(['Critère','Poids','Itars','Lantides','Moweyds'])
+            expect(table.locator('tbody tr')).to_have_count(8)
+            expect(table.locator('tbody tr').last).to_contain_text('10 PV')
+            assert page.evaluate('window.__workerCalls.length')==0
+            assert table.locator('tbody tr').nth(0).locator('td small').count()==3
+            # Revenir à un export de jeu réel via le même bouton.
+            tactical=json.loads((ROOT/'coup61.json').read_text())
+            upload(tactical)
+            expect(panel).to_be_hidden()
+            expect(page.locator('#witness')).to_be_visible()
+            page.wait_for_function("window.__workerCalls.some(c=>c.posts.some(p=>p.source))")
+            assert page.evaluate("JSON.parse(window.__workerCalls.at(-1).posts[0].source).gamestate.name")==tactical['gamestate']['name']
+            # Retour au draft : arrêt du worker et aucune rémanence tactique.
+            upload(draft())
+            expect(panel).to_be_visible()
+            expect(page.locator('#witness')).to_be_hidden()
+            assert page.evaluate('window.__workerCalls.at(-1).terminated') is True
+            assert not errors,errors
+            browser.close()
+            print('Import commun : draft → partie → draft, OK (worker tactique isolé).')
+    finally:
+        server.shutdown()
+
+if __name__=='__main__':
+    main()
