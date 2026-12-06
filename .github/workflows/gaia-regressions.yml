@@ -41,6 +41,8 @@ jobs:
           ref: a2b6b212ae437fd72b5dd4f68658c55cc078cc51
           path: .positions
           token: ${{ secrets.GAIA_POSITIONS_READ_TOKEN || github.token }}
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
       - name: Tests intégrés (chaque échec reste visible)
         shell: bash
         run: |
