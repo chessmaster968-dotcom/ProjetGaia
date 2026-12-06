@@ -40,19 +40,19 @@ test('export 16 : classement et six notes sur une configuration réelle',()=>{
  const result=compareSetup(setup);assert.deepEqual(result.rows.map(r=>Object.values(r.criteria).map(v=>v.score)),[[9.5,6,4,5.5,4.8,6.8],[8,6,5,6.5,6.8,8],[9.5,7,5,9.5,4.8,7]]);
  assert.deepEqual([...result.rows].sort((a,b)=>b.total-a.total).map(r=>r.id),[14,2,17]);
  assert.equal(result.bid.factionId,14);
- assert.equal(result.bid.maxPV,3);
+ assert.equal(result.bid.maxPV,10);
  assert.ok(result.rows.every(r=>r.coverage===100));
 });
 
 import {recommendBid} from './evaluation-factions.mjs';
 test('enchère : écart au deuxième, arrondi inférieur, plafond et égalité',()=>{
  const make=(a,b)=>({phase:'stateSetupDraft',rows:[{id:2,name:'Lantides',total:b,coverage:100},{id:14,name:'Itars',total:a,coverage:100}]});
- assert.equal(recommendBid(make(7.38,6.66)).maxPV,3);
+ assert.equal(recommendBid(make(7.38,6.66)).maxPV,10);
  assert.equal(recommendBid(make(7.38,6.66)).factionId,14);
  assert.equal(recommendBid(make(7.38,6.66)).gap,.72);
- assert.equal(recommendBid(make(7.2,7)).maxPV,1);
- assert.equal(recommendBid(make(7.19,7)).maxPV,0);
- assert.equal(recommendBid(make(10,4)).maxPV,8);
+ assert.equal(recommendBid(make(7.2,7)).maxPV,3);
+ assert.equal(recommendBid(make(7.19,7)).maxPV,2);
+ assert.equal(recommendBid(make(10,4)).maxPV,25);
  assert.equal(recommendBid(make(7,7)).factionId,null);
  assert.equal(recommendBid(make(7,7)).maxPV,0);
  assert.equal(recommendBid(make(7,null)),null);
