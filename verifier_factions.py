@@ -620,6 +620,7 @@ print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.'
 
 # V88 — base p. 21 : avancer en recherche n'est pas gagner une technologie.
 from objectifs import technologies
+anomalies_v88=[]
 for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
     d,p=position(race)
     p.update(research=[0]*7,techs=[],hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8)
@@ -637,6 +638,8 @@ for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
     nominal=appliquer(d,groupe,offre,indice_paiement=0)
     assert nominal is not None and nominal[0]['players']['1']['techs']==[]
     assert nominal[0]['players']['1']['research'][offre['piste']]==1
-    assert appliquer(d,groupe,{**offre,'tech':tuile},indice_paiement=0) is None, ('V88 technologie non autorisée',groupe,tuile)
+    if appliquer(d,groupe,{**offre,'tech':tuile},indice_paiement=0) is not None:
+        anomalies_v88.append((groupe,tuile))
     assert d==avant
+assert not anomalies_v88, ('V88 technologies non autorisées',anomalies_v88)
 print('V88 : deux progressions de faction sans acquisition de technologie, immutabilité.')
