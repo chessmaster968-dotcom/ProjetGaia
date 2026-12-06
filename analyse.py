@@ -66,7 +66,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -735,10 +735,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if p['research'][track]==min(p['research'][1:]):
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
     if bricolage_disponible and free(45) and tink in (2,3,5,6):
-        label, charge, gains = {
-            2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
-            5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
-        }[tink]
+        label, charge, gains = RECOMPENSES_BRICOLAGE[tink]
         add('Bricolage',label,charge=charge,gains=gains)
     actions_personnelles()
     for track in pistes(d,pid):

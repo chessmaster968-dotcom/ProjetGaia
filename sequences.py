@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage
+from factions import RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -28,6 +28,12 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Extension p. 2/13 : l'action de gain direct est limitée à l'effet de la tuile.
+    if groupe=='Bricolage' and not coup['construction']:
+        effet=RECOMPENSES_BRICOLAGE.get(coup.get('tuile_bricolage'))
+        if (effet is None or coup['charge']!=effet[1] or coup['gains']!=effet[2]
+                or any(coup.get(k) for k in ('pv','jetons_i','jetons_iii','offres'))):
+            return False
     # Base p.20-21 / extension p.13 : une seule action de faction.
     if (groupe=='Bescods' and coup['construction']) or (groupe in ('Institut Ambas','Institut Moweyds') and coup['piste']):
         return False

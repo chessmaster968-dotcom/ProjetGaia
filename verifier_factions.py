@@ -869,3 +869,30 @@ for race,groupe in ((12,'Bescods'),(6,'Institut Ambas'),(17,'Institut Moweyds'))
     assert d==avant,groupe
 assert not erreurs_v90,('V90 cumul interdit accepté',erreurs_v90)
 print('V90 : trois actions nominales, refus des cumuls interdits, immutabilité.')
+
+# V92 — extension p. 2/13 : une action de tuile de bricolage octroie uniquement
+# la récompense imprimée, sans gain ou charge supplémentaire.
+indus_v92=[]
+for tuile,charge,gains in ((2,4,{}),(3,0,{'qic':1}),(5,0,{'connaissance':3}),(6,0,{'qic':2})):
+    etat,j=position(15)
+    etat['board']['config']['lostFleet']=True
+    etat['board']['roundNum']=2 if tuile<=3 else 4
+    j.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=10,ore=6,knowledge=4,qic=4,power=[4,4,0,0])
+    j['buildings']['9']=0
+    offres={}
+    analyze(etat,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g=='Bricolage' and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert offre['charge']==charge and offre['gains']==gains
+    suite,trace=appliquer(etat,'Bricolage',offre,indice_paiement=0)
+    assert not trace and suite['players']['1']['score']==j['score']
+    assert suite['players']['1']['qic']==j['qic']+gains.get('qic',0)
+    assert suite['players']['1']['knowledge']==j['knowledge']+gains.get('connaissance',0)
+    assert suite['players']['1']['power']==offre['bols'][0].appliquer(j)['power'] if charge else suite['players']['1']['power']==j['power']
+    for champ,valeur in (('charge',charge+1),('gains',{**gains,'credits':1}),('pv',7),
+                         ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+        if appliquer(etat,'Bricolage',{**offre,champ:valeur},indice_paiement=0) is not None:
+            indus_v92.append((tuile,champ))
+        assert etat==avant
+assert not indus_v92,('V92 effets de bricolage indus',indus_v92)
+print('V92 : quatre récompenses nominales de bricolage, 24 effets indus refusés, immutabilité.')
