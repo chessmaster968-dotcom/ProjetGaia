@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p.20 / extension p.13 : ces pouvoirs ne donnent aucune technologie.
+    if groupe in ('Institut Ambas','Institut Ivits','Institut Moweyds') and (coup['tech'] or coup['cover']):
+        return False
     # Extension p. 2/13 : aucune tuile de bricolage ne donne de recherche ou de technologie.
     if groupe=='Bricolage' and (coup['piste'] or coup['tech'] or coup['cover']):
         return False
