@@ -617,3 +617,27 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V84 : échange Ambas (base p.20) et anneau Moweyds (extension p.13).
+# Les effets sur la carte ne sont ni une construction ni une récompense immédiate.
+falsifications = []
+for race, famille in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
+    etat,j = position(race)
+    etat['board']['config']['lostFleet']=True
+    j.update(gold=15,ore=6,knowledge=4,qic=4,power=[0,5,0,0],hasUsedPiAction=0)
+    offres = {}
+    analyze(etat,offres,ignorer_alliances=True)
+    offre = next(e for (g,_),e in offres.items() if g==famille and not e['incomplet'])
+    avant=deepcopy(etat)
+    suite,_=appliquer(etat,famille,offre)
+    assert suite['players']['1']['score']==j['score']
+    assert suite['players']['1']['power']==j['power']
+    assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
+    for champ, valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
+                          ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+        if appliquer(etat,famille,{**offre,champ:valeur}) is not None:
+            falsifications.append((famille,champ))
+        assert etat==avant
+assert not falsifications, ('V84 effets illicites', falsifications)
+print('V84 : deux pouvoirs sans gain direct, douze effets falsifiés rejetés, immutabilité.')
