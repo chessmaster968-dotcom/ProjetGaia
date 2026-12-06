@@ -1,0 +1,88 @@
+name: Audit V95 - attribution des deux oracles historiques
+on:
+  push:
+    branches: [audit-v94-diagnostic-historique]
+    paths: ['.github/workflows/audit-v95-bisect.yml']
+permissions:
+  contents: read
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - script: verifier_duel.py
+            line: 29
+          - script: verifier_transitions.py
+            line: 103
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isoler l'assertion originale sans modifier les tests
+        env:
+          SCRIPT: ${{ matrix.script }}
+          LINE: ${{ matrix.line }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/oracle/positions_temoin
+          cp "$SCRIPT" /tmp/oracle/original.py
+          cp coup61.json /tmp/oracle/
+          cp positions_temoin/briconautes_116.json /tmp/oracle/positions_temoin/
+          cat > /tmp/oracle/check.py <<'PY'
+          import os, sys, pathlib, traceback
+          path=pathlib.Path('/tmp/oracle/original.py')
+          line=int(os.environ['LINE'])
+          code=''.join(path.read_text().splitlines(keepends=True)[:line])
+          sys.path.insert(0,os.getcwd())
+          try:
+              exec(compile(code,str(path),'exec'),{'__file__':str(pathlib.Path.cwd()/os.environ['SCRIPT']),'__name__':'__main__'})
+          except AssertionError as exc:
+              traceback.print_exc()
+              frame=traceback.extract_tb(exc.__traceback__)[-1]
+              sys.exit(1 if frame.filename==str(path) and frame.lineno==line else 125)
+          except Exception:
+              traceback.print_exc()
+              sys.exit(125)
+          PY
+          cat > /tmp/oracle/check.sh <<'SH'
+          #!/usr/bin/env bash
+          set -u
+          git log -1 --format='%H %s'
+          for p in coup61.json positions_temoin/briconautes_116.json; do
+            cmp "$p" "/tmp/oracle/$p" || exit 125
+          done
+          timeout 120s python /tmp/oracle/check.py
+          rc=$?
+          case "$rc" in 0|1|125) exit "$rc";; *) exit 125;; esac
+          SH
+          chmod +x /tmp/oracle/check.sh
+          git worktree add --detach /tmp/gaia-attribution 9982a4c57504b049d79bc240fb3f774593aa18ed
+          cd /tmp/gaia-attribution
+          good=3d192b3c91b464d659217bd199e324dd3ec19071
+          bad=9982a4c57504b049d79bc240fb3f774593aa18ed
+          git checkout --detach "$good"
+          /tmp/oracle/check.sh
+          git checkout --detach "$bad"
+          rc=0; /tmp/oracle/check.sh || rc=$?
+          test "$rc" = 1
+          git bisect start "$bad" "$good"
+          git bisect run /tmp/oracle/check.sh | tee /tmp/oracle/bisect.log
+          git bisect log
+          suspect=$(git rev-parse HEAD)
+          git bisect reset
+          echo "Candidat à l'attribution : $suspect"
+          git show --stat --oneline "$suspect"
+          # Reproduire sur le candidat et tous ses parents : ne pas déduire
+          # une cause de la seule recherche dichotomique.
+          for version in "$suspect" $(git show -s --format=%P "$suspect"); do
+            git checkout --detach "$version"
+            rc=0; /tmp/oracle/check.sh || rc=$?
+            echo "PREUVE $version code=$rc (0=oracle satisfait,1=assertion ciblée,125=incompatible)"
+          done
