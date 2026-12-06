@@ -630,13 +630,14 @@ for race, famille in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
     analyze(etat,offres,ignorer_alliances=True)
     offre = next(e for (g,_),e in offres.items() if g==famille and not e['incomplet'])
     avant=deepcopy(etat)
-    suite,_=appliquer(etat,famille,offre)
+    suite,trace=appliquer(etat,famille,offre,indice_paiement=0)
+    assert not trace
     assert suite['players']['1']['score']==j['score']
     assert suite['players']['1']['power']==j['power']
     assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
     for champ, valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
                           ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
-        if appliquer(etat,famille,{**offre,champ:valeur}) is not None:
+        if appliquer(etat,famille,{**offre,champ:valeur},indice_paiement=0) is not None:
             falsifications.append((famille,champ))
         assert etat==avant
 assert not falsifications, ('V84 effets illicites', falsifications)
