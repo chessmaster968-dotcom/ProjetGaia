@@ -39,5 +39,23 @@ test('export 16 : classement et six notes sur une configuration réelle',()=>{
  const setup={gamestate:{name:'stateSetupDraft'},players:{a:{raceId:0},b:{raceId:0},c:{raceId:0}},map,board:{roundNum:0,config:{lostFleet:1},draftRaces:[17,2,14],roundBonus:[0,10,2,12,11,8,1],endGameBonus:[9,8],techs:[5,2,3,7,9,1,6,8,4],advTechs:[13,14,31,20,19,35,22],availFedTokens:[0,3,3,3,2,3,3,0],lostFleet:{MTTerraBoard:[5,7,2,4,1,3,6],ships:[{type:18,availFedTokenId:17,availArtifacts:[10,11,1,0]},{type:15,availFedTokenId:10,availTech:41},{type:16,availFedTokenId:14,availTech:42},{type:17,availFedTokenId:11,availTech:40}]}}};
  const result=compareSetup(setup);assert.deepEqual(result.rows.map(r=>Object.values(r.criteria).map(v=>v.score)),[[9.5,6,4,5.5,4.8,6.8],[8,6,5,6.5,6.8,8],[9.5,7,5,9.5,4.8,7]]);
  assert.deepEqual([...result.rows].sort((a,b)=>b.total-a.total).map(r=>r.id),[14,2,17]);
+ assert.equal(result.bid.factionId,14);
+ assert.equal(result.bid.maxPV,3);
  assert.ok(result.rows.every(r=>r.coverage===100));
+});
+
+import {recommendBid} from './evaluation-factions.mjs';
+test('enchère : écart au deuxième, arrondi inférieur, plafond et égalité',()=>{
+ const make=(a,b)=>({phase:'stateSetupDraft',rows:[{id:2,name:'Lantides',total:b,coverage:100},{id:14,name:'Itars',total:a,coverage:100}]});
+ assert.equal(recommendBid(make(7.38,6.66)).maxPV,3);
+ assert.equal(recommendBid(make(7.38,6.66)).factionId,14);
+ assert.equal(recommendBid(make(7.38,6.66)).gap,.72);
+ assert.equal(recommendBid(make(7.2,7)).maxPV,1);
+ assert.equal(recommendBid(make(7.19,7)).maxPV,0);
+ assert.equal(recommendBid(make(10,4)).maxPV,8);
+ assert.equal(recommendBid(make(7,7)).factionId,null);
+ assert.equal(recommendBid(make(7,7)).maxPV,0);
+ assert.equal(recommendBid(make(7,null)),null);
+ assert.equal(recommendBid({...make(7,6),phase:'stateSetupChooseRace'}),null);
+ assert.equal(recommendBid({...make(7,6),rows:[{id:14,total:7,coverage:100}]}),null);
 });
