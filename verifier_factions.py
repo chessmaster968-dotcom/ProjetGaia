@@ -844,3 +844,28 @@ for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
     assert appliquer(d,groupe,{**offre,'tech':tuile},indice_paiement=0) is None, ('V88 technologie non autorisée',groupe,tuile)
     assert d==avant
 print('V88 : deux progressions de faction sans acquisition de technologie, immutabilité.')
+
+# V90 — base p. 21 : Bescods, une progression sans construction ;
+# base p. 20 / extension p. 13 : échange et anneau sans progression scientifique.
+erreurs_v90=[]
+for race,groupe in ((12,'Bescods'),(6,'Institut Ambas'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None, ('V90 offre nominale',groupe)
+    if race==12:
+        mine=next(h for row in d['map'].values() for h in row.values()
+                  if h['planetType']!=10 and any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        modifie={**offre,'construction':((mine['q'],mine['r']),5)}
+    else:
+        modifie={**offre,'piste':1}
+    if appliquer(d,groupe,modifie,indice_paiement=0) is not None:
+        erreurs_v90.append(groupe)
+    assert d==avant,groupe
+assert not erreurs_v90,('V90 cumul interdit accepté',erreurs_v90)
+print('V90 : trois actions nominales, refus des cumuls interdits, immutabilité.')
