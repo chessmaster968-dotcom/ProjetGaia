@@ -56,10 +56,11 @@ document.querySelector('form').onsubmit=async e=>{
    try{source=await attendre(partie.id,extraire,'MAIN')}finally{await chrome.tabs.remove(partie.id)}
   }
   statut.textContent='Position extraite ('+source.length+' caractères). Transfert vers le simulateur…';
-  const cible=await chrome.tabs.create({url:simulateur,active:false});
+  const destination=new URL(simulateur);destination.searchParams.set('import',Date.now().toString());
+  const cible=await chrome.tabs.create({url:destination.href,active:false});
   await attendre(cible.id,(json)=>{
    const input=document.querySelector('#import');
-   if(!input?.onchange)return false;
+   if(!input?.onchange||!document.querySelector('#faction-comparison-panel'))return false;
    const transfert=new DataTransfer();
    transfert.items.add(new File([json],'position-bga.json',{type:'application/json'}));
    input.files=transfert.files;input.dispatchEvent(new Event('change',{bubbles:true}));
