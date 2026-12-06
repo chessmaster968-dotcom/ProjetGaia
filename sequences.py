@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
+from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming, offres_charge_passive
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -125,6 +125,15 @@ def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,jou
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
+
+
+def offres_charge_rejeu(position,pid,coup):
+    """Une construction rejouée utilise les structures actuellement voisines."""
+    if not coup['construction']:
+        return {}
+    q,r=map(str,coup['construction'][0])
+    cases=(h for row in position['map'].values() for h in row.values())
+    return offres_charge_passive(position['players'],pid,position['map'][q][r],cases,distance)
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
@@ -645,7 +654,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         board['availBoosters']=disponibles
         apres.update(hasPassed=1,boosterId=suivant or 0)
     joueurs={**position['players'],pid:apres}
-    for autre,offre in coup['offres'].items():
+    for autre,offre in offres_charge_rejeu(position,pid,coup).items():
         if offre:
             voisin=joueurs[autre]
             estimation=Evaluation.position(position,autre)
