@@ -28,6 +28,15 @@ const clamp=n=>Math.max(0,Math.min(10,n));
 const mark=(score,reason)=>({score:Math.round(clamp(score)*10)/10,reason});
 const unknown=reason=>({score:null,reason});
 const hex=(c)=>'('+c.q+', '+c.r+')';
+// Extension, p. 8 : couleurs adverses puis premières couleurs restantes.
+// Exact seulement avec composition définitive et une seule faction à plateau spécial.
+export function expensiveTypes(d,id,ids){
+ if(![15,17].includes(id)||d.gamestate?.name!=='stateSetupDraft'||ids.length!==Object.keys(d.players??{}).length||ids.filter(x=>[15,17].includes(x)).length!==1)return null;
+ const order=d.board?.lostFleet?.MTTerraBoard;
+ if(!Array.isArray(order)||order.length!==7||new Set(order).size!==7||order.some(x=>!Number.isInteger(x)||x<1||x>7))return null;
+ const colors=[...new Set(ids.filter(x=>x>=1&&x<=14).map(x=>HOME[x]))];
+ return [...colors,...order.filter(x=>!colors.includes(x))].slice(0,3);
+}
 export function compareSetup(d){
  const result=analyzeSetup(d), b=d.board;
  const cells=Object.values(d.map).flatMap(Object.values);
@@ -60,18 +69,25 @@ export function compareSetup(d){
   const id=row.id, home=HOME[id], t=traits[id];
   const homes=cells.filter(c=>c.planetType===home&&!c.buildings?.length);
   // Ne pas extrapoler les coûts spéciaux sans règle de plateau vérifiée.
-  const cost=p=>id<=14?Math.min(Math.abs(p.planetType-home),7-Math.abs(p.planetType-home)):id===16?1:id===18?2:null;
+  const expensive=expensiveTypes(d,id,result.rows.map(r=>r.id));
+  const cost=p=>id<=14?Math.min(Math.abs(p.planetType-home),7-Math.abs(p.planetType-home)):id===16?1:id===18?2:expensive?(expensive.includes(p.planetType)?3:1):null;
   const nearby=homes.map(h=>({h,cheap:ordinary.filter(p=>p!==h&&distance(h,p)<=2&&cost(p)!==null&&cost(p)<=1).length}));
   nearby.sort((a,b)=>b.cheap-a.cheap);
-  const best=nearby[0], scoredCost=id<=14||id===16||id===18;
-  const geo=scoredCost?mark(homes.length+1.5*(best?.cheap??0),homes.length+' sites natals libres ; '+(best?.cheap??0)+' planètes ordinaires à 0–1 étape dans un rayon de 2 du meilleur site'+(best?' '+hex(best.h):'')+'. Rayon indicatif, pas une portée légale.'):unknown(homes.length+' sites natals ; coût spécial du plateau à vérifier.');
+  const best=nearby[0], scoredCost=id<=14||id===16||id===18||expensive!==null;
+  const geo=scoredCost?mark(homes.length+1.5*(best?.cheap??0),homes.length+' sites natals libres ; '+(best?.cheap??0)+' planètes ordinaires à 0–1 étape dans un rayon de 2 du meilleur site'+(best?' '+hex(best.h):'')+'. Rayon indicatif, pas une portée légale.'+(expensive?' Types à 3 étapes : '+expensive.join(', ')+'.':'')):unknown(homes.length+' sites natals ; coût spécial du plateau à vérifier.');
   const rivals=result.rows.filter(x=>x.id!==id);
   const contested=homes.filter(h=>rivals.some(r=>cells.some(c=>c.planetType===HOME[r.id]&&distance(h,c)<=2))).length;
   const competition=rivals.length&&homes.length?mark(10-6*contested/homes.length,contested+'/'+homes.length+' sites natals à proximité d’une planète natale d’une faction candidate. Proximité = interaction potentielle, pas blocage certain.'):unknown('Concurrence non déterminable.');
   const ds=homes.flatMap(h=>ships.map(s=>distance(h,s)));
   const fleet=result.fleet&&ds.length?mark(10-1.5*Math.max(0,Math.min(...ds)-1),'Vaisseau le plus proche à '+Math.min(...ds)+' case(s) d’un site natal ; artefacts et alliances non évalués.'):unknown('Pas de distance exploitable vers un vaisseau.');
   const matchedRounds=t?rounds.flatMap((x,i)=>t.round.includes(x)?['M'+(i+1)+' '+roundLabels[x]]:[]):[], matchedFinals=t?finals.filter(x=>t.final.includes(x)).map(x=>finalLabels[x]):[]; const hits=matchedRounds.length,end=matchedFinals.length;
-  const criteria={geographie:geo,economie:t?mark(t.eco,t.ecoWhy+' Note experte provisoire.'):unknown('Profil économique à documenter.'),objectifs:t?mark(4+hits+2*end,'Manches favorables : '+(matchedRounds.join(', ')||'aucune synergie directe retenue')+' ; fin : '+(matchedFinals.join(', ')||'aucune synergie directe retenue')+'. '+t.why):unknown('Synergies à documenter.'),recherche:t?mark(t.research,t.researchWhy+' Tuiles disponibles non évaluées.'):unknown('Profil recherche à documenter.'),concurrence:competition,flotte:fleet};
+  const advanced=b.advTechs??[];
+  const techLabels={13:'mines',15:'secteurs',16:'Gaia',17:'alliances',18:'comptoirs',19:'alliances au passage',20:'laboratoires au passage',21:'types au passage',22:'recherche',23:'mines',24:'comptoirs',30:'instituts/ académies',31:'secteurs lointains',32:'secteurs lointains au passage',33:'astéroïdes au passage',34:'terraformation',35:'actions QIC'};
+  const affinity={1:[16],2:[13,23],3:[13,17,19,23],4:[16,17],6:[17],8:[17,19],9:[21],10:[35],11:[18,20,22,24],12:[22],13:[22],14:[22],15:[34],16:[15,31,32],17:[17,19],18:[13,23,30]};
+  const matching=advanced.filter(x=>(affinity[id]??[]).includes(x));
+  const knowledge=(b.techs??[]).includes(7);
+  const research=t?mark(t.research+(matching.length?0.5:0),t.researchWhy+' Avancées pertinentes : '+(matching.map(x=>techLabels[x]).join(', ')||'aucune synergie directe retenue')+'. '+(knowledge?'Standard revenu connaissance/charge présente. ':'')+' Accès non garanti.'):unknown('Profil recherche à documenter.');
+  const criteria={geographie:geo,economie:t?mark(t.eco,t.ecoWhy+' Note experte provisoire.'):unknown('Profil économique à documenter.'),objectifs:t?mark(4+hits+2*end,'Manches favorables : '+(matchedRounds.join(', ')||'aucune synergie directe retenue')+' ; fin : '+(matchedFinals.join(', ')||'aucune synergie directe retenue')+'. '+t.why):unknown('Synergies à documenter.'),recherche:research,concurrence:competition,flotte:fleet};
   const known=Object.entries(criteria).filter(([,v])=>v.score!==null);
   const coverage=known.reduce((s,[k])=>s+WEIGHTS[k],0);
   return {...row,criteria,coverage,total:coverage===100?Math.round(known.reduce((s,[k,v])=>s+WEIGHTS[k]*v.score,0))/100:null};
