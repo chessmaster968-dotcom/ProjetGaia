@@ -93,6 +93,21 @@ def structure_power(p, h, b):
 VOISINS=((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
 
 
+def offres_charge_passive(joueurs,pid,cible,cases,distance):
+    """Base p.17 : portée 2, maximum d'une structure par adversaire."""
+    offres={}
+    for case in cases:
+        if distance(cible,case)>2:
+            continue
+        for piece in case['buildings']:
+            autre=str(piece['playerId'])
+            if autre==pid or autre not in joueurs or piece['buildingId']<4:
+                continue
+            valeur=structure_power(joueurs[autre],case,piece)
+            offres[autre]=max(valeur,offres.get(autre,0))
+    return offres
+
+
 def etendre_alliance(carte,coord,pid):
     """Rattacher la nouvelle structure et les structures contiguës du même joueur."""
     q,r=coord
