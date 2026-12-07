@@ -911,3 +911,34 @@ for extension,race in ((False,1),(True,1),(False,4),(True,4),(True,12)):
     assert d==avant and courant==copie
 assert not erreurs_v136, ('V136 PV instituts ordinaires',erreurs_v136)
 print('V136 : dix instituts nominaux, dix-huit refus de PV perimes/falsifies, immutabilite.',flush=True)
+
+# V137 — base p.20 : tuile Alliance réservée aux Gleens, gains immédiats.
+erreurs_v137=[]
+for extension,race in ((False,4),(True,4),(True,1)):
+    d,p=position(5)
+    d['board']['config']['lostFleet']=extension
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=9
+    p.update(raceId=race,gold=20,ore=10,qic=4,knowledge=4,hasPassed=0,
+             techs=[],artifacts=[],fedTiles=[],power=[0]*4)
+    e,=choix(d,'Institut',(0,0),9)
+    gains={'minerai':1,'connaissance':1,'credits':2} if race==4 else {}
+    assert e['tuile']==(7 if race==4 else None) and e['gains']==gains
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Institut',e,indice_paiement=0)
+    assert nominal is not None
+    apres=nominal[0]['players'][PID]
+    assert apres['fedTiles']==([{'fedTokenId':7,'isGreen':1}] if race==4 else [])
+    assert (apres['gold'],apres['ore'],apres['knowledge'],apres['qic'])==(
+        p['gold']-6+gains.get('credits',0),p['ore']-4+gains.get('minerai',0),
+        p['knowledge']+gains.get('connaissance',0),p['qic'])
+    variantes=[('tuile',2 if race==4 else 7),('gains',{**gains,'credits':99}),
+                ('gains',{**gains,'qic':1}),('jetons_i',1)]
+    if race==4:
+        variantes.extend([('tuile',None),('gains',{})])
+    for champ,valeur in variantes:
+        if appliquer(d,'Institut',{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v137.append((extension,race,champ,valeur))
+    assert d==avant
+assert not erreurs_v137, ('V137 tuile et gains institut',erreurs_v137)
+print('V137 : trois instituts nominaux, seize refus de tuile/gains falsifies, immutabilite.',flush=True)
