@@ -103,3 +103,53 @@ for action in (1,2,3,4,5):
         assert appliquer(hors_tour,g,e) is None,(action,phase)
         assert hors_tour==avant
 print('Phase normale obligatoire pour les 12 actions de vaisseau, 3 QIC de base et 5 actions de puissance.')
+
+
+# V144 : tarifs et effets immédiats des actions QIC de score et de l'échange.
+# Base p.23, extension p.13-14 (appendice II). Oracles indépendants.
+erreurs_v144=[]
+nominal_v144=0
+for extension,bonus in ((False,False),(True,False),(True,True)):
+    for race,academie in ((1,False),(4,False),(4,True)):
+        d=deepcopy(source)
+        d['gamestate']['name']='statePlayerTurn'
+        d['board']['config']['lostFleet']=extension
+        for action in (6,31,32,33):
+            d['board']['usedActions'][action]=0
+        j=d['players'][pid]
+        j.update(raceId=race,hasPassed=0,gold=10,ore=6,knowledge=8,qic=8,
+                 artifacts=[],techs=[{'techId':9,'isCovered':0,'isActionUsed':0}])
+        j['buildings']['8']=0 if academie else 1
+        if extension:
+            j['techs'] += [{'techId':8,'isCovered':1,'isActionUsed':0},
+                          {'techId':35 if bonus else 13,'isCovered':0,'isActionUsed':0,'coveredTechId':8}]
+        types=len({h['planetType'] for row in d['map'].values() for h in row.values()
+                   if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])})
+        pv=(2 if extension else 3)+types
+        if bonus:
+            pv+=4
+        cas=[('Action QIC',32 if extension else 6,(0,0,0,2,0,0,0),pv,{})]
+        if extension:
+            cas += [('Action QIC via T. F. Mars',31,(0,0,0,2,0,0,0),4+4*int(bonus),{}),
+                    ('Échange via Rébellion',33,(0,0,2,0,0,0,0),0,
+                     {'credits':2,'minerai' if race==4 and not academie else 'qic':1})]
+        choix={}
+        analyze(d,choix,ignorer_alliances=True)
+        avant=deepcopy(d)
+        for g,action,cout,pv,gains in cas:
+            e=next(e for (famille,_),e in choix.items() if famille==g)
+            assert (e['action'],e['cout'],e['pv'],e['gains'])==(action,cout,pv,gains),(g,race,academie,bonus)
+            suite,_=appliquer(d,g,e,indice_paiement=0)
+            assert suite['players'][pid]['score']==j['score']+pv
+            assert suite['board']['usedActions'][action]==int(pid)
+            nominal_v144+=1
+            for motif,modif in [('gratuit',{'cout':(0,)*7}),('sans case',{'action':None}),
+                    ('autre case',{'action':1}),('PV',{'pv':pv+1}),
+                    ('detail PV',{'detail_pv':{'Action':pv+1}}),('prime',{'bonus_manche':99}),
+                    ('gains',{'gains':{'minerai':3}}),('charge',{'charge':1}),
+                    ('jetons',{'jetons_i':1})]:
+                if appliquer(d,g,{**e,**modif},indice_paiement=0) is not None:
+                    erreurs_v144.append((g,extension,race,academie,bonus,motif))
+            assert d==avant
+print('V144 :',nominal_v144,'transitions nominales ;',len(erreurs_v144),'acceptations illicites',erreurs_v144)
+assert not erreurs_v144,'V144 récompenses directes QIC / échange'
