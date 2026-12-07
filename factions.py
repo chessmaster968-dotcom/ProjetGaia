@@ -17,6 +17,11 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+def bonus_geodens(joueur, nouveau_type):
+    """Base p. 21 : trois connaissances au premier type avec institut."""
+    return 3 if joueur['raceId']==9 and institute(joueur) and nouveau_type else 0
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']

@@ -617,3 +617,58 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V125 : base p. 21, institut des Géodens : +3 connaissances uniquement
+# au premier type colonisé, pas pour un type déjà acquis avant l'institut.
+d,p=position(9)
+d['board']['config']['lostFleet']=True
+d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+p.update(gold=30,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,0])
+p['buildings']['9']=0
+p['buildings']['4']=5
+p['research'][1]=3
+d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':1,'buildings':pieces}}
+          for x,pt,pieces in ((0,3,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                              (1,2,[]),(2,2,[]),(3,3,[]))}
+def mine_v125(etat,x):
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                and e['construction']==((x,0),4))
+avant=deepcopy(d)
+premiere=mine_v125(d,1)
+assert premiere['gains'].get('connaissance',0)==3
+assert mine_v125(d,3)['gains'].get('connaissance',0)==0
+ancienne=mine_v125(d,2)
+assert ancienne['gains'].get('connaissance',0)==3
+# Le coût de portée pourrait changer : rendre la portée suffisante avant
+# la génération, de sorte que le seul écart soit le gain conditionnel.
+p['research'][2]=4
+ancienne=mine_v125(d,2)
+premiere=mine_v125(d,1)
+avant=deepcopy(d)
+suite,_=appliquer(d,'Mine ordinaire',premiere,indice_paiement=0)
+assert suite['players']['1']['knowledge']==3 and d==avant
+fraiche=mine_v125(suite,2)
+assert fraiche['gains'].get('connaissance',0)==0 and ancienne['cout']==fraiche['cout']
+avant_suite=deepcopy(suite)
+nominal=appliquer(suite,'Mine ordinaire',fraiche,indice_paiement=0)
+assert nominal is not None and nominal[0]['players']['1']['knowledge']==3
+perime=appliquer(suite,'Mine ordinaire',ancienne,indice_paiement=0)
+assert perime is None or perime==nominal, ('V125 bonus Géodens répété',None if perime is None else perime[0]['players']['1']['knowledge'])
+assert suite==avant_suite
+print('V125 : premier type Géodens, type préexistant, offre périmée et immutabilité.',flush=True)
+
+# Un gain omis ou falsifié n'est pas non plus une offre valide.
+assert appliquer(d,'Mine ordinaire',{**premiere,'gains':{}},indice_paiement=0) is None
+sans=deepcopy(d)
+sans['players']['1']['buildings']['9']=1
+sans['map']['0']['0']['buildings'][0]['buildingId']=5
+sans_avant=deepcopy(sans)
+sans_gain=mine_v125(sans,1)
+assert sans_gain['gains'].get('connaissance',0)==0
+assert appliquer(sans,'Mine ordinaire',premiere,indice_paiement=0) is None
+assert appliquer(sans,'Mine ordinaire',sans_gain,indice_paiement=0) is not None
+assert sans==sans_avant and d==avant
+print('V125 : gain omis, institut absent, mine valide sans bonus.',flush=True)
