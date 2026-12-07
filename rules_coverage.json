@@ -1,5 +1,5 @@
 {
-  "version": 127,
+  "version": 130,
   "date": "2026-12-07",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1492,7 +1492,8 @@
       "source": "extension",
       "code": "analyse.py;objectifs.py",
       "test": "",
-      "status": "a_verifier"
+      "status": "a_verifier",
+      "evidence": "\nV129 #82, base p.21 et extension p.13/15 : témoin 4fb7dd309448fd2fabde8537331a0f303c8de4c7, CI 47815318080 job 146615904145 rouge exactement sur quatre écarts (deux artefacts périmés et deux gains omis). Correctif 572aaa419d87f17fae6f9fb66b03a1603eab0a89 : réutilise génération réglementaire des deux artefacts de colonisation pour vérifier gains, PV, coûts et effets ; autonome 47815754431 job 146617371721 verte, Architecture 47815764861 verte. Deux artefacts, deux factions ; absence de secteur et prime proto, prime de type, immutabilité. Aucun test exhaustif des autres artefacts/pouvoirs ; statut conservé."
     },
     {
       "id": "R-139",
@@ -1815,7 +1816,7 @@
       "code": "analyse.py;factions.py;sequences.py;conversions.py",
       "test": "verifier_factions.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Le gain de 3 connaissances et les exclusions liées aux artefacts-planet types passent pour les cas construits. Distinguer ces cas du bonus initial de terraformation et du comportement pour l’ensemble des types.\nV125 (7 décembre 2026), livret de base p. 21 appendice I Géodens, p. 22 pour la planète perdue. Témoin #79 54a9942f9044972f83309f60d1617e00bd06c8d9, CI 47805911070 autonome 146583648941 : AssertionError ('V125 bonus Géodens répété', 6), deux mines du même nouveau type ; attendu 3 connaissances au total. Correctif 3c6d2a327c15b6d3b7de499298d938816324b495 : primitive bonus_geodens commune, garde au rejeu de la mine selon les types actuels et l’institut ; rejet des gains périmés et omis, aucune suppression d’offre fraîche. Autonome 47806168966 job 146584547304 et Architecture 47806179003 job 146584581941 verts, logs V125 explicites ; deux navigateurs intégrés verts. Pas de preuve spécifique sur export réel Géodens, tous les artefacts et cas de bonus restent à vérifier ; nouvelle CI exacte cumulative obligatoire, pas de fusion. Statut partiel conservé.",
+      "evidence": "Audit du 4 décembre 2026 sur 3d192b3 : Le gain de 3 connaissances et les exclusions liées aux artefacts-planet types passent pour les cas construits. Distinguer ces cas du bonus initial de terraformation et du comportement pour l’ensemble des types.\nV125 (7 décembre 2026), livret de base p. 21 appendice I Géodens, p. 22 pour la planète perdue. Témoin #79 54a9942f9044972f83309f60d1617e00bd06c8d9, CI 47805911070 autonome 146583648941 : AssertionError ('V125 bonus Géodens répété', 6), deux mines du même nouveau type ; attendu 3 connaissances au total. Correctif 3c6d2a327c15b6d3b7de499298d938816324b495 : primitive bonus_geodens commune, garde au rejeu de la mine selon les types actuels et l’institut ; rejet des gains périmés et omis, aucune suppression d’offre fraîche. Autonome 47806168966 job 146584547304 et Architecture 47806179003 job 146584581941 verts, logs V125 explicites ; deux navigateurs intégrés verts. Pas de preuve spécifique sur export réel Géodens, tous les artefacts et cas de bonus restent à vérifier ; nouvelle CI exacte cumulative obligatoire, pas de fusion. Statut partiel conservé.\nV129 #82, base p.21 et extension p.13/15 : témoin 4fb7dd309448fd2fabde8537331a0f303c8de4c7, CI 47815318080 job 146615904145 rouge exactement sur quatre écarts (deux artefacts périmés et deux gains omis). Correctif 572aaa419d87f17fae6f9fb66b03a1603eab0a89 : réutilise génération réglementaire des deux artefacts de colonisation pour vérifier gains, PV, coûts et effets ; autonome 47815754431 job 146617371721 verte, Architecture 47815764861 verte. Deux artefacts, deux factions ; absence de secteur et prime proto, prime de type, immutabilité. Aucun test exhaustif des autres artefacts/pouvoirs ; statut conservé.",
       "reference_precise": "Livret de base p. 21, appendice I Géodens ; p. 22 planète perdue."
     },
     {
@@ -1966,7 +1967,8 @@
       "source": "base et extension",
       "code": "analyse.py;factions.py",
       "test": "",
-      "status": "a_verifier"
+      "status": "a_verifier",
+      "evidence": "\nV128 #81, extension p.13-14 : témoin 272a631cdeb9a1eb1d510b3349a7ad37a92f8a7b, CI 47815218732 job 146615547258 rouge exactement sur cinq écarts (deux bonus répétés et trois falsifications). Correctif 4ded0d5c1b91b424ad9c33f8a24fde415f8f1f95 : primitive commune du secteur et du gain, contrôle à la transition ; CI 47815696610 autonome 146617187436 verte, six mines et cinq refus, immutabilité, Architecture 47815710443 verte. Cumul et recette privée non démontrés, pas de fusion."
     },
     {
       "id": "R-183",
@@ -1984,7 +1986,8 @@
       "source": "base et extension",
       "code": "analyse.py;factions.py",
       "test": "",
-      "status": "a_verifier"
+      "status": "a_verifier",
+      "evidence": "\nV128 #81, extension p.13-14 : témoin 272a631cdeb9a1eb1d510b3349a7ad37a92f8a7b, CI 47815218732 job 146615547258 rouge exactement sur cinq écarts (deux bonus répétés et trois falsifications). Correctif 4ded0d5c1b91b424ad9c33f8a24fde415f8f1f95 : primitive commune du secteur et du gain, contrôle à la transition ; CI 47815696610 autonome 146617187436 verte, six mines et cinq refus, immutabilité, Architecture 47815710443 verte. Cumul et recette privée non démontrés, pas de fusion.\nV129 #82, base p.21 et extension p.13/15 : témoin 4fb7dd309448fd2fabde8537331a0f303c8de4c7, CI 47815318080 job 146615904145 rouge exactement sur quatre écarts (deux artefacts périmés et deux gains omis). Correctif 572aaa419d87f17fae6f9fb66b03a1603eab0a89 : réutilise génération réglementaire des deux artefacts de colonisation pour vérifier gains, PV, coûts et effets ; autonome 47815754431 job 146617371721 verte, Architecture 47815764861 verte. Deux artefacts, deux factions ; absence de secteur et prime proto, prime de type, immutabilité. Aucun test exhaustif des autres artefacts/pouvoirs ; statut conservé."
     },
     {
       "id": "R-185",

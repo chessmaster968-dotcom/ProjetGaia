@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage
-from factions import RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -253,6 +253,38 @@ def gain_geodens_valide(position, pid, groupe, coup):
     return coup['gains'].get('connaissance',0)==bonus_geodens(joueur,type_cible not in types)
 
 
+def gain_darkaniens_valide(position, pid, groupe, coup):
+    """V128 : valider le gain de colonisation sur l'état courant."""
+    joueur=position['players'][pid]
+    construction=coup['construction']
+    if joueur['raceId']!=16 or not construction or construction[1] not in (4,10) or groupe=='Placement initial':
+        return True
+    q,r=map(str,construction[0])
+    case=position['map'].get(q,{}).get(r)
+    if case is None:
+        return False
+    secteurs={h['tileNum'] for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])}
+    return coup['gains']==bonus_darkaniens(joueur,secteur_nouveau(case['tileNum'],secteurs))
+
+
+def effets_artefact_colonisation_valides(position, groupe, coup):
+    """Extension p. 15 : un artefact 1/2 est une mine sans secteur.
+    Réutiliser les effets réglementaires de génération, notamment le gain
+    Géodens et les primes de manche/technologie, sans score stratégique.
+    """
+    if groupe!='Artefact' or coup.get('artefact') not in (1,2):
+        return True
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    champs=('gains','pv','bonus_manche','detail_pv','cout','construction',
+            'piste','tech','cover','charge','jetons_i','jetons_iii','action',
+            'alliance','passe','tuile')
+    return any(g==groupe and e['artefact']==coup['artefact']
+               and all(e.get(k)==coup.get(k) for k in champs)
+               for (g,_),e in offres.items())
+
+
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
     if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
@@ -444,7 +476,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
-    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup)):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)

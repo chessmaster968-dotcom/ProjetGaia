@@ -66,7 +66,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -234,12 +234,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             ressources=dict(gains or {})
             if construit and events.get('mine'):
                 secteur=construit['tileNum']
-                nouveau_secteur=(0<secteur<100 or secteur>=200) and secteur not in secteurs_colonises
+                nouveau_secteur=secteur_nouveau(secteur,secteurs_colonises)
                 events['nouveau secteur']=int(nouveau_secteur)
-                if nouveau_secteur and race==16 and pi:
+                if bonus:=bonus_darkaniens(p,nouveau_secteur):
                     label+=' · +2 crédits et 1 connaissance (institut des Darkaniens)'
-                    ressources['credits']=ressources.get('credits',0)+2
-                    ressources['connaissance']=ressources.get('connaissance',0)+1
+                    for res,n in bonus.items(): ressources[res]=ressources.get(res,0)+n
             if (gain_geodens:=bonus_geodens(p,events.get('mine') and events.get('nouveau type'))):
                 label+=' · +3 connaissances (institut des Géodens)'
                 ressources['connaissance']=ressources.get('connaissance',0)+gain_geodens
