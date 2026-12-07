@@ -309,7 +309,7 @@ for manche_v110 in (3,6):
             apres_v110=etat_apres_v110['players'][pid_v110]
             assert apres_v110['hasPassed']
             if nom_v110=='jeton gratuit bol III':
-                assert apres_v110['power'][3]==3
+                assert apres_v110['power'][3]==j_v110['power'][3]+1
             elif nom_v110=='paiement indû':
                 assert apres_v110['gold']==9
             elif nom_v110=='consommation case commune':
