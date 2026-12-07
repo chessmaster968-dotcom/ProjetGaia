@@ -659,3 +659,16 @@ perime=appliquer(suite,'Mine ordinaire',ancienne,indice_paiement=0)
 assert perime is None or perime==nominal, ('V125 bonus Géodens répété',None if perime is None else perime[0]['players']['1']['knowledge'])
 assert suite==avant_suite
 print('V125 : premier type Géodens, type préexistant, offre périmée et immutabilité.',flush=True)
+
+# Un gain omis ou falsifié n'est pas non plus une offre valide.
+assert appliquer(d,'Mine ordinaire',{**premiere,'gains':{}},indice_paiement=0) is None
+sans=deepcopy(d)
+sans['players']['1']['buildings']['9']=1
+sans['map']['0']['0']['buildings'][0]['buildingId']=5
+sans_avant=deepcopy(sans)
+sans_gain=mine_v125(sans,1)
+assert sans_gain['gains'].get('connaissance',0)==0
+assert appliquer(sans,'Mine ordinaire',premiere,indice_paiement=0) is None
+assert appliquer(sans,'Mine ordinaire',sans_gain,indice_paiement=0) is not None
+assert sans==sans_avant and d==avant
+print('V125 : gain omis, institut absent, mine valide sans bonus.',flush=True)
