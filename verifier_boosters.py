@@ -273,3 +273,51 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+# V110 : le passage est gratuit et exclusif (base p.16, actions 6-9).
+# Le paiement d'une autre action, son jeton et sa construction ne sont pas
+# des conversions libres. Les gains de puissance du passage sont nuls.
+acceptes_v110=[]
+for manche_v110 in (3,6):
+    etat_v110=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v110=str(etat_v110['gamestate']['active_player'])
+    j_v110=etat_v110['players'][pid_v110]
+    etat_v110['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v110['board'].update(roundNum=manche_v110,availBoosters=[3,9,13])
+    etat_v110['board']['usedActions'][1]=0
+    j_v110.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v110={}
+    analyze(etat_v110,effets_v110,ignorer_alliances=True)
+    passer_v110=next(e for (g,_),e in effets_v110.items() if g=='Passer')
+    mine_v110=next(h for row in etat_v110['map'].values() for h in row.values()
+                   if any(str(b['playerId'])==pid_v110 and b['buildingId']==4 for b in h['buildings']))
+    avant_v110=deepcopy(etat_v110)
+    nominal_v110=appliquer(etat_v110,'Passer',passer_v110,indice_paiement=0)
+    assert nominal_v110 is not None
+    apres_v110=nominal_v110[0]['players'][pid_v110]
+    assert apres_v110['hasPassed'] and apres_v110['gold']==10 and apres_v110['power']==j_v110['power']
+    for nom_v110,modif_v110 in (
+        ('jeton gratuit bol III',{'jetons_iii':1}),
+        ('paiement indû',{'cout':(1,0,0,0,0,0,0)}),
+        ('consommation case commune',{'action':1}),
+        ('amélioration gratuite',{'construction':((mine_v110['q'],mine_v110['r']),5)}),
+    ):
+        res_v110=appliquer(etat_v110,'Passer',{**passer_v110,**modif_v110},indice_paiement=0)
+        if res_v110 is not None:
+            etat_apres_v110=res_v110[0]
+            apres_v110=etat_apres_v110['players'][pid_v110]
+            assert apres_v110['hasPassed']
+            if nom_v110=='jeton gratuit bol III':
+                assert apres_v110['power'][3]==j_v110['power'][3]+1
+            elif nom_v110=='paiement indû':
+                assert apres_v110['gold']==9
+            elif nom_v110=='consommation case commune':
+                assert etat_apres_v110['board']['usedActions'][1]==int(pid_v110)
+            else:
+                h=etat_apres_v110['map'][str(mine_v110['q'])][str(mine_v110['r'])]
+                assert any(str(b['playerId'])==pid_v110 and b['buildingId']==5 for b in h['buildings'])
+            acceptes_v110.append((manche_v110,nom_v110))
+        assert etat_v110==avant_v110
+assert not acceptes_v110,('V110 effets illégaux lors du passage',acceptes_v110)
+print('V110 : deux passages nominaux, huit refus de cumul, immutabilite.')
