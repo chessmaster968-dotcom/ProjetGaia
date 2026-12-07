@@ -273,3 +273,48 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+
+# V112 : base p.16, actions 7/8. Seuls les PV du booster rendu et
+# des technologies de passage sont dus. Une technologie d'action ne
+# peut pas etre consommee en passant.
+acceptes_v112=[]
+for manche_v112 in (3,6):
+    etat_v112=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v112=str(etat_v112['gamestate']['active_player'])
+    j_v112=etat_v112['players'][pid_v112]
+    etat_v112['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v112['board'].update(roundNum=manche_v112,availBoosters=[3,9,13])
+    j_v112.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,
+                  techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v112={}
+    analyze(etat_v112,effets_v112,ignorer_alliances=True)
+    passer_v112=next(e for (g,_),e in effets_v112.items() if g=='Passer')
+    avant_v112=deepcopy(etat_v112)
+    pv_v112=2*sum(b['buildingId']==5 and str(b['playerId'])==pid_v112
+                  for row in etat_v112['map'].values() for h in row.values()
+                  for b in h['buildings'])
+    assert passer_v112['pv']==pv_v112
+    nominal_v112=appliquer(etat_v112,'Passer',passer_v112,indice_paiement=0)
+    assert nominal_v112 is not None
+    apres_v112=nominal_v112[0]['players'][pid_v112]
+    assert apres_v112['hasPassed'] and apres_v112['score']==j_v112['score']+pv_v112
+    assert apres_v112['techs']==j_v112['techs']
+    for nom_v112,modif_v112 in (
+        ('PV gratuits',{'pv':pv_v112+7}),
+        ('PV dus supprimes',{'pv':pv_v112-1}),
+        ('action technologique consommee',{'tech_utilisee':9}),
+    ):
+        res_v112=appliquer(etat_v112,'Passer',{**passer_v112,**modif_v112},indice_paiement=0)
+        if res_v112 is not None:
+            apres_v112=res_v112[0]['players'][pid_v112]
+            assert apres_v112['hasPassed']
+            if 'pv' in modif_v112:
+                assert apres_v112['score']==j_v112['score']+modif_v112['pv']
+            else:
+                assert apres_v112['techs'][0]['isActionUsed']
+            acceptes_v112.append((manche_v112,nom_v112))
+        assert etat_v112==avant_v112
+assert not acceptes_v112,('V112 PV ou action technologique lors du passage',acceptes_v112)
+print('V112 : deux passages nominaux, six refus de PV/action technologique, immutabilite.')
