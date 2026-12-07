@@ -265,3 +265,58 @@ for extension in (False,True):
     assert appliquer(suite,'Recherche offerte',e) is None
     assert d==avant
 print('V72 : recherche offerte gratuite, renoncement, phase, péremption, consommation unique.')
+
+
+# V142 : base p.15/20/22/24, extension p.14 : paiement et récompenses
+# des progressions ordinaires et de l'Éclipse, avec conversion Gleens.
+erreurs_v142=[]
+nominales_v142=0
+paliers_v142=((1,1),(1,4),(1,5),(2,1),(2,3),(2,5),
+              (3,1),(3,3),(3,5),(4,2),(4,5),(5,5),(6,3),(6,5))
+for groupe in ('Recherche','Recherche via Éclipse'):
+    for piste,niveau in paliers_v142:
+        d,p=position()
+        d['board']['roundBonus'][2]=3
+        p.update(knowledge=8,power=[0,0,0,6],fedTiles=[{'fedTokenId':4,'isGreen':1}])
+        if groupe=='Recherche via Éclipse':
+            d['board']['config']['lostFleet']=True
+            d['board']['usedActions'][41]=0
+            next(s for s in d['board']['lostFleet']['ships'] if s['type']==15)['playerIds']=[int(PID)]
+        p['research'][piste]=niveau-1
+        e,=choix(d,piste,groupe)
+        avant=deepcopy(d)
+        suite=appliquer(d,groupe,e,indice_paiement=0)
+        assert suite is not None and suite[0]['players'][PID]['research'][piste]==niveau,(groupe,piste,niveau)
+        nominales_v142+=1
+        variantes=[('gains',{**e['gains'],'credits':e['gains'].get('credits',0)+1}),
+                   ('jetons_i',e['jetons_i']+1),('jetons_iii',e['jetons_iii']+1),
+                   ('charge',e['charge']+1),('pv',e['pv']+100),
+                   ('bonus_manche',e['bonus_manche']+1),
+                   ('detail_pv',{**e['detail_pv'],'Falsification':100}),
+                   ('tuile',5 if e['tuile']!=5 else 4),('piste',0)]
+        if groupe=='Recherche via Éclipse':
+            variantes.append(('cout',(0,0,0,0,0,0,0)))
+        for champ,valeur in variantes:
+            if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+                erreurs_v142.append((groupe,piste,niveau,champ))
+        assert d==avant
+    for academie in (0,1):
+        for piste in (2,3):
+            d,p=position()
+            p.update(raceId=4,knowledge=8,power=[0,0,0,6])
+            p['buildings']['8']=academie
+            if groupe=='Recherche via Éclipse':
+                d['board']['config']['lostFleet']=True
+                d['board']['usedActions'][41]=0
+                next(s for s in d['board']['lostFleet']['ships'] if s['type']==15)['playerIds']=[int(PID)]
+            e,=choix(d,piste,groupe)
+            assert e['gains']==({'minerai':1} if academie else {'qic':1})
+            avant=deepcopy(d)
+            suite=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite is not None,(groupe,piste,academie)
+            nominales_v142+=1
+            if appliquer(d,groupe,{**e,'gains':{'qic' if academie else 'minerai':1}},indice_paiement=0) is not None:
+                erreurs_v142.append((groupe,piste,'Gleens',academie))
+            assert d==avant
+assert not erreurs_v142, ('V142 progressions perimees/falsifiees',len(erreurs_v142),erreurs_v142)
+print(f'V142 : {nominales_v142} progressions nominales, 274 refus attendus, immutabilite.',flush=True)
