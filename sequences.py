@@ -75,7 +75,12 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
-    if groupe in ('Amélioration','Comptoir via Rébellion') and not pv_comptoir_valides(position,pid,coup):
+    if groupe in ('Amélioration','Comptoir via Rébellion') and not pv_construction_simple_valides(position,pid,coup,{'comptoir':1}):
+        return False
+    # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
+    race=position['players'][pid]['raceId']
+    if groupe=='Institut' and race!=18 and not pv_construction_simple_valides(
+            position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}):
         return False
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
@@ -106,9 +111,8 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
     return True
 
 
-def pv_comptoir_valides(position,pid,coup):
-    """Base p.24, extension p.13 : prime de manche et technologie de comptoir."""
-    events={'comptoir':1}
+def pv_construction_simple_valides(position,pid,coup,events):
+    """Base p.24 : primes courantes d’une construction sans acquisition tech."""
     manche=bonus_manche(position['board'],events)
     active={t['techId'] for t in position['players'][pid]['techs'] if not t.get('isCovered')}
     detail,_=pv_declencheurs_technologies(active,events,{'fois':1})
