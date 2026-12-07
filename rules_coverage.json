@@ -1,5 +1,5 @@
 {
-  "version": 119,
+  "version": 120,
   "date": "2026-12-07",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1576,7 +1576,9 @@
       "source": "base et extension",
       "code": "objectifs.py;analyse.py",
       "test": "verifier.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "reference_precise": "Livret de base p. 18 (objectifs finaux, recherche et ressources) ; extension p. 3.",
+      "evidence": "V120 (7 décembre 2026), main 2dc71f5, témoin ed96e965012a0b580bad250659e59875a89233e5, CI 47776516724 autonome 146484975171 réussi (log explicite), Architecture 47776542078 verte. Base p.18, extension p.3 : deux objectifs indépendants avec rangs inversés, ordre inversé, perturbation Gaia isolée, cumul terminal, 36 cas de recherche et 27 reliquats mixtes sans QIC ni puissance à convertir, immutabilité. Aucun moteur changé. Preuve réglementaire de cumul final, non de l'heuristique de projection avant la fin ; R-146 conserve son statut. R-156 renforcée ; conversions de fin de manche non couvertes par ce lot. Nouvelle recette cumulative requise."
     },
     {
       "id": "R-147",
@@ -1685,8 +1687,8 @@
       "code": "plans.py;evaluation.py;objectifs.py",
       "test": "verifier_objectifs_regles.py;verifier_plans.py",
       "status": "valide",
-      "evidence": "Audit du 4 décembre 2026 : Les composants passage, recherche et objectifs du décompte passent, dont une place modifiée après un dernier coup adverse. Cela ne démontre pas à lui seul tout le décompte final.\nAudit du 4 décembre 2026 : python verifier_objectifs_regles.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Calcul témoin indépendant de 88 PV : 50 au plateau après passage, 12 de recherche, 24 d’objectifs et 2 de ressources. Les réponses adverses jusqu’au dernier coup et le rang final sont aussi contrôlés par verifier_plans.py.",
-      "reference_precise": "Livret de base, pp. 16 et 18 (bonus de passage puis décompte final)."
+      "evidence": "Audit du 4 décembre 2026 : Les composants passage, recherche et objectifs du décompte passent, dont une place modifiée après un dernier coup adverse. Cela ne démontre pas à lui seul tout le décompte final.\nAudit du 4 décembre 2026 : python verifier_objectifs_regles.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Calcul témoin indépendant de 88 PV : 50 au plateau après passage, 12 de recherche, 24 d’objectifs et 2 de ressources. Les réponses adverses jusqu’au dernier coup et le rang final sont aussi contrôlés par verifier_plans.py.\nV120 (7 décembre 2026), main 2dc71f5, témoin ed96e965012a0b580bad250659e59875a89233e5, CI 47776516724 autonome 146484975171 réussi (log explicite), Architecture 47776542078 verte. Base p.18, extension p.3 : deux objectifs indépendants avec rangs inversés, ordre inversé, perturbation Gaia isolée, cumul terminal, 36 cas de recherche et 27 reliquats mixtes sans QIC ni puissance à convertir, immutabilité. Aucun moteur changé. Preuve réglementaire de cumul final, non de l'heuristique de projection avant la fin ; R-146 conserve son statut. R-156 renforcée ; conversions de fin de manche non couvertes par ce lot. Nouvelle recette cumulative requise.",
+      "reference_precise": "Livret de base p. 18 (objectifs finaux, recherche et ressources) ; extension p. 3."
     },
     {
       "id": "R-157",
