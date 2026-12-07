@@ -28,6 +28,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Extension p.13 : la pose d'un anneau est exclusivement une action Moweyds.
+    if coup.get('anneau') and groupe!='Institut Moweyds':
+        return False
     # Base p. 16 / extension p. 14 : passage sans ressources, puissance ni action tech ; PV dus seulement.
     if groupe=='Passer' and (any(coup.get(k) for k in ('gains','jetons_i','charge','jetons_iii'))
                              or any(coup['cout']) or action or coup['construction']
