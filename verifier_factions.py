@@ -1299,3 +1299,62 @@ for extension in (False,True):
             assert d==avant
 assert not erreurs_v138, ('V138',len(erreurs_v138),erreurs_v138)
 print(f'V138 : {nominales_v138} transitions nominales et {nominales_v138*4} refus PV Firaks/Bescods, immutabilite.',flush=True)
+
+# V139 : sommets Terraformation et Gaia des actions Firaks/Bescods.
+# Base p.22 et 24 : jeton de fédération / 4 PV + structures Gaia (pas de gaiaformeur).
+erreurs_v139=[]
+nominales_v139=0
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,tuile_manche,tuile in ((1,4,4),(1,2,6),(4,2,4),(4,5,4)):
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['bonusFedToken']=tuile
+            d['board']['roundBonus'][d['board']['roundNum']]=tuile_manche
+            p.update(research=[0]+[4]*6, fedTiles=[{'fedTokenId':5,'isGreen':1}],
+                     techs=[{'techId':22,'isCovered':0,'isActionUsed':0},
+                            {'techId':24,'isCovered':0,'isActionUsed':0}],
+                     hasUsedPiAction=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            cases=[h for row in d['map'].values() for h in row.values()]
+            mines=[h for h in cases if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings'])]
+            for h in cases:
+                if h['planetType']==8:
+                    h['planetType']=1
+            mines[0]['planetType']=8
+            vide=next(h for h in cases if h['planetType'] and not h['buildings'])
+            vide['planetType']=8
+            vide['buildings']=[{'playerId':1,'buildingId':2,'isPartOfFed':0}]
+            if race==11:
+                next(b for b in mines[0]['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            prime={4:5,2:2,5:3 if race==11 else 0}[tuile_manche]
+            detail={'Technologie 22':2,'Action':{4:7,6:6}[tuile] if piste==1 else 5}
+            if race==11:
+                detail['Technologie 24']=3
+            if prime:
+                detail['Manche']=prime
+            assert e['detail_pv']==detail and e['pv']==sum(detail.values()), (race,piste,e['detail_pv'],detail)
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite['players']['1']['score']-p['score']==sum(detail.values())
+            assert suite['players']['1']['research'][piste]==5
+            assert suite['players']['1']['fedTiles'][0]['isGreen']==0
+            nominales_v139+=1
+            variantes=[('PV',{**e,'pv':e['pv']+1}),
+                       ('detail',{**e,'detail_pv':{**detail,'Action':detail['Action']+1}}),
+                       ('manche',{**e,'bonus_manche':prime+1}),
+                       ('total constant',{**e,'detail_pv':{'Action':e['pv']}}),
+                       ('tuile',{**e,'tuile':None if piste==1 else 4})]
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v139.append((extension,race,piste,tuile_manche,motif))
+            assert d==avant
+assert not erreurs_v139, ('V139',len(erreurs_v139),erreurs_v139)
+print(f'V139 : {nominales_v139} transitions nominales et {nominales_v139*5} refus sommets Terraformation/Gaia, immutabilite.',flush=True)
