@@ -1,7 +1,7 @@
 {
-  "version": 76,
-  "date": "2026-12-05",
-  "base_commit": "367b55578400eda0304618a177dd0d558bdb8d6f",
+  "version": 110,
+  "date": "2026-12-07",
+  "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
   "inventory_complete": false,
   "method": "Inventaire provisoire. Une règle est validée lorsque sa référence précise, le test exécuté et son résultat concordent. Une ligne peut regrouper plusieurs sous-règles : une réussite partielle ne valide pas toute la ligne.",
@@ -49,7 +49,7 @@
       "test": "verifier_boosters.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. La simulation acquiert un booster disponible, rend celui de la manche en cours, enregistre le passage et refuse un second passage."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. La simulation acquiert un booster disponible, rend celui de la manche en cours, enregistre le passage et refuse un second passage.\nV110, 7 décembre 2026 : témoin #68 a63e5eaa1fe114c20f62d0f46f3cd783617d00df sur main 2dc71f5. Régressions 47720060860, autonome 146305390754 : AssertionError explicite, huit falsifications acceptées (manches 3/6 : nouveau jeton bol III, paiement 1 crédit, consommation d'une case commune, amélioration gratuite en comptoir). Deux passages nominaux et immutabilité passent. Référence livret de base p.16 actions 7-9 et extension p.14 appendice III. Correction candidate dans tarif_amelioration_valide : refus de ces quatre effets, sans modifier la génération, les conversions libres, les PV de passage, les coefficients, les variantes ni le budget. Tests après correction à relever, statut inchangé."
     },
     {
       "id": "R-005",
@@ -60,7 +60,7 @@
       "test": "verifier_boosters.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. À la sixième manche, aucun nouveau booster n’est attribué et le booster rendu ne peut pas rapporter une seconde fois."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. À la sixième manche, aucun nouveau booster n’est attribué et le booster rendu ne peut pas rapporter une seconde fois.\nV110, 7 décembre 2026 : témoin #68 a63e5eaa1fe114c20f62d0f46f3cd783617d00df sur main 2dc71f5. Régressions 47720060860, autonome 146305390754 : AssertionError explicite, huit falsifications acceptées (manches 3/6 : nouveau jeton bol III, paiement 1 crédit, consommation d'une case commune, amélioration gratuite en comptoir). Deux passages nominaux et immutabilité passent. Référence livret de base p.16 actions 7-9 et extension p.14 appendice III. Correction candidate dans tarif_amelioration_valide : refus de ces quatre effets, sans modifier la génération, les conversions libres, les PV de passage, les coefficients, les variantes ni le budget. Tests après correction à relever, statut inchangé."
     },
     {
       "id": "R-006",
@@ -1010,7 +1010,7 @@
       "code": "objectifs.py;boosters.py;report.py;plans.py",
       "test": "verifier_boosters.py",
       "status": "valide",
-      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Boosters et technologie active se cumulent ; la tuile recouverte est ignorée. Passage joué et implicite donnent le même score lors des revenus suivants.",
+      "evidence": "Le booster rendu et la technologie de passage active se cumulent. Une technologie recouverte est exclue. Les branches avant et après le passage aboutissent au même score après les revenus, y compris les revenus en PV.\nAudit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Boosters et technologie active se cumulent ; la tuile recouverte est ignorée. Passage joué et implicite donnent le même score lors des revenus suivants.\nV110, 7 décembre 2026 : témoin #68 a63e5eaa1fe114c20f62d0f46f3cd783617d00df sur main 2dc71f5. Régressions 47720060860, autonome 146305390754 : AssertionError explicite, huit falsifications acceptées (manches 3/6 : nouveau jeton bol III, paiement 1 crédit, consommation d'une case commune, amélioration gratuite en comptoir). Deux passages nominaux et immutabilité passent. Référence livret de base p.16 actions 7-9 et extension p.14 appendice III. Correction candidate dans tarif_amelioration_valide : refus de ces quatre effets, sans modifier la génération, les conversions libres, les PV de passage, les coefficients, les variantes ni le budget. Tests après correction à relever, statut inchangé.",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer). Livret de base, p. 24 (technologies de passage)."
     },
     {
@@ -1498,7 +1498,7 @@
       "test": "verifier_boosters.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 16, action 8 (Passer).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Le bonus du dernier passage augmente le score une seule fois ; l’évaluation finale ne le recompte pas."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_boosters.py réussi(s) sur 3d192b3. Le bonus du dernier passage augmente le score une seule fois ; l’évaluation finale ne le recompte pas.\nV110, 7 décembre 2026 : témoin #68 a63e5eaa1fe114c20f62d0f46f3cd783617d00df sur main 2dc71f5. Régressions 47720060860, autonome 146305390754 : AssertionError explicite, huit falsifications acceptées (manches 3/6 : nouveau jeton bol III, paiement 1 crédit, consommation d'une case commune, amélioration gratuite en comptoir). Deux passages nominaux et immutabilité passent. Référence livret de base p.16 actions 7-9 et extension p.14 appendice III. Correction candidate dans tarif_amelioration_valide : refus de ces quatre effets, sans modifier la génération, les conversions libres, les PV de passage, les coefficients, les variantes ni le budget. Tests après correction à relever, statut inchangé."
     },
     {
       "id": "R-143",
