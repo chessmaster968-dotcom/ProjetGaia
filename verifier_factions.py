@@ -1358,3 +1358,62 @@ for extension in (False,True):
             assert d==avant
 assert not erreurs_v139, ('V139',len(erreurs_v139),erreurs_v139)
 print(f'V139 : {nominales_v139} transitions nominales et {nominales_v139*5} refus sommets Terraformation/Gaia, immutabilite.',flush=True)
+
+
+# V140 : base p.15,21,22 : gains uniques, charge et déblocages sur les six pistes.
+# Les oracles sont indépendants du barème de génération, les mutations
+# conservent le coût et la cible. La navigation 5 déclenche une mine distincte.
+erreurs_v140=[]
+nominales_v140=0
+cas_v140=[
+    (1,0,{'minerai':2},0,0,0),(1,1,{},0,0,0),
+    (1,2,{},3,0,0),(1,3,{'minerai':2},0,0,0),
+    (1,4,{'minerai':2},0,0,0),
+    (2,0,{'qic':1},0,0,0),(2,2,{'qic':1},3,0,0),(2,4,{},0,0,0),
+    (3,1,{'qic':1},0,0,0),(3,2,{'qic':2},3,0,0),(3,4,{'qic':4},0,0,0),
+    (4,0,{},0,0,1),(4,1,{},0,3,0),(4,2,{},3,0,1),(4,3,{},0,0,1),
+    (5,4,{'minerai':3,'credits':6},6,0,0),(6,4,{'connaissance':9},0,0,0)]
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,niveau,gains,charge,jetons,formers in cas_v140:
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['bonusFedToken']=4
+            d['board']['roundBonus'][d['board']['roundNum']]=2
+            p.update(research=[0]+[niveau]*6, fedTiles=[{'fedTokenId':5,'isGreen':1}],
+                     techs=[], hasUsedPiAction=0, gold=2,ore=1,knowledge=1,qic=1,
+                     power=[0,8,0,0],numAvailGaiaformers=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            if race==11:
+                case=next(h for row in d['map'].values() for h in row.values()
+                          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+                next(b for b in case['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            assert e['gains']==gains and e['charge']==charge and e['jetons_i']==jetons and e['jetons_iii']==0, (race,piste,niveau,e)
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            j=suite['players']['1']
+            for cle,champ in (('minerai','ore'),('credits','gold'),('connaissance','knowledge'),('qic','qic')):
+                assert j[champ]-p[champ]==gains.get(cle,0)
+            assert j['research'][piste]==niveau+1 and j['numAvailGaiaformers']==formers
+            assert j['power']==[jetons,8-charge,charge,0]
+            nominales_v140+=1
+            variantes=[('gains',{**e,'gains':{**gains,'credits':gains.get('credits',0)+1}}),
+                       ('charge',{**e,'charge':charge+1}),
+                       ('jetons I',{**e,'jetons_i':jetons+1}),
+                       ('jetons III',{**e,'jetons_iii':1})]
+            if piste==2 and niveau==4:
+                variantes.extend([('PV navigation',{**e,'pv':e['pv']+1}),
+                                  ('tuile navigation',{**e,'tuile':4})])
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v140.append((extension,race,piste,niveau,motif))
+            assert d==avant
+assert not erreurs_v140, ('V140',len(erreurs_v140),erreurs_v140)
+print(f'V140 : {nominales_v140} transitions nominales et rejets des gains, charges, jetons et PV Navigation, immutabilite.',flush=True)
