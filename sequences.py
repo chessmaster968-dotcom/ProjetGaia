@@ -127,6 +127,23 @@ def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,jou
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
 
 
+def effets_artefact_colonisation_valides(position, groupe, coup):
+    """Extension p. 15 : un artefact 1/2 est une mine sans secteur.
+    Réutiliser les effets réglementaires de génération, notamment le gain
+    Géodens et les primes de manche/technologie, sans score stratégique.
+    """
+    if groupe!='Artefact' or coup.get('artefact') not in (1,2):
+        return True
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    champs=('gains','pv','bonus_manche','detail_pv','cout','construction',
+            'piste','tech','cover','charge','jetons_i','jetons_iii','action',
+            'alliance','passe','tuile')
+    return any(g==groupe and e['artefact']==coup['artefact']
+               and all(e.get(k)==coup.get(k) for k in champs)
+               for (g,_),e in offres.items())
+
+
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
     if groupe in ('Charge passive','Revenus','Phase Gaia'):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
@@ -318,7 +335,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
-    if not tarif_amelioration_valide(position,pid,groupe,coup):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
