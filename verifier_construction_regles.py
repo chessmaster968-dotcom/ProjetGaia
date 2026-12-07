@@ -877,3 +877,37 @@ for groupe,extension in (('Amélioration',False),('Amélioration',True),
     assert autre==copie and d==avant
 assert not erreurs_v135, ('V135 PV comptoirs perimes',erreurs_v135)
 print('V135 : quinze comptoirs nominaux, vingt-et-un refus de PV perimes/falsifies, immutabilite.',flush=True)
+
+# V136 — base p. 13, 20, 24 : institut ordinaire, dont Gleens.
+# Les Gleens gagnent leur tuile Alliance (0 PV propres), qui déclenche
+# la prime de manche Alliance si elle est en vigueur.
+erreurs_v136=[]
+for extension,race in ((False,1),(True,1),(False,4),(True,4),(True,12)):
+    d,p=position(6 if race==12 else 5)
+    d['board']['config']['lostFleet']=extension
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=9
+    d['board']['roundBonus'][3]=4
+    p.update(raceId=race,gold=30,ore=15,qic=8,knowledge=8,hasPassed=0,
+             techs=[],artifacts=[],fedTiles=[])
+    e,=choix(d,'Institut',(0,0),9)
+    assert e['pv']==e['bonus_manche']==5,(extension,race,e['detail_pv'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Institut',e,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players'][PID]['score']==p['score']+5
+    courant=deepcopy(d)
+    courant['board']['roundNum']=3
+    fraiche,=choix(courant,'Institut',(0,0),9)
+    attendu=5*int(race==4)
+    assert fraiche['pv']==fraiche['bonus_manche']==attendu
+    copie=deepcopy(courant)
+    correcte=appliquer(courant,'Institut',fraiche,indice_paiement=0)
+    assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu
+    if appliquer(courant,'Institut',e,indice_paiement=0) is not None and race!=4:
+        erreurs_v136.append((extension,race,'manche'))
+    for champ,valeur in (('pv',105),('bonus_manche',0),('detail_pv',{})):
+        if appliquer(d,'Institut',{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v136.append((extension,race,champ))
+    assert d==avant and courant==copie
+assert not erreurs_v136, ('V136 PV instituts ordinaires',erreurs_v136)
+print('V136 : dix instituts nominaux, dix-huit refus de PV perimes/falsifies, immutabilite.',flush=True)
