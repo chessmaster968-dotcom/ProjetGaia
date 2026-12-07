@@ -857,12 +857,23 @@ for groupe,extension in (('Amélioration',False),('Amélioration',True),
         correcte=appliquer(courant,groupe,fraiche,indice_paiement=0)
         assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu
         perime=appliquer(courant,groupe,e,indice_paiement=0)
-        if perime is not None and perime!=correcte:
+        if perime is not None:
             erreurs_v135.append((groupe,extension,motif))
         assert courant==copie
     for champ,valeur in (('pv',e['pv']+100),('bonus_manche',0),('detail_pv',{})):
         if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
             erreurs_v135.append((groupe,extension,champ))
-    assert d==avant
+    # Seconde tuile comptoir : 4 PV ; avec la technologie, 7 PV.
+    autre=deepcopy(d)
+    autre['board']['roundBonus'][2]=6
+    autre['players'][PID]['techs']=[{'techId':24,'isCovered':0,'isActionUsed':0}]
+    nouvelle,=choix(autre,groupe,(0,0),5)
+    assert nouvelle['pv']==7 and nouvelle['bonus_manche']==4
+    copie=deepcopy(autre)
+    suite=appliquer(autre,groupe,nouvelle,indice_paiement=0)
+    assert suite is not None and suite[0]['players'][PID]['score']==p['score']+7
+    if appliquer(autre,groupe,e,indice_paiement=0) is not None:
+        erreurs_v135.append((groupe,extension,'tuile 4 PV'))
+    assert autre==copie and d==avant
 assert not erreurs_v135, ('V135 PV comptoirs perimes',erreurs_v135)
-print('V135 : douze comptoirs nominaux, dix-huit refus de PV perimes/falsifies, immutabilite.',flush=True)
+print('V135 : quinze comptoirs nominaux, vingt-et-un refus de PV perimes/falsifies, immutabilite.',flush=True)
