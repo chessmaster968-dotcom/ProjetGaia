@@ -3,11 +3,11 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance
 from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
-from puissance import reactions
+from puissance import reactions, charge_recherche
 from objectifs import pv_sommet_gaia, compteurs, technologies, pistes, types_colonises, bonus_manche, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
@@ -118,15 +118,25 @@ def effets_institut_ordinaire_valides(position,pid,coup,race):
             and pv_construction_simple_valides(position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}))
 
 
+def gains_recherche_faction_valides(position,pid,coup,tuile):
+    """Base p.15/22 : vérifier les gains bruts avant plafonds et paiements."""
+    joueur=position['players'][pid]
+    piste=coup['piste']
+    gains,jetons=gains_recherche_immediats(piste,joueur['research'][piste]+1) if piste else ({},0)
+    for res,n in ALLIANCE_RESOURCES.get(tuile,{}).items():
+        gains[res]=gains.get(res,0)+n
+    i,iii=jetons_alliance(tuile)
+    return (coup['gains']==gains and coup['jetons_i']==jetons+i and coup['jetons_iii']==iii
+            and coup['charge']==charge_recherche(joueur,piste)
+            and not any(coup.get(k) for k in ('tech','cover','tech_utilisee','pierre_gaia','vers_gaia')))
+
+
 def pv_recherche_faction_valides(position,pid,groupe,coup):
-    """Base p.21-24 : primes de recherche et de comptoir, sauf Navigation 5."""
+    """Base p.21-24 : gains et primes de recherche ; mine Navigation distincte."""
     piste=coup['piste']
     if not 0<=piste<=6:
         return False
     sommet=bool(piste and position['players'][pid]['research'][piste]==4)
-    if piste==2 and sommet:
-        # Placement immédiat de la planète perdue : oracle séparé.
-        return True
     events={'recherche':int(bool(piste)),'comptoir':int(groupe=='Institut Firaks')}
     action=0
     tuile=None
@@ -138,7 +148,7 @@ def pv_recherche_faction_valides(position,pid,groupe,coup):
         action=ALLIANCE_REWARDS[tuile][0]
     elif piste==4 and sommet:
         action=pv_sommet_gaia(compteurs(position,pid)[1])
-    if coup['tuile']!=tuile:
+    if coup['tuile']!=tuile or not gains_recherche_faction_valides(position,pid,coup,tuile):
         return False
     return pv_construction_simple_valides(position,pid,coup,events,action)
 
