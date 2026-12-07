@@ -102,3 +102,50 @@ assert sum(pv[k] for k in ('pv','recherche','objectifs','ressources')) == 88
 assert [x['pv'] for x in pv['detail_objectifs']] == [12,12]
 assert d['players'][a]['score'] == 47
 print('Treize bonus de manche, neuf objectifs finaux, compteurs et décompte indépendant vérifiés.')
+
+
+# V119 : oracles du partage des rangs (base p.18), du joueur neutre
+# (base p.7) et de l'inéligibilité sans institut/ académie (extension p.15).
+from itertools import permutations
+from objectifs import classement
+cas_rangs = (
+    ((9, 6), (18, 12)), ((9, 9), (15, 15)),
+    ((9, 6, 3), (18, 12, 6)), ((9, 9, 3), (15, 15, 6)),
+    ((9, 3, 3), (18, 9, 9)), ((3, 3, 3), (12, 12, 12)),
+    ((9, 6, 3, 0), (18, 12, 6, 0)), ((9, 9, 3, 0), (15, 15, 6, 0)),
+    ((9, 6, 6, 0), (18, 9, 9, 0)), ((9, 6, 0, 0), (18, 12, 3, 3)),
+    ((9, 9, 3, 3), (15, 15, 3, 3)), ((9, 9, 9, 0), (12, 12, 12, 0)),
+    ((9, 3, 3, 3), (18, 6, 6, 6)), ((3, 3, 3, 3), (9, 9, 9, 9)),
+)
+n = 0
+for valeurs, prix in cas_rangs:
+    for ordre in permutations(range(len(valeurs))):
+        scores = {str(i): valeurs[i] for i in ordre}
+        attendu = {str(i): prix[i] for i in ordre}
+        assert classement(scores) == attendu, (scores, attendu)
+        n += 1
+assert classement({'a': 9, 'b': 0, 'c': 0}, 8) == {'a':18,'b':0,'c':0}
+assert classement({'a': 0, 'b': 0, 'c': 0}, 8) == {'a':0,'b':0,'c':0}
+assert classement({'a': 9, 'b': 0, 'c': 0}, 4) == {'a':18,'b':9,'c':9}
+
+# Un objectif officiel illustré p.7 : satellite neutre à 8.
+# Position vide : deux humains à égalité derrière le neutre.
+for taille in (2,3,4):
+    etat = deepcopy(d)
+    etat['map'] = {}
+    etat['board']['endGameBonus'] = [6]
+    etat['players'] = {j: deepcopy(d['players'][j]) for j in (a,b,c)[:taille]}
+    if taille == 4:
+        etat['players']['999'] = deepcopy(d['players'][c])
+    for j in etat['players'].values():
+        j.update(raceId=1, artifacts=[])
+    avant = deepcopy(etat)
+    objectif, = objectifs_fin(etat)
+    assert etat == avant
+    if taille == 2:
+        assert objectif['compteurs'] == {a:0,b:0,'neutre':8}
+        assert objectif['pv'] == {a:9,b:9,'neutre':18}
+    else:
+        assert set(objectif['compteurs']) == set(etat['players'])
+        assert set(objectif['pv'].values()) == {12 if taille==3 else 9}
+print(f'V119 : {n} permutations de rangs, 3 cas distance/objectif ordinaire et neutre à 2/3/4 joueurs.')
