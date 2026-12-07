@@ -75,6 +75,8 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
+    if groupe in ('Amélioration','Comptoir via Rébellion') and not pv_comptoir_valides(position,pid,coup):
+        return False
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
         return bool(special and action==special[0]
@@ -102,6 +104,18 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
             return False
     return True
+
+
+def pv_comptoir_valides(position,pid,coup):
+    """Base p.24, extension p.13 : prime de manche et technologie de comptoir."""
+    events={'comptoir':1}
+    manche=bonus_manche(position['board'],events)
+    active={t['techId'] for t in position['players'][pid]['techs'] if not t.get('isCovered')}
+    detail,_=pv_declencheurs_technologies(active,events,{'fois':1})
+    if manche:
+        detail['Manche']=manche
+    return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
+            and coup['detail_pv']==detail)
 
 
 def pv_mine_valides(position,pid,coup,case,partage,terra):
