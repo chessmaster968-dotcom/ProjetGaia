@@ -51,6 +51,25 @@ AMELIORATIONS_VAISSEAUX = {
     'Laboratoire via Crépuscule': (39,6,(0,2,0,0,3,0,0)),
 }
 
+def gains_recherche_immediats(piste,niveau,accepte_qic=True):
+    """Base p.22 : ressources et jetons I du palier, hors tuile Alliance."""
+    gains={}
+    if piste==1 and niveau in (1,4):
+        gains['minerai']=2
+    qic=(1,1,2,2,4)[niveau-1] if piste==3 else int(piste==2 and niveau in (1,3))
+    if qic:
+        gains['qic' if accepte_qic else 'minerai']=qic
+    if piste==5 and niveau==5:
+        gains.update(minerai=3,credits=6)
+    if piste==6 and niveau==5:
+        gains['connaissance']=9
+    return gains,3*int(piste==4 and niveau==2)
+
+
+def jetons_alliance(tuile):
+    return 2*int(tuile in (3,17)),int(tuile==17)
+
+
 def prix_amelioration_vaisseau(groupe):
     cout=AMELIORATIONS_VAISSEAUX[groupe][2]
     return dict(o=cout[1],power=cout[4])
@@ -250,13 +269,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             nouveaux_jetons_iii=0
             if track:
                 niveau=p['research'][track]+1
+                gains_piste,jetons_piste=gains_recherche_immediats(track,niveau,accepte_qic)
+                for res,n in gains_piste.items(): ressources[res]=ressources.get(res,0)+n
+                nouveaux_jetons+=jetons_piste
                 if niveau==5:
                     label+=' · retourner une tuile Alliance verte'
                 if track==1:
                     label+=f' · coût par étape : {TERRAFORM_COST[niveau]} minerai(s)'
                     if niveau in (1,4):
                         label+=' · +2 minerais'
-                        ressources['minerai']=ressources.get('minerai',0)+2
                     if niveau==5:
                         tuile=int(board.get('bonusFedToken') or 0)
                         if tuile:
@@ -267,18 +288,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     label+=f' · portée de base : {NAVIGATION_RANGE[niveau]}'
                     if niveau==5:
                         label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
-                qic_gagnes=(1,1,2,2,4)[niveau-1] if track==3 else int(track==2 and niveau in (1,3))
+                qic_gagnes=sum(gains_piste.values()) if track in (2,3) else 0
                 if qic_gagnes:
                     unite='QIC' if accepte_qic else 'minerai(s) (Gleens)'
                     label+=f' · +{qic_gagnes} {unite}'
-                    ressource='qic' if accepte_qic else 'minerai'
-                    ressources[ressource]=ressources.get(ressource,0)+qic_gagnes
                 if track==4:
                     label+=f' · coût d’un projet Gaia : {GAIA_COST[niveau]} jetons'
                     if niveau in (1,3,4):
                         label+=' · +1 gaiaformeur'
                     elif niveau==2:
-                        nouveaux_jetons+=3
                         label+=' · +3 jetons en bol I'
                     elif niveau==5:
                         pv_action+=pv_sommet_gaia(metrics)
@@ -286,8 +304,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if track==5:
                     if niveau==5:
                         label+=' · +3 minerais et +6 crédits · fin du revenu de cette piste'
-                        ressources['minerai']=ressources.get('minerai',0)+3
-                        ressources['credits']=ressources.get('credits',0)+6
                     else:
                         revenu=ECONOMY_INCOME[niveau]
                         if fleet and niveau in (3,4):
@@ -295,8 +311,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                             revenu=FLEET_ECONOMY_INCOME[overlay][niveau-3]
                         label+=f' · revenu de la piste : {revenu}'
                 if track==6:
-                    if niveau==5:
-                        ressources['connaissance']=ressources.get('connaissance',0)+9
                     label+=(' · +9 connaissances · fin du revenu de cette piste' if niveau==5
                             else f' · revenu de la piste : {niveau} connaissance(s)')
             if tuile_alliance is not None:
@@ -309,8 +323,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     if res=='qic' and not accepte_qic:
                         res='minerai'
                     ressources[res]=ressources.get(res,0)+n
-                nouveaux_jetons+=2 if tuile_alliance in (3,17) else 0
-                nouveaux_jetons_iii+=int(tuile_alliance==17)
+                jetons,jetons_iii=jetons_alliance(tuile_alliance)
+                nouveaux_jetons+=jetons
+                nouveaux_jetons_iii+=jetons_iii
             manche=bonus_manche(board,events)
             detail_pv={"Manche":manche}
             if pv_action:
