@@ -102,3 +102,60 @@ assert sum(pv[k] for k in ('pv','recherche','objectifs','ressources')) == 88
 assert [x['pv'] for x in pv['detail_objectifs']] == [12,12]
 assert d['players'][a]['score'] == 47
 print('Treize bonus de manche, neuf objectifs finaux, compteurs et décompte indépendant vérifiés.')
+
+
+# V120 : objectifs indépendants et cumulables, recherche et ressources
+# en fin de partie (livret de base p.18). Pas de projection de conversions :
+# réserve volontairement sans QIC ni puissance disponible.
+from evaluation import composantes_detaillees
+
+terminal = deepcopy(fin)
+terminal['board']['endGameBonus'] = [2, 4]
+avant_terminal = deepcopy(terminal)
+bats, gaia = objectifs_fin(terminal)
+assert bats['pv'] == {a:18, b:12, c:6}
+assert gaia['pv'] == {a:12, b:18, c:6}
+for j, total in ((a,30),(b,30),(c,12)):
+    assert composantes_detaillees(terminal,j,[bats,gaia])['objectifs'] == total
+terminal['board']['endGameBonus'].reverse()
+assert objectifs_fin(terminal) == [gaia,bats]
+assert terminal['players'] == avant_terminal['players']
+assert terminal['map'] == avant_terminal['map']
+terminal['board']['endGameBonus'].reverse()
+assert terminal == avant_terminal
+
+# Rejoindre le rival sur Gaia sans changer les rangs de bâtiments.
+perturbe = deepcopy(terminal)
+perturbe['map']['20'] = {'0': dict(q=20,r=0,planetType=8,tileNum=2,
+    buildings=[dict(playerId=int(a),buildingId=4,isPartOfFed=0)])}
+bats2, gaia2 = objectifs_fin(perturbe)
+assert bats2['pv'] == bats['pv']
+assert gaia2['pv'] == {a:15,b:15,c:6}
+assert composantes_detaillees(perturbe,a,[bats2,gaia2])['objectifs'] == 33
+assert terminal == avant_terminal
+
+# Un oracle indépendant par niveau et par piste, puis par reliquat mixte.
+joueur_final = terminal['players'][a]
+joueur_final.update(gold=0,ore=0,knowledge=0,qic=0,power=[0]*4)
+niveaux_pv = (0,0,0,4,8,12)
+for piste in range(1,7):
+    for niveau, pv_attendu in enumerate(niveaux_pv):
+        joueur_final['research'] = [0]*7
+        joueur_final['research'][piste] = niveau
+        avant = deepcopy(terminal)
+        score = composantes_detaillees(terminal,a,[bats,gaia])
+        assert score['recherche'] == pv_attendu, (piste,niveau,score)
+        assert score['ressources'] == 0
+        assert terminal == avant
+joueur_final['research'] = [0,0,1,2,3,4,5]
+for cr in range(3):
+    for ore in range(3):
+        for k in range(3):
+            joueur_final.update(gold=cr,ore=ore,knowledge=k)
+            avant = deepcopy(terminal)
+            score = composantes_detaillees(terminal,a,[bats,gaia])
+            assert score['recherche'] == 24
+            assert score['ressources'] == (cr+ore+k)//3, (cr,ore,k,score)
+            assert score['objectifs'] == 30
+            assert terminal == avant
+print('V120 : deux objectifs independants et cumulables, 36 cas recherche et 27 reliquats mixtes sans conversion.')
