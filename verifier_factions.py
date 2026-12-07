@@ -617,3 +617,62 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V121 : diagnostic de l'assertion historique verifier_transitions.py:72.
+# Base p.10,21 : le choix Itars est facultatif, répétable pour 4 jetons.
+# Séparer les transitions légales de la sélection heuristique de report.py.
+from report import resoudre_gaia
+from evaluation import evaluation
+
+historique=deepcopy(sample)
+pid_h=str(historique['gamestate']['active_player'])
+joueur_h=historique['players'][pid_h]
+joueur_h.update(raceId=14,power=[8,0,0,0],knowledge=0,gold=0,qic=0,ore=0,
+                 techs=[],score=0,research=[0,3,3,3,3,3,3])
+joueur_h['buildings']['9']=0
+avant_h=deepcopy(historique)
+importe=deepcopy(historique)
+importe['gamestate'].update(name='stateGaiaRace14',args=[])
+for restant in (8,4):
+    choix={}
+    analyze(importe,choix,ignorer_alliances=True)
+    avant=deepcopy(importe)
+    fin_offre=next(e for (g,_),e in choix.items() if g=='Phase Gaia' and not e['tech'])
+    fin,_=appliquer(importe,'Phase Gaia',fin_offre)
+    assert fin['players'][pid_h]['power'][0]==0
+    assert fin['players'][pid_h]['power'][1]==importe['players'][pid_h]['power'][1]+restant
+    achats=[e for (g,_),e in choix.items() if g=='Phase Gaia' and e['tech'] and not e['incomplet']]
+    valides=[]
+    for e in achats:
+        resultat=appliquer(importe,'Phase Gaia',e)
+        if resultat is None:
+            continue
+        suite,_=resultat
+        assert suite['players'][pid_h]['power'][0]==restant-4
+        assert len(suite['players'][pid_h]['techs'])==len(importe['players'][pid_h]['techs'])+1
+        valides.append(suite)
+    assert valides, ('V121 aucune technologie légale',restant)
+    assert importe==avant
+    print('V121 Itars',restant,'jetons :',len(achats),'offres,',len(valides),'rejeux légaux ; arrêt facultatif légal.',flush=True)
+    # Comparer la même convention que report.py : rendre les jetons non dépensés.
+    from dataclasses import replace
+    from puissance import Bols
+    def valeur_retour(etat):
+        j=etat['players'][pid_h]
+        b=Bols.joueur(j)
+        rendu=replace(b,gaia=0,i=b.i+b.gaia).appliquer(j)
+        return evaluation({**etat,'players':{**etat['players'],pid_h:rendu}},pid_h)
+    stop=evaluation(fin,pid_h)
+    meilleur=max(valeur_retour(s) for s in valides)
+    print('V121 valeur',restant,'jetons : arrêt=',round(stop,6),
+          'meilleur achat=',round(meilleur,6),'delta=',round(meilleur-stop,6),flush=True)
+    importe=max(valides,key=valeur_retour)
+assert len(importe['players'][pid_h]['techs'])==2
+assert importe['players'][pid_h]['power'][0]==0
+assert historique==avant_h
+projection=resoudre_gaia(historique,pid_h)
+print('V121 report historique :',len(projection['players'][pid_h]['techs']),
+      'technologies retenues, power=',projection['players'][pid_h]['power'],
+      'note=',evaluation(projection,pid_h),' ; deux acquisitions manuelles légales.',
+      flush=True)
+assert historique==avant_h
