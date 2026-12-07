@@ -104,23 +104,15 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
     return True
 
 
-def pv_mine_ordinaire_valides(position,pid,groupe,coup):
-    """V131, base p.24 : vérifier les PV de la mine sur l'état courant."""
-    if groupe!='Mine ordinaire':
-        return True
-    if not coup['construction'] or coup['construction'][1]!=4:
-        return False
-    q,r=map(str,coup['construction'][0])
-    case=position['map'].get(q,{}).get(r)
-    if not case or case['planetType'] not in range(1,13) or case['planetType']==9:
-        return False
+def pv_mine_valides(position,pid,coup,case,partage,terra):
+    """Base p.24, extension p.14-15 : primes courantes de toute mine.
+    La cible, le partage et les étapes effectives ont déjà été contrôlés
+    par la transition commune des modes de construction.
+    """
     joueur=position['players'][pid]
     pt=case['planetType']
-    partage=cohabitation_possible(joueur['raceId'],pid,case)
-    gaiaforme=pt==8 and any(str(b['playerId'])==pid and b['buildingId']==2 for b in case['buildings'])
     colonies=[h for row in position['map'].values() for h in row.values()
               if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])]
-    terra=0 if partage or gaiaforme else terraforming(joueur,pt)
     events=evenements_mine(pt,partage,terra,pt not in types_colonises(joueur,colonies))
     events['nouveau secteur']=int(secteur_nouveau(case['tileNum'],{h['tileNum'] for h in colonies}))
     manche=bonus_manche(position['board'],events)
@@ -507,7 +499,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
-    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup) and pv_mine_ordinaire_valides(position,pid,groupe,coup)):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
@@ -627,7 +619,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         credits=(0 if asteroide or gratuite else 2)+{35:3,36:6}.get(action_attendue,0)
         attendu=(credits,minerai,int(action_attendue==37),qic,puissance,0,
                  int(asteroide and action_attendue!=36))
-        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
+        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia'] or not pv_mine_valides(position,pid,coup,case,partage,terra):
             return None
     # Base p. 22 (Navigation 5), p. 11 (portée) : placement immédiat
     # unique, hors stock de mines, avec seulement le coût actuel de portée.
