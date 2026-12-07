@@ -124,3 +124,56 @@ for race in (1,3,5,7,10,13,14,15):
             premier=next(moteur.parcours(cout,garder_pierre=garder),None)
             assert moteur.temoin(cout,garder)==(None if premier is None else (premier[0],premier[1].bols))
 print('Cache mutualisé et témoin direct : équivalence sur huit factions.')
+
+# V115 : livret de base p.10 (plafonds) et p.16, action 9 (conversions).
+# Exercices réglementaires indépendants de la note stratégique.
+from report import prochaine_manche
+from actions import ZERO
+for race_v115 in range(1,19):
+    source_v115=deepcopy(temoin)
+    source_v115['gamestate'].update(name='statePlayerTurn',args=[])
+    source_v115['board'].update(roundNum=3,availBoosters=[3,9,13])
+    joueur_v115=source_v115['players']['1']
+    joueur_v115.update(raceId=race_v115,gold=29,ore=14,knowledge=14,qic=20,
+                      power=[0,0,0,0],hasPassed=1,race5brainstonePos=1 if race_v115==5 else -1)
+    source_v115['income']={'1':[5,5,5,0,[],[],[],0]}
+    avant_v115=deepcopy(source_v115)
+    reserve_v115=Reserve.joueur(joueur_v115)
+    s_v115=reserve_v115.changer(credits=1,minerai=1,connaissance=1,qic=1)
+    assert (s_v115.credits,s_v115.minerai,s_v115.connaissance,s_v115.qic)==(30,15,15,21)
+    assert s_v115.changer(credits=5,minerai=5,connaissance=5)==s_v115
+    resultat_v115=prochaine_manche(source_v115,'1',3,ZERO,differer_gaia=True)
+    j_v115=resultat_v115['players']['1']
+    assert (j_v115['gold'],j_v115['ore'],j_v115['knowledge'])==(30,15,15),race_v115
+    assert resultat_v115['board']['roundNum']==4 and source_v115==avant_v115
+
+p_v115=deepcopy(temoin['players']['1'])
+p_v115.update(raceId=1,gold=0,ore=0,knowledge=0,qic=0,
+              power=[0,0,0,0],race5brainstonePos=-1)
+m_v115=Conversions(p_v115,True)
+for nom_v115,prix_v115,champ_v115 in (
+    ('1 puissance → 1 crédit',1,'credits'),
+    ('3 puissance → 1 minerai',3,'minerai'),
+    ('4 puissance → 1 connaissance',4,'connaissance'),
+    ('4 puissance → 1 QIC',4,'qic'),
+):
+    s_v115=replace(m_v115.depart,bols=Bols(0,0,0,prix_v115))
+    attendu_v115=replace(s_v115,**{champ_v115:1},bols=Bols(0,prix_v115,0,0))
+    assert dict(m_v115.transitions_brutes(s_v115))[nom_v115]==attendu_v115
+    assert nom_v115 not in dict(m_v115.transitions_brutes(replace(s_v115,bols=Bols(0,0,0,prix_v115-1))))
+for nom_v115,source_v115,destination_v115 in (
+    ('1 QIC → 1 minerai','qic','minerai'),
+    ('1 minerai → 1 crédit','minerai','credits'),
+    ('1 connaissance → 1 crédit','connaissance','credits'),
+):
+    s_v115=replace(m_v115.depart,**{source_v115:1})
+    attendu_v115=replace(m_v115.depart,**{destination_v115:1})
+    assert dict(m_v115.transitions_brutes(s_v115))[nom_v115]==attendu_v115
+    assert nom_v115 not in dict(m_v115.transitions_brutes(m_v115.depart))
+s_v115=replace(m_v115.depart,minerai=1)
+assert dict(m_v115.transitions_brutes(s_v115))['1 minerai → 1 jeton I']==replace(m_v115.depart,bols=Bols(0,1,0,0))
+assert '1 minerai → 1 jeton I' not in dict(m_v115.transitions_brutes(m_v115.depart))
+s_v115=replace(m_v115.depart,bols=Bols(0,0,2,0))
+assert dict(m_v115.transitions_brutes(s_v115))['sacrifier en bol II']==replace(m_v115.depart,bols=Bols(0,0,0,1))
+assert 'sacrifier en bol II' not in dict(m_v115.transitions_brutes(replace(s_v115,bols=Bols(0,0,1,0))))
+print('V115 : plafonds et revenus des 18 factions, neuf conversions ordinaires et neuf seuils négatifs.')
