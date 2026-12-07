@@ -105,6 +105,11 @@ def pv_declencheurs_technologies(active, events, metrics):
     return detail,passage
 
 
+def pv_sommet_gaia(metrics):
+    """Base p.22 : 4 PV et 1 par planète Gaia avec une structure."""
+    return 4+metrics['Gaia']
+
+
 def pv_tech_gaia(active, events):
     """Base p.24 : technologie standard 4, trois PV par mine Gaia."""
     return 3*events.get('mine Gaia',0) if 4 in active else 0
