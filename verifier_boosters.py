@@ -525,3 +525,35 @@ for manche_v112 in (3,6):
         assert etat_v112==avant_v112
 assert not acceptes_v112,('V112 PV ou action technologique lors du passage',acceptes_v112)
 print('V112 : deux passages nominaux, six refus de PV/action technologique, immutabilite.')
+
+# V117 : fin de manche, base p.10, 16 et 17 (phases III / IV).
+# Isoler les marqueurs de nettoyage du calcul stratégique et des choix Gaia.
+from plans import nouvelle_manche
+def verifier_nettoyage_manche():
+    depart=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    ordre=list(reversed(list(depart['players'])))
+    depart['board']['roundNum']=5
+    depart['board']['usedActions']=[1]*len(depart['board']['usedActions'])
+    depart['passOrder']=[int(j) for j in ordre]
+    depart['income']={j:[0,0,0,0,[],[],[],0] for j in ordre}
+    for j,boost in zip(ordre,(3,9,13)):
+        p=depart['players'][j]
+        p.update(hasPassed=1,hasUsedAcademyAction=1,hasUsedPiAction=1,
+                 boosterId=boost,power=[0,0,0,0],
+                 techs=[{'techId':9,'isActionUsed':1,'isCovered':0,'coveredTechId':0}])
+    avant=deepcopy(depart)
+    futur=nouvelle_manche(depart,ordre)
+    assert futur is not None
+    assert futur['board']['roundNum']==6
+    assert futur['board']['usedActions']==[0]*len(depart['board']['usedActions'])
+    assert futur['passOrder']==[] and futur['playerorder']==ordre
+    assert futur['gamestate']['active_player']==ordre[0]
+    for j in ordre:
+        p=futur['players'][j]
+        assert not any(p[k] for k in ('hasPassed','hasUsedAcademyAction','hasUsedPiAction'))
+        assert p['techs']==[{'techId':9,'isActionUsed':0,'isCovered':0,'coveredTechId':0}]
+    assert depart==avant
+    assert nouvelle_manche(futur,ordre) is None
+    assert futur['board']['roundNum']==6
+    print('V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7.')
+verifier_nettoyage_manche()

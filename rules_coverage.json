@@ -1,5 +1,5 @@
 {
-  "version": 116,
+  "version": 117,
   "date": "2026-12-07",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -80,9 +80,11 @@
       "domain": "Installation et phases",
       "title": "Ordre de passage et premier joueur suivant",
       "source": "base",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "plans.py;sequences.py",
+      "test": "verifier_boosters.py",
+      "status": "test_identifie",
+      "reference_precise": "Base p.10 phase III et p.16 action 8 : initiative au premier joueur passé.",
+      "evidence": "V117 4bc06c824e4b2ef81af6ea046708ccfc946d86aa, CI 47753829638 job 146412560168 vert, log « V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7. » Architecture 47753835069 verte. Cas synthétique sur coup61, main 2dc71f5 : passage 5→6, trois joueurs distincts, remise à zéro, immutabilité. Ne prouve ni le séquencement réel du serveur, ni le décompte final, ni le calcul de l’ordre intégral. Nouvelle CI cumulative obligatoire. L’ordre fourni est respecté ; construction de l’ordre complet non validée."
     },
     {
       "id": "R-008",
@@ -99,9 +101,11 @@
       "domain": "Installation et phases",
       "title": "Fin de partie après six manches",
       "source": "base",
-      "code": "analyse.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "plans.py;analyse.py",
+      "test": "verifier_boosters.py;verifier_transitions.py",
+      "status": "valide",
+      "reference_precise": "Base p.10 (six manches) et p.17 phase IV (pas de nettoyage après la manche 6).",
+      "evidence": "V117 4bc06c824e4b2ef81af6ea046708ccfc946d86aa, CI 47753829638 job 146412560168 vert, log « V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7. » Architecture 47753835069 verte. Cas synthétique sur coup61, main 2dc71f5 : passage 5→6, trois joueurs distincts, remise à zéro, immutabilité. Ne prouve ni le séquencement réel du serveur, ni le décompte final, ni le calcul de l’ordre intégral. Nouvelle CI cumulative obligatoire. Le contrôle porte sur la borne des manches, pas sur l’exactitude des scores."
     },
     {
       "id": "R-010",
@@ -1556,9 +1560,11 @@
       "domain": "Boosters",
       "title": "Réinitialisation des actions à la manche suivante",
       "source": "base et extension",
-      "code": "boosters.py;report.py",
-      "test": "",
-      "status": "a_verifier"
+      "code": "report.py;plans.py;boosters.py",
+      "test": "verifier_boosters.py",
+      "status": "valide",
+      "reference_precise": "Base p.17 phase IV (nettoyage des cases d’action), p.16 action 7 (actions spéciales une fois par manche). Extension p.13 annexe I (actions d’institut).",
+      "evidence": "V117 4bc06c824e4b2ef81af6ea046708ccfc946d86aa, CI 47753829638 job 146412560168 vert, log « V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7. » Architecture 47753835069 verte. Cas synthétique sur coup61, main 2dc71f5 : passage 5→6, trois joueurs distincts, remise à zéro, immutabilité. Ne prouve ni le séquencement réel du serveur, ni le décompte final, ni le calcul de l’ordre intégral. Nouvelle CI cumulative obligatoire. Cases communes/personnelles, académie, institut, technologie et marqueurs de passage remis à zéro ; ne couvre pas le choix des tuiles Briconautes."
     },
     {
       "id": "R-146",
