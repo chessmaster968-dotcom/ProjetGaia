@@ -69,12 +69,12 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return False
     # Base p.20-21 : échange Ambas et progression Bescods sans paiement.
     if groupe in ('Institut Ambas','Bescods'):
-        return tuple(coup['cout'])==(0,)*7
+        return tuple(coup['cout'])==(0,)*7 and (groupe!='Bescods' or pv_recherche_faction_valides(position,pid,groupe,coup))
     # Extension p. 13 : l'anneau et les tuiles de gain n'ont aucun coût.
     if groupe=='Institut Moweyds' or (groupe=='Bricolage' and not coup['construction']):
         return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
-        return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
+        return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0]) and pv_recherche_faction_valides(position,pid,groupe,coup)
     if groupe in ('Amélioration','Comptoir via Rébellion') and not pv_construction_simple_valides(position,pid,coup,{'comptoir':1}):
         return False
     # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
@@ -116,6 +116,18 @@ def effets_institut_ordinaire_valides(position,pid,coup,race):
     return (coup['tuile']==tuile and coup['gains']==ALLIANCE_RESOURCES.get(tuile,{})
             and not any(coup.get(k) for k in ('charge','jetons_i','jetons_iii','tech','cover','piste'))
             and pv_construction_simple_valides(position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}))
+
+
+def pv_recherche_faction_valides(position,pid,groupe,coup):
+    """Base p.21-24 : primes de recherche et de comptoir, hors sommets composites."""
+    piste=coup['piste']
+    if not 0<=piste<=6:
+        return False
+    if piste in (1,2,4) and position['players'][pid]['research'][piste]==4:
+        # Ces trois sommets requièrent un oracle composite séparé.
+        return True
+    events={'recherche':int(bool(piste)),'comptoir':int(groupe=='Institut Firaks')}
+    return pv_construction_simple_valides(position,pid,coup,events)
 
 
 def pv_construction_simple_valides(position,pid,coup,events):
