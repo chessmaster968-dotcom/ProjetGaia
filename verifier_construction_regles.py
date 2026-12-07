@@ -821,3 +821,48 @@ for groupe,action,race,terrain,booster,navire in (
     assert d==avant
 assert not erreurs_v134, ('V134 PV mines speciales perimes',erreurs_v134)
 print('V134 : 44 mines speciales nominales et 44 refus de PV perimes/falsifies, immutabilite.',flush=True)
+
+# V135 — Base p.24 : prime du comptoir (3/4 PV selon la manche),
+# technologie avancée 24 (+3 PV par comptoir), y compris via Rébellion.
+# Une technologie avancée ne peut pas être recouverte (base p.13) :
+# tester ici son acquisition entre l'offre et son rejeu, pas son recouvrement.
+erreurs_v135=[]
+for groupe,extension in (('Amélioration',False),('Amélioration',True),
+                         ('Comptoir via Rébellion',True)):
+    d,p=position()
+    d['board']['config']['lostFleet']=extension
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=5
+    d['board']['roundBonus'][3]=3
+    p.update(gold=30,ore=15,qic=8,knowledge=8,power=[0,0,0,8],
+             hasPassed=0,techs=[],artifacts=[])
+    if groupe=='Comptoir via Rébellion':
+        d['board']['usedActions'][40]=0
+        next(v for v in d['board']['lostFleet']['ships'] if v['type']==17)['playerIds']=[int(PID)]
+    e,=choix(d,groupe,(0,0),5)
+    assert e['pv']==e['bonus_manche']==3,(groupe,e['detail_pv'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,e,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players'][PID]['score']==p['score']+3
+    for motif in ('manche','tech_acquise','deux'):
+        courant=deepcopy(d)
+        if motif in ('manche','deux'):
+            courant['board']['roundNum']=3
+        if motif in ('tech_acquise','deux'):
+            courant['players'][PID]['techs']=[{'techId':24,'isCovered':0,'isActionUsed':0}]
+        fraiche,=choix(courant,groupe,(0,0),5)
+        attendu=3*int(motif=='tech_acquise')+3*int(motif=='tech_acquise' or motif=='deux')
+        assert fraiche['pv']==attendu and fraiche['cout']==e['cout'],(groupe,motif,fraiche['detail_pv'])
+        copie=deepcopy(courant)
+        correcte=appliquer(courant,groupe,fraiche,indice_paiement=0)
+        assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu
+        perime=appliquer(courant,groupe,e,indice_paiement=0)
+        if perime is not None and perime!=correcte:
+            erreurs_v135.append((groupe,extension,motif))
+        assert courant==copie
+    for champ,valeur in (('pv',e['pv']+100),('bonus_manche',0),('detail_pv',{})):
+        if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v135.append((groupe,extension,champ))
+    assert d==avant
+assert not erreurs_v135, ('V135 PV comptoirs perimes',erreurs_v135)
+print('V135 : douze comptoirs nominaux, dix-huit refus de PV perimes/falsifies, immutabilite.',flush=True)
