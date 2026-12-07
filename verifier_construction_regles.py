@@ -689,3 +689,73 @@ for terrain in (0,8,9,10,11):
     d['map']['1']['0']=case(1,terrain)
     assert not choix(d,groupe,(1,0),4),terrain
 print('V126 :',nb_v126,'mines Géants, six niveaux, troisième étape, consommation et cinq terrains exclus.',flush=True)
+
+# V131 — base p. 24, appendices V-VI : les PV de mine dépendent
+# de la manche et des technologies encore actives au moment du coup.
+erreurs_v131=[]
+for pt,tech,prime in ((1,23,3),(8,4,3)):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=3
+    d['board']['roundBonus'][3]=4
+    p.update(gold=20,ore=15,qic=8,hasPassed=0,artifacts=[],
+             techs=[{'techId':tech,'isCovered':0,'isActionUsed':0}])
+    d['map']['1']['0']['planetType']=pt
+    e,=choix(d,'Mine ordinaire',(1,0),4)
+    assert e['pv']==2+prime and e['bonus_manche']==2,(pt,e['detail_pv'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Mine ordinaire',e,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players'][PID]['score']==p['score']+2+prime
+    for motif in ('manche','recouvrement','deux'):
+        courant=deepcopy(d)
+        if motif in ('manche','deux'):
+            courant['board']['roundNum']=3
+        if motif in ('recouvrement','deux'):
+            courant['players'][PID]['techs'][0]['isCovered']=1
+        fraiche,=choix(courant,'Mine ordinaire',(1,0),4)
+        attendu=2*int(motif=='recouvrement')+prime*int(motif=='manche')
+        assert fraiche['pv']==attendu and fraiche['cout']==e['cout'],(pt,motif)
+        copie=deepcopy(courant)
+        correcte=appliquer(courant,'Mine ordinaire',fraiche,indice_paiement=0)
+        assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu
+        perime=appliquer(courant,'Mine ordinaire',e,indice_paiement=0)
+        if perime is not None and perime!=correcte:
+            erreurs_v131.append((pt,motif,perime[0]['players'][PID]['score']-p['score'],attendu))
+        assert courant==copie
+    falsifie={**e,'pv':e['pv']+100}
+    if appliquer(d,'Mine ordinaire',falsifie,indice_paiement=0) is not None:
+        erreurs_v131.append((pt,'PV falsifies'))
+    assert d==avant
+assert not erreurs_v131, ('V131 PV mines perimes',erreurs_v131)
+print('V131 : huit refus de PV perimes/falsifies, huit transitions nominales et immutabilite.',flush=True)
+
+# V133 — extension p.14, appendice IV ; p.15, appendice V :
+# un même type/secteur colonisé depuis l'offre fait disparaître la prime.
+# Les technologies de mine et de terraformation restent distinctes.
+for tuile in (11,12):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=tuile
+    p.update(gold=20,ore=15,qic=8,hasPassed=0,artifacts=[],
+             techs=[{'techId':i,'isCovered':0,'isActionUsed':0} for i in (23,34)])
+    p['research'][1]=3
+    p['research'][2]=4
+    p['buildings']['4']=3
+    d['map']['1']['0']=case(1,2)
+    d['map']['1']['0']['tileNum']=2
+    d['map']['2']={'0':case(2,2)}
+    d['map']['2']['0']['tileNum']=2
+    e,=choix(d,'Mine ordinaire',(2,0),4)
+    autre,=choix(d,'Mine ordinaire',(1,0),4)
+    assert e['pv']==autre['pv']==8 and e['bonus_manche']==3
+    avant=deepcopy(d)
+    apres,_=appliquer(d,'Mine ordinaire',autre,indice_paiement=0)
+    fraiche,=choix(apres,'Mine ordinaire',(2,0),4)
+    assert fraiche['pv']==5 and fraiche['bonus_manche']==0 and fraiche['cout']==e['cout']
+    copie=deepcopy(apres)
+    assert appliquer(apres,'Mine ordinaire',fraiche,indice_paiement=0) is not None
+    assert appliquer(apres,'Mine ordinaire',e,indice_paiement=0) is None
+    assert d==avant and apres==copie
+print('V133 : deux primes de premier secteur/type perimees refusees ; cumul des deux technologies conserve.',flush=True)

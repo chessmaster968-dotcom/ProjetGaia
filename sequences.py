@@ -8,7 +8,7 @@ from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, c
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
-from objectifs import technologies, pistes, types_colonises
+from objectifs import technologies, pistes, types_colonises, bonus_manche, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
@@ -102,6 +102,37 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
             return False
     return True
+
+
+def pv_mine_ordinaire_valides(position,pid,groupe,coup):
+    """V131, base p.24 : vérifier les PV de la mine sur l'état courant."""
+    if groupe!='Mine ordinaire':
+        return True
+    if not coup['construction'] or coup['construction'][1]!=4:
+        return False
+    q,r=map(str,coup['construction'][0])
+    case=position['map'].get(q,{}).get(r)
+    if not case or case['planetType'] not in range(1,13) or case['planetType']==9:
+        return False
+    joueur=position['players'][pid]
+    pt=case['planetType']
+    partage=cohabitation_possible(joueur['raceId'],pid,case)
+    gaiaforme=pt==8 and any(str(b['playerId'])==pid and b['buildingId']==2 for b in case['buildings'])
+    colonies=[h for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])]
+    terra=0 if partage or gaiaforme else terraforming(joueur,pt)
+    events=evenements_mine(pt,partage,terra,pt not in types_colonises(joueur,colonies))
+    events['nouveau secteur']=int(secteur_nouveau(case['tileNum'],{h['tileNum'] for h in colonies}))
+    manche=bonus_manche(position['board'],events)
+    detail={'Manche':manche,'Action':pv_action_mine(joueur['raceId'],pt,partage)}
+    active={t['techId'] for t in joueur['techs'] if not t.get('isCovered')}
+    # Tous les déclencheurs de mine/étape utilisent l'unité « fois ».
+    declencheurs,_=pv_declencheurs_technologies(active,events,{'fois':1})
+    detail.update(declencheurs)
+    detail['Technologie 4']=pv_tech_gaia(active,events)
+    detail={k:v for k,v in detail.items() if v}
+    return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
+            and coup['detail_pv']==detail)
 
 
 def sous_choix_valide(position,groupe,coup,indice_paiement):
@@ -476,7 +507,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
-    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup) and pv_mine_ordinaire_valides(position,pid,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)

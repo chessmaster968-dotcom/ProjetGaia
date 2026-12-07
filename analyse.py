@@ -16,7 +16,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
+from objectifs import evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia, bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 ALLIANCE_REWARDS = {
@@ -355,19 +355,13 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     detail='1 QIC et 5 crédits' if tech==10 else f'{rate} {resource}'
                     label+=f' · {trigger} : {detail}'+(' par '+unit if unit!='fois' else '')
                 active.add(tech)
-            pv_tech_passage=0
-            for tile in active & EFFETS.keys():
-                for event,times in events.items():
-                    gain=gains_technologie(tile,event,metrics,times).get('PV',0)
-                    if gain:
-                        source=f'Technologie {tile}'
-                        detail_pv[source]=detail_pv.get(source,0)+gain
-                    if event=='passage':
-                        pv_tech_passage+=gain
+            pv_declencheurs,pv_tech_passage=pv_declencheurs_technologies(active,events,metrics)
+            for source,gain in pv_declencheurs.items():
+                detail_pv[source]=detail_pv.get(source,0)+gain
             if tech==3:
                 detail_pv['Technologie 3']=7
-            if 4 in active and events.get('mine Gaia'):
-                detail_pv['Technologie 4']=3*events['mine Gaia']
+            if pv_tech_gaia(active,events):
+                detail_pv['Technologie 4']=pv_tech_gaia(active,events)
             bonus=0
             if events.get('passage'):
                 tuile=BOOSTERS.get(booster)
@@ -642,7 +636,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 label+=' · +2 connaissances'
                 if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
-            pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
             acces=[]
             if qic_portee:
@@ -655,9 +648,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36),construit=h,
                 gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
-                pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
-                events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
-                        'nouveau type':int(newtype and not shared)})
+                pv_action=pv_action_mine(race,pt,shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
+                events=evenements_mine(pt,shared,terra,newtype))
     if bonus_mine:
         add('Mine bonus','Renoncer')
         return results
