@@ -66,7 +66,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive
+from factions import RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -240,9 +240,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     label+=' · +2 crédits et 1 connaissance (institut des Darkaniens)'
                     ressources['credits']=ressources.get('credits',0)+2
                     ressources['connaissance']=ressources.get('connaissance',0)+1
-            if race==9 and pi and events.get('mine') and events.get('nouveau type'):
+            if (gain_geodens:=bonus_geodens(p,events.get('mine') and events.get('nouveau type'))):
                 label+=' · +3 connaissances (institut des Géodens)'
-                ressources['connaissance']=ressources.get('connaissance',0)+3
+                ressources['connaissance']=ressources.get('connaissance',0)+gain_geodens
             nouveaux_jetons=jetons_i
             nouveaux_jetons_iii=0
             if track:

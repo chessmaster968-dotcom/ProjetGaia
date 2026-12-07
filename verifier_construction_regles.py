@@ -652,3 +652,40 @@ for race in (15,16,17,18):
             assert d==avant
             n_v123+=1
 print('V123 :',n_v123,'mines ordinaires générées et rejouées ; coûts, PV proto, Gaïaformeur et immutabilité.',flush=True)
+
+# V126 : extension p. 11, action personnelle des Géants de l'espace :
+# exactement deux étapes gratuites, paiement de la troisième si nécessaire.
+groupe='Exploration des Géants'
+nb_v126=0
+for niveau,tarif in enumerate((3,3,2,1,1,1)):
+    for terrain in (*range(1,8),12):
+        d,p=position()
+        d['board']['config']['lostFleet']=True
+        d['board']['usedActions'][17]=0
+        p.update(raceId=18,gold=30,ore=15,qic=8,knowledge=0,hasPassed=0)
+        p['research'][1]=niveau
+        p['buildings']['4']=3
+        d['map']['0']['0']['planetType']=12
+        d['map']['1']['0']=case(1,terrain)
+        d['map']['-1']={'0':case(-1,terrain)}
+        e,=choix(d,groupe,(1,0),4)
+        second,=choix(d,groupe,(-1,0),4)
+        assert e['action']==17 and e['cout']==(2,1+tarif*int(terrain==12),0,0,0,0,0),(niveau,terrain,e['cout'])
+        avant=deepcopy(d)
+        suite,_=appliquer(d,groupe,e,indice_paiement=0)
+        assert suite['board']['usedActions'][17] and not d['board']['usedActions'][17]
+        assert suite['players'][PID]['buildings']['4']==2 and d==avant
+        assert appliquer(suite,groupe,second,indice_paiement=0) is None
+        assert not choix(suite,groupe,(-1,0),4)
+        assert appliquer(d,groupe,{**e,'action':None},indice_paiement=0) is None
+        nb_v126+=1
+# Gaia, astéroïde et espace vide : aucune terraformation de deux étapes.
+for terrain in (0,8,9,10,11):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['usedActions'][17]=0
+    p.update(raceId=18,gold=30,ore=15,qic=8,knowledge=0,hasPassed=0,numAvailGaiaformers=2)
+    d['map']['0']['0']['planetType']=12
+    d['map']['1']['0']=case(1,terrain)
+    assert not choix(d,groupe,(1,0),4),terrain
+print('V126 :',nb_v126,'mines Géants, six niveaux, troisième étape, consommation et cinq terrains exclus.',flush=True)
