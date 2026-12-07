@@ -488,3 +488,70 @@ verifier_offre_v100(actuel,{'2':1})
 voisins[0]['buildings']=[]
 verifier_offre_v100(actuel,{})
 print('V100 : rayon 2, maximum non cumulé, trois offres périmées recalculées, immutabilité.')
+
+
+# V122 : base p.14/17/21/24 et extension p.13. Valeur effective
+# d'une structure, bonus permanents et exclusion des pièces non structurelles.
+from factions import structure_power
+from analyse import distance
+nb_v122=0
+for bat,base_p in ((4,1),(5,2),(6,2),(7,3),(8,3),(9,3)):
+    for race in (1,12,17):
+        for terrain in (1,6):
+            for ip in (False,True):
+                for tech in (None,False,True):
+                    for anneau in ((False,True) if race==17 else (False,)):
+                        j=deepcopy(sample['players']['1'])
+                        j.update(raceId=race,techs=[] if tech is None else [
+                            {'techId':5,'isCovered':int(tech),'isActionUsed':0}])
+                        j['buildings']['9']=0 if ip else 1
+                        attendu=base_p+int(race==12 and ip and terrain==6)+int(bat>=7 and tech is False)+2*int(anneau)
+                        assert structure_power(j,{'planetType':terrain},{'buildingId':bat,'hasRing':int(anneau)})==attendu
+                        nb_v122+=1
+print('V122 valeurs de structures :',nb_v122,'cas ; Bescods, Moweyds, technologie et recouvrement.',flush=True)
+
+# La charge passive ne cumule pas les valeurs ; deux adversaires distincts
+# sont éligibles indépendamment, même après passage. Les stations Ivits,
+# satellites et Gaïaformeurs ne sont pas des structures.
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,gold=20,ore=12,qic=12,hasPassed=0)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+d['board']['config']['lostFleet']=True
+cases=[h for row in d['map'].values() for h in row.values()]
+cible=next(h for h in cases if not h['buildings'] and h['planetType']==1)
+for h in cases:
+    if distance(h,cible)<=3:
+        h['buildings']=[b for b in h['buildings'] if str(b['playerId'])=='1']
+for autre in ('2','3'):
+    d['players'][autre].update(raceId=1,techs=[],power=[0,5,0,0],score=10,race5brainstonePos=-1,hasPassed=1)
+v1,v2,v3=[next(h for h in cases if distance(h,cible)==n and not h['buildings']) for n in (1,2,3)]
+def poser_v122(h,j,b,terrain=6,anneau=False):
+    h.update(planetType=terrain,buildings=[{'playerId':int(j),'buildingId':b,'isPartOfFed':0,'hasRing':int(anneau)}])
+def lire_v122():
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Mine ordinaire'
+           and e['construction']==((cible['q'],cible['r']),4))
+    assert d==avant
+    return e['offres']
+poser_v122(v1,'2',4)
+poser_v122(v2,'2',9)
+poser_v122(v3,'3',8)
+assert lire_v122()=={'2':3}
+d['players']['2'].update(raceId=12,techs=[{'techId':5,'isCovered':0,'isActionUsed':0}])
+d['players']['2']['buildings']['9']=0
+assert lire_v122()=={'2':5}
+d['players']['2']['techs'][0]['isCovered']=1
+assert lire_v122()=={'2':4}
+d['players']['2'].update(raceId=17,techs=[])
+poser_v122(v2,'2',9,anneau=True)
+assert lire_v122()=={'2':5}
+poser_v122(v1,'3',5)
+assert lire_v122()=={'2':5,'3':2}
+d['players']['3']['raceId']=8
+for piece in (1,2,3):
+    poser_v122(v1,'3',piece,terrain=0)
+    assert lire_v122()=={'2':5},piece
+print('V122 : huit oracles de voisinage, deux adversaires, portee 2, maximum, bonus, pieces exclues.',flush=True)
