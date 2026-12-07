@@ -1402,7 +1402,7 @@ for extension in (False,True):
             for cle,champ in (('minerai','ore'),('credits','gold'),('connaissance','knowledge'),('qic','qic')):
                 assert j[champ]-p[champ]==gains.get(cle,0)
             assert j['research'][piste]==niveau+1 and j['numAvailGaiaformers']==formers
-            assert j['power']==[jetons,8-charge,charge,0]
+            assert j['power']==[0,8-charge+jetons,charge,0]
             nominales_v140+=1
             variantes=[('gains',{**e,'gains':{**gains,'credits':gains.get('credits',0)+1}}),
                        ('charge',{**e,'charge':charge+1}),
