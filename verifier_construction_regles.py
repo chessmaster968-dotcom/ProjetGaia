@@ -603,3 +603,44 @@ for groupe, action, navire, depart, arrivee, minerai in (
     assert appliquer(d,groupe,{**e,'construction':None}) is None
     assert d==avant
 print('V73 : deux améliorations des vaisseaux, prix exacts, consommation et immutabilité.')
+
+
+# V131 — base p. 24, appendices V-VI : les PV de mine dépendent
+# de la manche et des technologies encore actives au moment du coup.
+erreurs_v131=[]
+for pt,tech,prime in ((1,23,3),(8,4,3)):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=3
+    d['board']['roundBonus'][3]=4
+    p.update(gold=20,ore=15,qic=8,hasPassed=0,artifacts=[],
+             techs=[{'techId':tech,'isCovered':0,'isActionUsed':0}])
+    d['map']['1']['0']['planetType']=pt
+    e,=choix(d,'Mine ordinaire',(1,0),4)
+    assert e['pv']==2+prime and e['bonus_manche']==2,(pt,e['detail_pv'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Mine ordinaire',e,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players'][PID]['score']==p['score']+2+prime
+    for motif in ('manche','recouvrement','deux'):
+        courant=deepcopy(d)
+        if motif in ('manche','deux'):
+            courant['board']['roundNum']=3
+        if motif in ('recouvrement','deux'):
+            courant['players'][PID]['techs'][0]['isCovered']=1
+        fraiche,=choix(courant,'Mine ordinaire',(1,0),4)
+        attendu=2*int(motif=='recouvrement')+prime*int(motif=='manche')
+        assert fraiche['pv']==attendu and fraiche['cout']==e['cout'],(pt,motif)
+        copie=deepcopy(courant)
+        correcte=appliquer(courant,'Mine ordinaire',fraiche,indice_paiement=0)
+        assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu
+        perime=appliquer(courant,'Mine ordinaire',e,indice_paiement=0)
+        if perime is not None and perime!=correcte:
+            erreurs_v131.append((pt,motif,perime[0]['players'][PID]['score']-p['score'],attendu))
+        assert courant==copie
+    falsifie={**e,'pv':e['pv']+100}
+    if appliquer(d,'Mine ordinaire',falsifie,indice_paiement=0) is not None:
+        erreurs_v131.append((pt,'PV falsifies'))
+    assert d==avant
+assert not erreurs_v131, ('V131 PV mines perimes',erreurs_v131)
+print('V131 : huit refus de PV perimes/falsifies, huit transitions nominales et immutabilite.',flush=True)
