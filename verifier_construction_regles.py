@@ -759,3 +759,65 @@ for tuile in (11,12):
     assert appliquer(apres,'Mine ordinaire',e,indice_paiement=0) is None
     assert d==avant and apres==copie
 print('V133 : deux primes de premier secteur/type perimees refusees ; cumul des deux technologies conserve.',flush=True)
+
+# V134 — base p.24, extension p.14-15 : une construction offerte
+# ou spéciale déclenche les mêmes primes qu'une mine ordinaire.
+erreurs_v134=[]
+for groupe,action,race,terrain,booster,navire in (
+        ('Mine avec 1 étape offerte',11,1,4,0,0),
+        ('Mine avec 2 étapes offertes',12,1,4,0,0),
+        ('Booster terraformation',13,1,4,1,0),
+        ('Booster portée',14,1,1,2,0),
+        ('Exploration Gleens',16,4,4,0,0),
+        ('Exploration des Géants',17,18,12,0,0),
+        ('Mine via T. F. Mars',35,1,4,0,16),
+        ('Astéroïde via Éclipse',36,1,11,0,15),
+        ('Mine via le Crépuscule',37,1,1,0,18),
+        ('Bricolage',45,15,4,0,0),
+        ('Mine bonus',0,1,4,0,0)):
+    d,p=position()
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=3
+    d['board']['roundBonus'][3]=4
+    p.update(raceId=race,terraBoard=[2,4,5],gold=30,ore=15,qic=8,
+             knowledge=8,power=[0,0,0,8],hasPassed=0,hasUsedPiAction=0,
+             boosterId=booster,artifacts=[],activeTinkerTokenId=1,
+             techs=[{'techId':23,'isCovered':0,'isActionUsed':0}])
+    p['research'][1]=3
+    p['buildings']['9']=0
+    d['map']['1']['0']=case(1,terrain)
+    if action:
+        d['board']['usedActions'][action]=0
+    if navire:
+        next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)['playerIds']=[int(PID)]
+    if groupe=='Mine bonus':
+        d['gamestate']['name']='stateExtraMineBuild'
+        d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=3,extraMineDist=0,extraMineUnlimited=False)
+    e,=choix(d,groupe,(1,0),4)
+    pv=5+6*int(terrain==12)
+    assert e['pv']==pv and e['bonus_manche']==2,(groupe,e['detail_pv'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,e,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players'][PID]['score']==p['score']+pv,(groupe,'nominal')
+    for motif in ('manche','recouvrement','deux'):
+        courant=deepcopy(d)
+        if motif in ('manche','deux'):
+            courant['board']['roundNum']=3
+        if motif in ('recouvrement','deux'):
+            courant['players'][PID]['techs'][0]['isCovered']=1
+        fraiche,=choix(courant,groupe,(1,0),4)
+        attendu=pv-2*int(motif in ('manche','deux'))-3*int(motif in ('recouvrement','deux'))
+        assert fraiche['pv']==attendu and fraiche['cout']==e['cout'],(groupe,motif)
+        copie=deepcopy(courant)
+        correcte=appliquer(courant,groupe,fraiche,indice_paiement=0)
+        assert correcte is not None and correcte[0]['players'][PID]['score']==p['score']+attendu,(groupe,motif)
+        perime=appliquer(courant,groupe,e,indice_paiement=0)
+        if perime is not None and perime!=correcte:
+            erreurs_v134.append((groupe,motif))
+        assert courant==copie
+    if appliquer(d,groupe,{**e,'pv':e['pv']+100},indice_paiement=0) is not None:
+        erreurs_v134.append((groupe,'PV falsifies'))
+    assert d==avant
+assert not erreurs_v134, ('V134 PV mines speciales perimes',erreurs_v134)
+print('V134 : 44 mines speciales nominales et 44 refus de PV perimes/falsifies, immutabilite.',flush=True)
