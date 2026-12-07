@@ -942,3 +942,40 @@ for extension,race in ((False,4),(True,4),(True,1)):
     assert d==avant
 assert not erreurs_v137, ('V137 tuile et gains institut',erreurs_v137)
 print('V137 : trois instituts nominaux, seize refus de tuile/gains falsifies, immutabilite.',flush=True)
+
+
+# V141 : base p.13 / extension p.13 : acquisition obligatoire à la
+# construction d'un laboratoire, d'une académie ou de l'institut Géants.
+erreurs_v141=[]
+nominales_v141=0
+for extension,race,depart,arrivee,groupe in (
+        (False,1,5,6,'Laboratoire'),(True,1,5,6,'Laboratoire'),
+        (False,1,6,7,'Académie'),(False,1,6,8,'Académie'),
+        (True,1,6,7,'Académie'),(True,1,6,8,'Académie'),
+        (True,12,5,7,'Académie'),(True,12,5,8,'Académie'),
+        (True,18,5,9,'Institut'),(True,1,5,6,'Laboratoire via Crépuscule')):
+    d,p=position(depart)
+    d['board']['config']['lostFleet']=extension
+    d['board']['techs'][0]=3
+    p.update(raceId=race,gold=20,ore=10,qic=3,knowledge=8,power=[0,0,6,0],
+             hasPassed=0,techs=[],fedTiles=[],artifacts=[])
+    if groupe=='Laboratoire via Crépuscule':
+        d['board']['usedActions'][39]=0
+        next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)['playerIds']=[int(PID)]
+    e=next(e for e in choix(d,groupe,(0,0),arrivee) if e['tech']==3 and e['piste']==1)
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,e,indice_paiement=0)
+    assert nominal is not None, (groupe,race,arrivee)
+    apres=nominal[0]['players'][PID]
+    assert any(t['techId']==3 for t in apres['techs']) and apres['research'][1]==1
+    nominales_v141+=1
+    for motif,mutation in (
+            ('tech absente',{'tech':None}),
+            ('tech et recherche absentes',{'tech':None,'piste':0,'gains':{},'charge':0,
+                                          'jetons_i':0,'jetons_iii':0,'pv':0,
+                                          'bonus_manche':0,'detail_pv':{}})):
+        if appliquer(d,groupe,{**e,**mutation},indice_paiement=0) is not None:
+            erreurs_v141.append((extension,race,arrivee,groupe,motif))
+    assert d==avant
+assert not erreurs_v141, ('V141 acquisitions obligatoires manquantes',erreurs_v141)
+print(f'V141 : {nominales_v141} acquisitions obligatoires nominales, vingt refus attendus, immutabilite.',flush=True)
