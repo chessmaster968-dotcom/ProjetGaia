@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES
 from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -79,8 +79,7 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return False
     # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
     race=position['players'][pid]['raceId']
-    if groupe=='Institut' and race!=18 and not pv_construction_simple_valides(
-            position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}):
+    if groupe=='Institut' and race!=18 and not effets_institut_ordinaire_valides(position,pid,coup,race):
         return False
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
@@ -109,6 +108,14 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
             return False
     return True
+
+
+def effets_institut_ordinaire_valides(position,pid,coup,race):
+    """Base p.20 : tuile Gleens réservée, récompense immédiate, sans autre gain."""
+    tuile=GLEENS_FED_TOKEN if race==4 else None
+    return (coup['tuile']==tuile and coup['gains']==ALLIANCE_RESOURCES.get(tuile,{})
+            and not any(coup.get(k) for k in ('charge','jetons_i','jetons_iii','tech','cover','piste'))
+            and pv_construction_simple_valides(position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}))
 
 
 def pv_construction_simple_valides(position,pid,coup,events):
