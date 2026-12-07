@@ -79,7 +79,7 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return False
     # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
     race=position['players'][pid]['raceId']
-    if groupe=='Institut' and race!=18 and not effets_institut_ordinaire_valides(position,pid,coup,race):
+    if not acquisition_construction_valide(position,pid,groupe,coup,race):
         return False
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
@@ -108,6 +108,25 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         if tuple(coup['cout'])!=(*prix,0,0,0,0,0):
             return False
     return True
+
+
+
+def acquisition_construction_valide(position,pid,groupe,coup,race):
+    """Base p.13/21, extension p.13 : acquisition liée à la construction.
+    Ne pas rejeter une amélioration sans tuile si aucune n'est accessible ;
+    elle ne peut alors déclencher ni progression ni recouvrement.
+    """
+    if groupe=='Institut' and race!=18:
+        return effets_institut_ordinaire_valides(position,pid,coup,race)
+    acquisition=(groupe in ('Laboratoire','Laboratoire via Crépuscule','Institut')
+                 or (groupe=='Académie' and coup['construction']))
+    if not acquisition:
+        return True
+    if not coup['construction']:
+        return False
+    if coup['tech']:
+        return True  # L'identité et la piste sont contrôlées dans appliquer.
+    return not (coup['piste'] or coup['cover'] or technologies(position,pid)[0])
 
 
 def effets_institut_ordinaire_valides(position,pid,coup,race):
