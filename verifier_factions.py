@@ -617,3 +617,33 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V114 : extension p.13, Moweyds ; base p.16, action 7.
+# Un anneau ne peut être greffé sur une recherche ou un passage,
+# même si le joueur dispose de son pouvoir, ni par une autre faction.
+acceptes_v114=[]
+for race_v114 in (1,17):
+    d_v114,p_v114=position(race_v114)
+    d_v114['gamestate'].update(name='statePlayerTurn',args=[])
+    d_v114['board'].update(roundNum=3,availBoosters=[3,9,13])
+    p_v114.update(hasPassed=0,hasUsedPiAction=0,boosterId=7,knowledge=15)
+    p_v114['buildings']['9']=0
+    cible_v114=next(h for row in d_v114['map'].values() for h in row.values()
+                    if h['planetType'] and any(str(b['playerId'])=='1' and b['buildingId']>=4
+                       and not b.get('hasRing') for b in h['buildings']))
+    xy_v114=(cible_v114['q'],cible_v114['r'])
+    effets_v114={}
+    analyze(d_v114,effets_v114,ignorer_alliances=True)
+    avant_v114=deepcopy(d_v114)
+    for groupe_v114 in ('Passer','Recherche'):
+        e_v114=next(e for (g,_),e in effets_v114.items() if g==groupe_v114)
+        assert not e_v114['anneau']
+        assert appliquer(d_v114,groupe_v114,e_v114,indice_paiement=0) is not None, (race_v114,groupe_v114,'nominal')
+        res_v114=appliquer(d_v114,groupe_v114,{**e_v114,'anneau':xy_v114},indice_paiement=0)
+        if res_v114 is not None:
+            case_v114=res_v114[0]['map'][str(xy_v114[0])][str(xy_v114[1])]
+            assert any(b.get('hasRing') for b in case_v114['buildings'] if str(b['playerId'])=='1')
+            acceptes_v114.append((race_v114,groupe_v114))
+        assert d_v114==avant_v114
+assert not acceptes_v114, ('V114 anneaux hors action Moweyds',acceptes_v114)
+print('V114 : quatre actions nominales, quatre refus de pose parasite, immutabilite.')
