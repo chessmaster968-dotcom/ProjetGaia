@@ -3,12 +3,12 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS
 from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
-from objectifs import technologies, pistes, types_colonises, bonus_manche, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia
+from objectifs import pv_sommet_gaia, compteurs, technologies, pistes, types_colonises, bonus_manche, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
@@ -119,24 +119,39 @@ def effets_institut_ordinaire_valides(position,pid,coup,race):
 
 
 def pv_recherche_faction_valides(position,pid,groupe,coup):
-    """Base p.21-24 : primes de recherche et de comptoir, hors sommets composites."""
+    """Base p.21-24 : primes de recherche et de comptoir, sauf Navigation 5."""
     piste=coup['piste']
     if not 0<=piste<=6:
         return False
-    if piste in (1,2,4) and position['players'][pid]['research'][piste]==4:
-        # Ces trois sommets requièrent un oracle composite séparé.
+    sommet=bool(piste and position['players'][pid]['research'][piste]==4)
+    if piste==2 and sommet:
+        # Placement immédiat de la planète perdue : oracle séparé.
         return True
     events={'recherche':int(bool(piste)),'comptoir':int(groupe=='Institut Firaks')}
-    return pv_construction_simple_valides(position,pid,coup,events)
+    action=0
+    tuile=None
+    if piste==1 and sommet:
+        tuile=int(position['board'].get('bonusFedToken') or 0)
+        if tuile not in ALLIANCE_REWARDS:
+            return False
+        events['alliance']=1
+        action=ALLIANCE_REWARDS[tuile][0]
+    elif piste==4 and sommet:
+        action=pv_sommet_gaia(compteurs(position,pid)[1])
+    if coup['tuile']!=tuile:
+        return False
+    return pv_construction_simple_valides(position,pid,coup,events,action)
 
 
-def pv_construction_simple_valides(position,pid,coup,events):
+def pv_construction_simple_valides(position,pid,coup,events,action=0):
     """Base p.24 : primes courantes d’une construction sans acquisition tech."""
     manche=bonus_manche(position['board'],events)
     active={t['techId'] for t in position['players'][pid]['techs'] if not t.get('isCovered')}
     detail,_=pv_declencheurs_technologies(active,events,{'fois':1})
     if manche:
         detail['Manche']=manche
+    if action:
+        detail['Action']=action
     return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
             and coup['detail_pv']==detail)
 
