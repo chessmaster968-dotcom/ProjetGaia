@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance
-from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions, charge_recherche
@@ -141,13 +141,27 @@ def gains_recherche_faction_valides(position,pid,coup,tuile):
     """Base p.15/22 : vérifier les gains bruts avant plafonds et paiements."""
     joueur=position['players'][pid]
     piste=coup['piste']
-    gains,jetons=gains_recherche_immediats(piste,joueur['research'][piste]+1) if piste else ({},0)
+    accepte_qic=qic_income(joueur)
+    gains,jetons=gains_recherche_immediats(piste,joueur['research'][piste]+1,accepte_qic) if piste else ({},0)
     for res,n in ALLIANCE_RESOURCES.get(tuile,{}).items():
+        if res=='qic' and not accepte_qic:
+            res='minerai'
         gains[res]=gains.get(res,0)+n
     i,iii=jetons_alliance(tuile)
     return (coup['gains']==gains and coup['jetons_i']==jetons+i and coup['jetons_iii']==iii
             and coup['charge']==charge_recherche(joueur,piste)
             and not any(coup.get(k) for k in ('tech','cover','tech_utilisee','pierre_gaia','vers_gaia')))
+
+
+def recherche_directe_valide(position,pid,groupe,coup):
+    """Base p.15/22, extension p.14 : paiement et effets du palier courant."""
+    eclipse=groupe=='Recherche via Éclipse'
+    cout=(0,0,2,0,3,0,0) if eclipse else (0,0,4,0,0,0,0)
+    return (position['gamestate'].get('name')=='statePlayerTurn'
+            and (coup['action'] or 0)==(41 if eclipse else 0)
+            and tuple(coup['cout'])==cout and not coup['construction']
+            and coup['piste'] in pistes(position,pid)
+            and pv_recherche_faction_valides(position,pid,groupe,coup))
 
 
 def pv_recherche_faction_valides(position,pid,groupe,coup):
@@ -577,8 +591,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if not sous_choix_valide(position,groupe,coup,indice_paiement):
             return None
         indice_paiement=0
-    if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
-                                or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
+    if groupe in ('Recherche','Recherche via Éclipse') and not recherche_directe_valide(position,pid,groupe,coup):
         return None
     if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
         return None
