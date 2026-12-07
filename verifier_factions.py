@@ -617,3 +617,61 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V129 : extension p. 15, appendice VII et base p. 21 : les artefacts
+# 1/2 comptent comme une mine, sans secteur ni prime proto de 6 PV.
+erreurs_v129=[]
+for art in (1,2):
+    for race in (9,16):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+        p.update(gold=20,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,10])
+        p['buildings']['9']=0
+        p['buildings']['4']=5
+        p['numAvailGaiaformers']=2
+        p['research'][1]=3
+        p['research'][2]=4
+        d['board']['roundBonus'][d['board']['roundNum']]=12
+        navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)
+        navire.update(playerIds=[1],availArtifacts=[art])
+        d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':sec,'buildings':pieces}}
+                  for x,pt,sec,pieces in ((0,3,1,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                                          (1,art+10,2,[]),(2,18,104,[]))}
+        def offres_v129(etat):
+            effets={}
+            analyze(etat,effets,ignorer_alliances=True)
+            return effets
+        effets=offres_v129(d)
+        artefact=next(e for (g,_),e in effets.items() if g=='Artefact' and e['artefact']==art)
+        mine=next(e for (g,_),e in effets.items() if g=='Mine ordinaire' and e['construction']==((1,0),4))
+        attendu={'connaissance':3} if race==9 else {}
+        assert artefact['gains']==attendu and artefact['pv']==10, (race,art,artefact['gains'],artefact['pv'])
+        avant=deepcopy(d)
+        resultat=appliquer(d,'Artefact',artefact,indice_paiement=0)
+        assert resultat is not None and d==avant
+        suite,_=resultat
+        assert art in suite['players']['1']['artifacts']
+        assert suite['map']==d['map']
+        assert suite['players']['1']['knowledge']==(3 if race==9 else 0)
+        assert suite['players']['1']['gold']==p['gold']
+        assert appliquer(suite,'Artefact',artefact,indice_paiement=0) is None
+        if race!=9:
+            continue
+        # Le choix artefact reste disponible après une mine du même type,
+        # mais la prime Géodens et la prime de manche ne sont plus dues.
+        apres_mine,_=appliquer(d,'Mine ordinaire',mine,indice_paiement=0)
+        fraiche=next(e for (g,_),e in offres_v129(apres_mine).items() if g=='Artefact' and e['artefact']==art)
+        assert fraiche['gains']=={} and fraiche['pv']==7
+        correct=appliquer(apres_mine,'Artefact',fraiche,indice_paiement=0)
+        assert correct is not None
+        ancien=appliquer(apres_mine,'Artefact',artefact,indice_paiement=0)
+        if ancien is not None and ancien!=correct:
+            erreurs_v129.append(('artefact après mine',art))
+        falsifie={**artefact,'gains':{}}
+        if appliquer(d,'Artefact',falsifie,indice_paiement=0) is not None:
+            erreurs_v129.append(('gain artefact omis',art))
+        assert d==avant
+assert not erreurs_v129, ('V129',erreurs_v129)
+print('V129 : artefacts astéroïde et proto, Géodens/Darkaniens, prime de type et absence de secteur.',flush=True)
