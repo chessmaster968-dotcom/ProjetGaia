@@ -124,3 +124,50 @@ for race in (1,3,5,7,10,13,14,15):
             premier=next(moteur.parcours(cout,garder_pierre=garder),None)
             assert moteur.temoin(cout,garder)==(None if premier is None else (premier[0],premier[1].bols))
 print('Cache mutualisé et témoin direct : équivalence sur huit factions.')
+
+
+# V118 — base p. 9/16/20/21 : sacrifice et acquisition de jetons.
+# Les cas sont isolés du solveur de paiement ; comparer les réserves complètes.
+for race in range(1,19):
+    for ii in range(5):
+        joueur=deepcopy(temoin['players']['1'])
+        joueur.update(raceId=race,gold=0,ore=1,knowledge=0,qic=0,
+                      power=[2,3,ii,1],race5brainstonePos=-1,numAvailGaiaformers=0)
+        avant=deepcopy(joueur)
+        moteur=Conversions(joueur,True)
+        s=moteur.depart
+        issues=dict(moteur.transitions(s))
+        gain=issues['1 minerai → 1 jeton I']
+        assert gain==replace(s,minerai=0,bols=Bols(2,4,ii,1)),(race,ii,'gain')
+        nom='sacrifier en bol II'
+        assert (nom in issues)==(ii>=2),(race,ii,'seuil')
+        if ii>=2:
+            assert issues[nom]==replace(s,bols=Bols(2+int(race==14),3,ii-2,2)),(race,ii,'sacrifice')
+        joueur['ore']=0
+        sans=Conversions(joueur,True)
+        assert '1 minerai → 1 jeton I' not in dict(sans.transitions(sans.depart))
+        joueur['ore']=1
+        assert joueur==avant
+# Taklons : la pierre compte comme un jeton, donc deux orientations
+# distinctes lorsque la pierre et un jeton ordinaire sont dans le bol II.
+joueur=deepcopy(temoin['players']['1'])
+joueur.update(raceId=5,gold=0,ore=0,knowledge=0,qic=0,power=[2,3,1,1],
+              race5brainstonePos=2,numAvailGaiaformers=0)
+moteur=Conversions(joueur,True)
+s=moteur.depart
+issues=dict(moteur.transitions(s))
+assert 'sacrifier en bol II' not in issues
+assert issues['sacrifier la pierre-esprit en bol II']==replace(s,bols=Bols(2,3,0,2,-1))
+assert issues['sacrifier pour charger la pierre-esprit']==replace(s,bols=Bols(2,3,0,1,3))
+for position in (-1,0,1,3):
+    joueur['race5brainstonePos']=position
+    m=Conversions(joueur,True)
+    assert not any(n.startswith('sacrifier') for n,_ in m.transitions(m.depart))
+# Revenu de jetons indépendant des conversions, sans déplacement implicite.
+from puissance import revenus
+for i in range(4):
+    for ii in range(4):
+        for n in range(5):
+            b=Bols(2,i,ii,3)
+            assert revenus(b,[],[n])==[Bols(2,i+n,ii,3)]
+print('V118 : 90 cas de sacrifice et gain (18 factions), pierre Taklons, 80 revenus de jetons.')
