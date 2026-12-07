@@ -19,6 +19,10 @@ from math import ceil
 from objectifs import evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia, bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
+GLEENS_FED_TOKEN = 7
+ALLIANCE_RESOURCES = {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
+    GLEENS_FED_TOKEN:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
+    15:{'credits':8},16:{'connaissance':4}}
 ALLIANCE_REWARDS = {
     1: (12, ''), 2: (8, '1 QIC'), 3: (8, '2 jetons en bol I'),
     4: (7, '2 minerais'), 5: (7, '6 crédits'), 6: (6, '2 connaissances'),
@@ -301,9 +305,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if effets:
                     label+=f' ({effets})'
                 pv_action+=points
-                for res,n in {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
-                    7:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
-                    15:{'credits':8},16:{'connaissance':4}}.get(tuile_alliance,{}).items():
+                for res,n in ALLIANCE_RESOURCES.get(tuile_alliance,{}).items():
                     if res=='qic' and not accepte_qic:
                         res='minerai'
                     ressources[res]=ressources.get(res,0)+n
@@ -694,7 +696,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             tech_choices('Laboratoire',xy,5,3,{'laboratoire':1},construit=h)
         if b==(6 if race==12 else 5) and not pi:
             if race==18: tech_choices('Institut',xy,6,4,{'académie ou institut':1},construit=h)
-            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,tuile_alliance=7 if race==4 else None,
+            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,tuile_alliance=GLEENS_FED_TOKEN if race==4 else None,
                       construit=h,events={'académie ou institut':1,'alliance':int(race==4)})
         if b==(5 if race==12 else 6):
             for slot in ('7','8'):
