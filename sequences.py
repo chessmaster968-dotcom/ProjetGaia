@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
+from factions import secteur_nouveau, bonus_darkaniens, cohabitation_possible, poser_anneau, etendre_alliance, terraforming
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions
@@ -125,6 +125,21 @@ def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,jou
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
+
+
+def gain_darkaniens_valide(position, pid, groupe, coup):
+    """V128 : valider le gain de colonisation sur l'état courant."""
+    joueur=position['players'][pid]
+    construction=coup['construction']
+    if joueur['raceId']!=16 or not construction or construction[1] not in (4,10) or groupe=='Placement initial':
+        return True
+    q,r=map(str,construction[0])
+    case=position['map'].get(q,{}).get(r)
+    if case is None:
+        return False
+    secteurs={h['tileNum'] for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])}
+    return coup['gains']==bonus_darkaniens(joueur,secteur_nouveau(case['tileNum'],secteurs))
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
@@ -318,7 +333,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
                                 or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
         return None
-    if not tarif_amelioration_valide(position,pid,groupe,coup):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)

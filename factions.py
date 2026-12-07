@@ -17,6 +17,16 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+def secteur_nouveau(secteur, secteurs_colonises):
+    """Extension p. 13-14 : les cases intercalaires ne sont pas des secteurs."""
+    return (0<secteur<100 or secteur>=200) and secteur not in secteurs_colonises
+
+
+def bonus_darkaniens(joueur, nouveau_secteur):
+    """Extension p. 13 : gain du premier secteur avec l'institut."""
+    return {'credits':2,'connaissance':1} if joueur['raceId']==16 and institute(joueur) and nouveau_secteur else {}
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']
