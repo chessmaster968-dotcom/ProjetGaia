@@ -603,3 +603,52 @@ for groupe, action, navire, depart, arrivee, minerai in (
     assert appliquer(d,groupe,{**e,'construction':None}) is None
     assert d==avant
 print('V73 : deux améliorations des vaisseaux, prix exacts, consommation et immutabilité.')
+
+
+# V123 — extension p.8/10/13 : les quatre factions nouvelles n'ont
+# pas de planète natale gratuite après installation. Tester tous les
+# niveaux et terrains ordinaires, puis les deux terrains d'extension.
+from factions import HOME, terraforming
+from itertools import combinations
+n_v123=0
+for race in (15,17):
+    for chers in combinations(range(1,8),3):
+        for terrain in range(1,8):
+            assert terraforming({'raceId':race,'terraBoard':list(chers)},terrain)==(3 if terrain in chers else 1)
+            n_v123+=1
+print('V123 :',n_v123,'combinaisons de plateau de terraformation Moweyds/Briconautes.',flush=True)
+
+n_v123=0
+for race in (15,16,17,18):
+    for niveau,prix in enumerate((3,3,2,1,1,1)):
+        for terrain in (*range(1,9),11,12):
+            d,p=position()
+            d['board']['config']['lostFleet']=True
+            d['board']['roundNum']=3
+            p.update(raceId=race,terraBoard=[2,4,6],gold=20,ore=15,qic=8,
+                     numAvailGaiaformers=1,activeTinkerTokenId=2,hasPassed=0)
+            p['research'][1]=niveau
+            d['map']['0']['0']['planetType']=HOME[race]
+            d['map']['1']['0']['planetType']=terrain
+            options=choix(d,'Mine ordinaire',(1,0),4)
+            assert options,(race,niveau,terrain)
+            etapes=3 if terrain==12 else 0 if terrain in (8,11) else (
+                3 if race in (15,17) and terrain in (2,4,6) else
+                2 if race==18 else 1)
+            qic=(2 if race in (15,16,18) else 1) if terrain==8 else 0
+            attendu=(0,0,0,0,0,0,1) if terrain==11 else (2,1+etapes*prix,0,qic,0,0,0)
+            assert all(e['cout']==attendu for e in options),(race,niveau,terrain,attendu)
+            e=options[0]
+            assert e['pv']-e['bonus_manche']==(6 if terrain==12 else 0),(race,niveau,terrain)
+            avant=deepcopy(d)
+            res=appliquer(d,'Mine ordinaire',e,indice_paiement=0)
+            assert res is not None,(race,niveau,terrain)
+            suite,_=res
+            j=suite['players'][PID]
+            assert suite['map']['1']['0']['buildings'][0]['buildingId']==4
+            assert j['gold']==p['gold']-attendu[0] and j['ore']==p['ore']-attendu[1]
+            assert j['qic']==p['qic']-attendu[3]
+            assert j['numAvailGaiaformers']==1-int(terrain==11)
+            assert d==avant
+            n_v123+=1
+print('V123 :',n_v123,'mines ordinaires générées et rejouées ; coûts, PV proto, Gaïaformeur et immutabilité.',flush=True)
