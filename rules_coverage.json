@@ -1,5 +1,5 @@
 {
-  "version": 118,
+  "version": 119,
   "date": "2026-12-07",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1587,7 +1587,7 @@
       "test": "verifier.py;verifier_plans.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 18 (objectifs finaux et égalités).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une égalité pour la première place attribue 15 PV à chacun et laisse 6 PV à la troisième place. Un second cas vérifie une égalité déplacée par le dernier coup adverse."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_plans.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Une égalité pour la première place attribue 15 PV à chacun et laisse 6 PV à la troisième place. Un second cas vérifie une égalité déplacée par le dernier coup adverse.\nV119 (7 décembre 2026), main 2dc71f5, témoin c0f5584a689906388831a893b23a5765659185e4, CI 47768772776 autonome 146459972601 réussi (log explicite), Architecture 47768780276 verte. 220 permutations de rangs pour 2/3/4 joueurs, trois cas distance/objectif ordinaire et présence/absence du neutre à 2/3/4 joueurs (satellites, seuil 8 illustré p.7). Base p.7/18, extension p.3/15. Aucun moteur changé. Les autres seuils neutres ne sont pas prouvés par cette batterie ; statut conservé."
     },
     {
       "id": "R-148",
@@ -1598,7 +1598,7 @@
       "test": "verifier.py;verifier_distance_ip.py",
       "status": "valide",
       "reference_precise": "La Flotte perdue, p. 15 (objectif Distance Institut–Académie).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_distance_ip.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Sans les deux bâtiments, le score est nul ; l’Académie ouvre le score, une égalité partage les places et la distance suit la portée hexagonale."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_distance_ip.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Sans les deux bâtiments, le score est nul ; l’Académie ouvre le score, une égalité partage les places et la distance suit la portée hexagonale.\nV119 (7 décembre 2026), main 2dc71f5, témoin c0f5584a689906388831a893b23a5765659185e4, CI 47768772776 autonome 146459972601 réussi (log explicite), Architecture 47768780276 verte. 220 permutations de rangs pour 2/3/4 joueurs, trois cas distance/objectif ordinaire et présence/absence du neutre à 2/3/4 joueurs (satellites, seuil 8 illustré p.7). Base p.7/18, extension p.3/15. Aucun moteur changé. Les autres seuils neutres ne sont pas prouvés par cette batterie ; statut conservé."
     },
     {
       "id": "R-149",
@@ -1696,7 +1696,7 @@
       "code": "evaluation.py;objectifs.py",
       "test": "verifier_neutre.py",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 : Les seuils neutres Types et Satellites et les scénarios à 2, 3 et 4 joueurs passent. Les seuils de toutes les autres tuiles ne sont pas contre-vérifiés par ce test."
+      "evidence": "Audit du 4 décembre 2026 : Les seuils neutres Types et Satellites et les scénarios à 2, 3 et 4 joueurs passent. Les seuils de toutes les autres tuiles ne sont pas contre-vérifiés par ce test.\nV119 (7 décembre 2026), main 2dc71f5, témoin c0f5584a689906388831a893b23a5765659185e4, CI 47768772776 autonome 146459972601 réussi (log explicite), Architecture 47768780276 verte. 220 permutations de rangs pour 2/3/4 joueurs, trois cas distance/objectif ordinaire et présence/absence du neutre à 2/3/4 joueurs (satellites, seuil 8 illustré p.7). Base p.7/18, extension p.3/15. Aucun moteur changé. Les autres seuils neutres ne sont pas prouvés par cette batterie ; statut conservé."
     },
     {
       "id": "R-158",
