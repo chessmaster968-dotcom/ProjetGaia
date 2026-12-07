@@ -10,7 +10,7 @@ from argparse import ArgumentParser
 from itertools import islice
 from conversions import Conversions
 from bga import PHASES, lire_phase
-from boosters import BOOSTERS, description as description_booster
+from boosters import BOOSTERS, description as description_booster, points_passage
 from collections import defaultdict
 from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche

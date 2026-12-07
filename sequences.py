@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage
 from factions import RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -28,9 +28,10 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
-    # Base p. 16 / extension p. 14 : le passage ne donne pas de ressources ni de puissance.
+    # Base p. 16 / extension p. 14 : passage sans ressources, puissance ni action tech ; PV dus seulement.
     if groupe=='Passer' and (any(coup.get(k) for k in ('gains','jetons_i','charge','jetons_iii'))
-                             or any(coup['cout']) or action or coup['construction']):
+                             or any(coup['cout']) or action or coup['construction']
+                             or coup['pv']!=points_passage(position,pid) or coup['tech_utilisee']):
         return False
     # Base p.16, actions 8/9 : le passage ne se cumule pas avec une recherche.
     if bool(coup['passe'])!=(groupe=='Passer') or (groupe=='Passer' and coup['piste']):
