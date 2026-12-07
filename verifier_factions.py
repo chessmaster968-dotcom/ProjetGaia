@@ -654,7 +654,19 @@ for restant in (8,4):
     assert valides, ('V121 aucune technologie légale',restant)
     assert importe==avant
     print('V121 Itars',restant,'jetons :',len(achats),'offres,',len(valides),'rejeux légaux ; arrêt facultatif légal.',flush=True)
-    importe=valides[0]
+    # Comparer la même convention que report.py : rendre les jetons non dépensés.
+    from dataclasses import replace
+    from puissance import Bols
+    def valeur_retour(etat):
+        j=etat['players'][pid_h]
+        b=Bols.joueur(j)
+        rendu=replace(b,gaia=0,i=b.i+b.gaia).appliquer(j)
+        return evaluation({**etat,'players':{**etat['players'],pid_h:rendu}},pid_h)
+    stop=evaluation(fin,pid_h)
+    meilleur=max(valeur_retour(s) for s in valides)
+    print('V121 valeur',restant,'jetons : arrêt=',round(stop,6),
+          'meilleur achat=',round(meilleur,6),'delta=',round(meilleur-stop,6),flush=True)
+    importe=max(valides,key=valeur_retour)
 assert len(importe['players'][pid_h]['techs'])==2
 assert importe['players'][pid_h]['power'][0]==0
 assert historique==avant_h
