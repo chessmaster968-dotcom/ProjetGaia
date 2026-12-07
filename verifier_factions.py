@@ -617,3 +617,49 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+
+# V128 : extension p. 13, institut des Darkaniens, premier secteur uniquement.
+erreurs_v128=[]
+for secteur in (2,204,104):
+    d,p=position(16)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+    p.update(gold=20,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,0])
+    p['buildings']['9']=0
+    p['buildings']['4']=5
+    p['research'][1]=3
+    p['research'][2]=4
+    d['board']['roundBonus'][d['board']['roundNum']]=4
+    d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':sec,'buildings':pieces}}
+              for x,pt,sec,pieces in ((0,11,1,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                                      (1,2,secteur,[]),(2,2,secteur,[]))}
+    def mine_v128(etat,x):
+        effets={}
+        analyze(etat,effets,ignorer_alliances=True)
+        return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                    and e['construction']==((x,0),4))
+    attendu={'credits':2,'connaissance':1} if secteur!=104 else {}
+    premiere=mine_v128(d,1)
+    ancienne=mine_v128(d,2)
+    assert premiere['gains']==ancienne['gains']==attendu
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Mine ordinaire',premiere,indice_paiement=0)
+    assert nominal is not None and d==avant
+    suite,_=nominal
+    fraiche=mine_v128(suite,2)
+    assert fraiche['gains']=={} and ancienne['cout']==fraiche['cout']
+    avant_suite=deepcopy(suite)
+    normal=appliquer(suite,'Mine ordinaire',fraiche,indice_paiement=0)
+    assert normal is not None
+    perime=appliquer(suite,'Mine ordinaire',ancienne,indice_paiement=0)
+    if secteur!=104 and perime is not None and perime!=normal:
+        erreurs_v128.append(('secteur déjà colonisé',secteur,perime[0]['players']['1']['knowledge']))
+    if secteur==104:
+        assert perime==normal
+    falsifie={**premiere,'gains':{} if attendu else {'credits':2,'connaissance':1}}
+    if appliquer(d,'Mine ordinaire',falsifie,indice_paiement=0) is not None:
+        erreurs_v128.append(('gain falsifié',secteur))
+    assert d==avant and suite==avant_suite
+assert not erreurs_v128, ('V128',erreurs_v128)
+print('V128 : six mines nominales, secteurs ordinaires/lointains/intercalaires, cinq contrôles de rejeu et immutabilité.',flush=True)
