@@ -16,7 +16,7 @@ from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia, bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
+from objectifs import pv_sommet_gaia, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia, bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
 GLEENS_FED_TOKEN = 7
@@ -281,7 +281,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                         nouveaux_jetons+=3
                         label+=' · +3 jetons en bol I'
                     elif niveau==5:
-                        pv_action+=4+metrics['Gaia']
+                        pv_action+=pv_sommet_gaia(metrics)
                         label+=' · 4 PV + 1 par planète Gaia avec une structure'
                 if track==5:
                     if niveau==5:
