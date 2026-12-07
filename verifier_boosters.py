@@ -287,7 +287,7 @@ def verifier_nettoyage_manche():
     depart['income']={j:[0,0,0,0,[],[],[],0] for j in ordre}
     for j,boost in zip(ordre,(3,9,13)):
         p=depart['players'][j]
-        p.update(raceId=1,hasPassed=1,hasUsedAcademyAction=1,hasUsedPiAction=1,
+        p.update(hasPassed=1,hasUsedAcademyAction=1,hasUsedPiAction=1,
                  boosterId=boost,power=[0,0,0,0],
                  techs=[{'techId':9,'isActionUsed':1,'isCovered':0,'coveredTechId':0}])
     avant=deepcopy(depart)
