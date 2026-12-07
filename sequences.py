@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage
 from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -25,6 +25,9 @@ def stock(joueur):
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Base p.16, actions 7/8 : ni PV falsifiés, ni action de technologie au passage.
+    if groupe=='Passer' and (coup['pv']!=points_passage(position,pid) or coup['tech_utilisee']):
+        return False
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
