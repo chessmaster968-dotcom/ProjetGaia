@@ -1,5 +1,5 @@
 {
-  "version": 117,
+  "version": 118,
   "date": "2026-12-07",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -514,7 +514,8 @@
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
       "status": "test_identifie",
-      "evidence": "\nV115, SHA c88036ace90c0846b3b20238efe88fb58d350fb9 (seul fichier de test modifié par rapport à main 2dc71f5) : CI 47746920738 job 146390724110 vert, log explicite « plafonds et revenus des 18 factions, neuf conversions ordinaires et neuf seuils négatifs ». Architecture 47746925406 verte. Les oracles couvrent les primitives et plafonds à la perception de revenus, cas synthétiques sur le témoin coup61 ; ne prouvent pas toutes les conversions propres aux factions, la comparaison au serveur ni l'exhaustivité des paiements. Sacrifice ordinaire : deux jetons II donnent un jeton III, refus avec un seul. Statut de la ligne générale inchangé."
+      "evidence": "\nV115, SHA c88036ace90c0846b3b20238efe88fb58d350fb9 (seul fichier de test modifié par rapport à main 2dc71f5) : CI 47746920738 job 146390724110 vert, log explicite « plafonds et revenus des 18 factions, neuf conversions ordinaires et neuf seuils négatifs ». Architecture 47746925406 verte. Les oracles couvrent les primitives et plafonds à la perception de revenus, cas synthétiques sur le témoin coup61 ; ne prouvent pas toutes les conversions propres aux factions, la comparaison au serveur ni l'exhaustivité des paiements. Sacrifice ordinaire : deux jetons II donnent un jeton III, refus avec un seul. Statut de la ligne générale inchangé.\nV118 — 7 décembre, témoin 8a3cbe206bdbf3b3336fcb8a608bcffcad9735cd, CI 47760596749 job autonome 146433883983 réussi (log explicite), Architecture 47760616768 verte. 90 états synthétiques sur les 18 factions : acquisition et refus sans minerai, sacrifice et seuil II, destination Gaia des Itars ; deux orientations de pierre Taklons et refus hors II, 80 cas de revenus de jetons. Aucun changement de moteur. Les primitives sont prouvées ; ne démontre pas à elle seule chaque déclencheur d'action ni le séquencement BGA.",
+      "reference_precise": "Base p.16 action 9 ; p.20 Taklons, p.21 Itars."
     },
     {
       "id": "R-048",
@@ -523,7 +524,9 @@
       "source": "base",
       "code": "puissance.py;analyse.py",
       "test": "verifier_puissance.py",
-      "status": "test_identifie"
+      "status": "test_identifie",
+      "evidence": "\nV118 — 7 décembre, témoin 8a3cbe206bdbf3b3336fcb8a608bcffcad9735cd, CI 47760596749 job autonome 146433883983 réussi (log explicite), Architecture 47760616768 verte. 90 états synthétiques sur les 18 factions : acquisition et refus sans minerai, sacrifice et seuil II, destination Gaia des Itars ; deux orientations de pierre Taklons et refus hors II, 80 cas de revenus de jetons. Aucun changement de moteur. Les primitives sont prouvées ; ne démontre pas à elle seule chaque déclencheur d'action ni le séquencement BGA.",
+      "reference_precise": "Base p.9 Gaining and Discarding Power ; p.16 action 9."
     },
     {
       "id": "R-049",
