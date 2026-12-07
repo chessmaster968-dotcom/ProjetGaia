@@ -36,6 +36,17 @@ def bonus_manche(board, events):
     event, rate=MANCHES[board['roundBonus'][n]]
     return rate * events.get(event,0)
 
+def evenements_mine(pt, partage, terra, nouveau_type):
+    """Événements de construction utilisés par la génération et le rejeu."""
+    return {'mine':1,'mine Gaia':int(pt==8 and not partage),'étape':terra,
+            'nouveau type':int(nouveau_type and not partage)}
+
+
+def pv_action_mine(race, pt, partage):
+    """PV propres à la colonisation, avant les primes de manche/technologie."""
+    return 2*int(race==4 and pt==8)+6*int(pt==12 and not partage)
+
+
 def types_colonises(joueur, planetes):
     types = {h['planetType'] for h in planetes if joueur['raceId'] != 2 or
              sum(b['buildingId'] >= 4 for b in h['buildings']) == 1}
@@ -78,6 +89,26 @@ def gains_technologie(tile, event, metrics, occurrences=1):
     if tile==10:
         return {'QIC':occurrences,'crédits':5*occurrences}
     return {resource:occurrences*rate*metrics[unit]}
+
+def pv_declencheurs_technologies(active, events, metrics):
+    """PV des technologies avancées actives déclenchés par les événements."""
+    detail={}
+    passage=0
+    for tile in active & EFFETS.keys():
+        for event,times in events.items():
+            gain=gains_technologie(tile,event,metrics,times).get('PV',0)
+            if gain:
+                source=f'Technologie {tile}'
+                detail[source]=detail.get(source,0)+gain
+            if event=='passage':
+                passage+=gain
+    return detail,passage
+
+
+def pv_tech_gaia(active, events):
+    """Base p.24 : technologie standard 4, trois PV par mine Gaia."""
+    return 3*events.get('mine Gaia',0) if 4 in active else 0
+
 
 def pistes(d,pid,green_spent=0):
     p=d['players'][str(pid)]
