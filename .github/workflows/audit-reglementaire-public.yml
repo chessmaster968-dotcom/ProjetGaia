@@ -61,3 +61,23 @@ jobs:
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python verifier_navigateur.py "${{ matrix.position }}"
+
+  diagnostic-oracles:
+    if: github.head_ref == 'v102-consolidation-main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comparaison appariée des oracles historiques (témoins publics)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach /tmp/gaia-reference "$BASE"
+          python diagnostiquer_blocages_livraison.py --base /tmp/gaia-reference
