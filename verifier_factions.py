@@ -1248,3 +1248,54 @@ for art in (1,2):
         assert d==avant
 assert not erreurs_v129, ('V129',erreurs_v129)
 print('V129 : artefacts astéroïde et proto, Géodens/Darkaniens, prime de type et absence de secteur.',flush=True)
+
+
+# V138 : base p. 21-24, points de comptoir et de recherche cumulables.
+# Les niveaux 5 de Terraforming/Navigation/Gaia ont des effets composites
+# distincts ; ce lot teste les niveaux 1-4 et les sommets IA/Économie/Science.
+erreurs_v138=[]
+nominales_v138=0
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,niveau,tuile_manche in ((3,0,2),(6,2,5),(3,4,6),(5,4,2),(6,4,5)):
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['roundBonus'][d['board']['roundNum']]=tuile_manche
+            p.update(research=[0]+[niveau]*6, fedTiles=[{'fedTokenId':4,'isGreen':1}],
+                     techs=[{'techId':22,'isCovered':0,'isActionUsed':0},
+                            {'techId':24,'isCovered':0,'isActionUsed':0}],
+                     hasUsedPiAction=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            if race==11:
+                case=next(h for row in d['map'].values() for h in row.values()
+                          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+                next(b for b in case['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            prime=(2 if tuile_manche==2 else (tuile_manche-2 if race==11 else 0))
+            detail={'Technologie 22':2}
+            if race==11:
+                detail['Technologie 24']=3
+            if prime:
+                detail['Manche']=prime
+            assert e['detail_pv']==detail and e['pv']==sum(detail.values())
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite['players']['1']['score']-p['score']==sum(detail.values())
+            assert suite['players']['1']['research'][piste]==niveau+1
+            nominales_v138+=1
+            variantes=[('PV',{**e,'pv':e['pv']+1}),
+                       ('detail',{**e,'detail_pv':{**detail,'Action':1}}),
+                       ('manche',{**e,'bonus_manche':prime+1}),
+                       ('total constant',{**e,'detail_pv':{'Action':e['pv']}})]
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v138.append((extension,race,piste,niveau,motif))
+            assert d==avant
+assert not erreurs_v138, ('V138',len(erreurs_v138),erreurs_v138)
+print(f'V138 : {nominales_v138} transitions nominales et {nominales_v138*4} refus PV Firaks/Bescods, immutabilite.',flush=True)
