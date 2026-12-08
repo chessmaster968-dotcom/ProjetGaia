@@ -51,6 +51,22 @@ AMELIORATIONS_VAISSEAUX = {
     'Laboratoire via Crépuscule': (39,6,(0,2,0,0,3,0,0)),
 }
 
+def recompense_qic_directe(groupe,fleet,joueur,metrics):
+    """Base p.23 ; extension p.13-14 : tarifs et récompenses directes."""
+    if groupe=='Action QIC':
+        return (32 if fleet else 6,(0,0,0,2,0,0,0),(2 if fleet else 3)+metrics['types'],{}, {'action QIC':1})
+    if not fleet:
+        return None
+    if groupe=='Action QIC via T. F. Mars':
+        standard={int(t['techId']) for t in joueur['techs'] if int(t['techId']) in STANDARD}
+        standard.update(int(t.get('coveredTechId') or 0) for t in joueur['techs'])
+        return (ACTIONS_PARTAGEES[groupe],(0,0,0,2,0,0,0),2+len(standard & STANDARD),{}, {'action QIC':1})
+    if groupe=='Échange via Rébellion':
+        gains={'credits':2,('qic' if qic_income(joueur) else 'minerai'):1}
+        return (ACTIONS_PARTAGEES[groupe],(0,0,2,0,0,0,0),0,gains,{})
+    return None
+
+
 def gains_recherche_immediats(piste,niveau,accepte_qic=True):
     """Base p.22 : ressources et jetons I du palier, hors tuile Alliance."""
     gains={}
@@ -740,17 +756,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         if 15 in types_visites and free(41):
             add('Recherche via Éclipse',TRACKS[track-1],k=2,power=3,track=track,events={'recherche':1})
     if (not fleet and free(6)) or (fleet and 15 in types_visites and free(32)):
-        base=2 if fleet else 3
+        _,cout,pv,_,events=recompense_qic_directe('Action QIC',fleet,p,metrics)
         types=metrics['types']
         origine='Éclipse' if fleet else 'plateau de recherche'
-        add('Action QIC',f'{origine} · {base} PV + 1 par type de planète colonisé ({types})',
-            q=2,events={'action QIC':1},pv_action=base+types)
+        add('Action QIC',f'{origine} · {pv-types} PV + 1 par type de planète colonisé ({types})',
+            q=cout[3],events=events,pv_action=pv)
     if 16 in types_visites and free(31):
-        standard = {int(t['techId']) for t in p['techs'] if int(t['techId']) in STANDARD}
-        standard.update(int(t.get('coveredTechId') or 0) for t in p['techs'])
-        count = len(standard & STANDARD)
-        add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({count}, couvertes incluses)',
-            q=2,events={'action QIC':1},pv_action=2+count)
+        _,cout,pv,_,events=recompense_qic_directe('Action QIC via T. F. Mars',fleet,p,metrics)
+        add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({pv-2}, couvertes incluses)',
+            q=cout[3],events=events,pv_action=pv)
     def reactiver_alliance(groupe, prefixe, **paiement):
         tuiles = sorted({int(t['fedTokenId']) for t in p['fedTiles'] if t.get('fedTokenId')})
         for tuile in tuiles:
@@ -767,9 +781,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if twilight and free(30):
         reactiver_alliance('Alliance via Crépuscule','Crépuscule',q=3,events={'action QIC':1})
     if 17 in types_visites and free(33):
-        gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
-        add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=2,
-            gains={'credits':2,('qic' if qic_income(p) else 'minerai'):1})
+        _,cout,_,gains,_=recompense_qic_directe('Échange via Rébellion',fleet,p,metrics)
+        gain = '1 QIC' if 'qic' in gains else '1 minerai (Gleens)'
+        add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=cout[2],gains=gains)
     if not fleet and free(10):
         tech_choices('Technologie QIC','Acquérir',q=4,events={'action QIC':1})
     if 17 in types_visites and free(34):

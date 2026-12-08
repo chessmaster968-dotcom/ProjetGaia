@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe
 from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -184,6 +184,25 @@ def pv_recherche_faction_valides(position,pid,groupe,coup):
     if coup['tuile']!=tuile or not gains_recherche_faction_valides(position,pid,coup,tuile):
         return False
     return pv_construction_simple_valides(position,pid,coup,events,action)
+
+
+def recompense_qic_directe_valide(position,pid,groupe,coup):
+    """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe not in ('Action QIC','Action QIC via T. F. Mars','Échange via Rébellion'):
+        return True
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    flotte=bool(position['board'].get('config',{}).get('lostFleet'))
+    attendu=recompense_qic_directe(groupe,flotte,position['players'][pid],compteurs(position,pid)[1])
+    if attendu is None:
+        return False
+    action,cout,pv,gains,events=attendu
+    return (coup['action']==action and tuple(coup['cout'])==cout and coup['gains']==gains
+            and not any(coup.get(k) for k in ('construction','amelioration','piste','tech','cover',
+                     'tech_utilisee','tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                     'satellites','cible','booster_suivant','pierre_gaia','vers_gaia','charge','bols',
+                     'jetons_i','jetons_iii'))
+            and pv_construction_simple_valides(position,pid,coup,events,pv))
 
 
 def pv_construction_simple_valides(position,pid,coup,events,action=0):
@@ -593,7 +612,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         indice_paiement=0
     if groupe in ('Recherche','Recherche via Éclipse') and not recherche_directe_valide(position,pid,groupe,coup):
         return None
-    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup)):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup) and recompense_qic_directe_valide(position,pid,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
