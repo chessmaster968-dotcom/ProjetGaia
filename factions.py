@@ -231,7 +231,31 @@ def geometrie_formation_valide(d,pid,distance,lieux,satellites):
         return False
     if composante_alliance(noeuds,voisins)!=noeuds:
         return False
-    return not route_alliance_reductible(structures|reseau,sat,space,pieces.keys(),voisins)
+    if route_alliance_reductible(structures|reseau,sat,space,pieces.keys(),voisins):
+        return False
+    if sat and sum(pieces[c] for c in structures)>seuil:
+        planetes={(h['q'],h['r']) for row in d['map'].values() for h in row.values()
+                  if h['planetType'] and (h['q'],h['r']) in structures}
+        if groupe_alliance_reductible(noeuds,sat,reseau,pieces,seuil,planetes,voisins):
+            return False
+    return True
+
+
+def groupe_alliance_reductible(noeuds,sat,reseau,pieces,seuil,planetes,voisins):
+    """Base p.14/20 : preuve par sous-réseau connexe sans une planète ni un satellite.
+    Conserver tout le réseau Ivits. Une composante restante est fermée :
+    le seul noeud retiré avant partition est un satellite, jamais une structure.
+    La preuve est suffisante, pas exhaustive ; aucun groupe disjoint comparé.
+    """
+    for satellite in sat:
+        reste=noeuds-{satellite}
+        while reste:
+            bloc=composante_alliance(reste,voisins)
+            reste=reste-bloc
+            if (reseau<=bloc and planetes-bloc
+                    and sum(pieces[c] for c in bloc & pieces.keys())>=seuil):
+                return True
+    return False
 
 
 def composante_alliance(noeuds,voisins):
