@@ -67,5 +67,6 @@ assert.equal(labo.etapes.length,5);
 assert.match(labo.etapes[2],/améliorer en un laboratoire/);
 assert.match(labo.etapes[3],/Choisir Technologie.*7 PV/);
 assert.match(labo.etapes[4],/piste de recherche : Terraformation/);
+assert.match(h,/id="release-version"[^>]*>Version V\d+<\/strong>/);
 assert.match(h,/id="interface-version"[^>]*>Interface · Guide BGA V3/);
 console.log('Guide V3 : construction, technologie et recherche séparées.');
