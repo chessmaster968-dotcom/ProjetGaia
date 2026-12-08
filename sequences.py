@@ -190,7 +190,10 @@ def recherche_directe_valide(position,pid,groupe,coup):
     cout=(0,0,2,0,3,0,0) if eclipse else (0,0,4,0,0,0,0)
     return (position['gamestate'].get('name')=='statePlayerTurn'
             and (coup['action'] or 0)==(41 if eclipse else 0)
-            and tuple(coup['cout'])==cout and not coup['construction']
+            and tuple(coup['cout'])==cout
+            and not any(coup.get(k) for k in ('construction','amelioration','artefact',
+                    'anneau','vaisseau','alliance','passe','lieux','satellites','cible',
+                    'booster_suivant','offres','cohabitation'))
             and coup['piste'] in pistes(position,pid)
             and pv_recherche_faction_valides(position,pid,groupe,coup))
 
