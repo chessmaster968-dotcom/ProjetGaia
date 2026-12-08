@@ -615,3 +615,44 @@ for groupe,numero,race,cout,gains,jetons,charge in (
     assert d==avant
 print('V147 :',nominales_v147,'transitions nominales ; acceptations illicites :',len(erreurs_v147),erreurs_v147,flush=True)
 assert not erreurs_v147
+
+
+# V149 — extension p.9, action 11 : coût en PV, charge du rang
+# courant et coûts de faction ; aucune récompense de ressource ou jeton.
+erreurs_v149=[]
+nominales_v149=0
+for race in (1,5,10,13,14):
+    for rang in range(4):
+        d=deepcopy(sample)
+        pid=str(d['gamestate']['active_player'])
+        p=d['players'][pid]
+        d['gamestate']['name']='statePlayerTurn'
+        d['board']['config']['lostFleet']=True
+        d['board']['roundBonus'][d['board']['roundNum']]=3
+        p.update(raceId=race,score=20,numShuttles=3,qic=8,gold=10,ore=8,knowledge=4,
+                 power=[0,5,4,0],race5brainstonePos=1 if race==5 else -1,
+                 hasPassed=0,techs=[],fedTiles=[],artifacts=[],boosterId=0)
+        navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)
+        navire['playerIds']=[i for i in (2,3,4,1) if str(i)!=pid][:rang]
+        e=exploration(d)
+        prix=7 if race==10 else 5
+        assert e['pv']==-prix and e['detail_pv']=={'Action':-prix}
+        assert e['charge']==(0,2,2,3)[rang] and not e['gains']
+        assert e['cout'][5]==int(race in (13,14)) and bool(e['pierre_gaia'])==(race==5)
+        avant=deepcopy(d)
+        resultat=appliquer(d,'Explorer',e,indice_paiement=0)
+        assert resultat is not None,(race,rang)
+        suite=resultat[0]
+        j=suite['players'][pid]
+        assert j['score']==p['score']-prix and j['numShuttles']==p['numShuttles']-1
+        assert suite['map']==d['map'] and j['research']==p['research']
+        assert j['techs']==p['techs'] and j['fedTiles']==p['fedTiles']
+        nominales_v149+=1
+        for champ,valeur in (
+            ('pv',0),('detail_pv',{'Action':100}),('bonus_manche',3),
+            ('gains',{'credits':1}),('jetons_i',1),('jetons_iii',1)):
+            if appliquer(d,'Explorer',{**e,champ:valeur},indice_paiement=0) is not None:
+                erreurs_v149.append((race,rang,champ))
+        assert d==avant
+print('V149 :',nominales_v149,'transitions nominales ; acceptations illicites :',len(erreurs_v149),erreurs_v149,flush=True)
+assert not erreurs_v149
