@@ -1710,3 +1710,42 @@ for race,obstacles,d,structures,satellites,attendu in oracles_v154():
 print('V154 :',n154,'oracles exhaustifs locaux ;',positifs154,'trajets minimaux ;',
       len(erreurs154),'ecarts',erreurs154[:8],flush=True)
 assert n154 and positifs154 and not erreurs154,'V154 minimalite trois composantes'
+
+
+# V155 : quatre composantes ; oracle indépendant, toutes les routes connexes.
+def oracles_v155():
+    terminaux={(0,0),(0,2),(3,0),(3,2)}
+    carte={(q,r) for q in range(4) for r in range(3)}
+    masques=(set(),{(1,1)},{(2,1)},{(1,0)},{(1,1),(2,1)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9,5 if race==1 else 4,4,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n155=positifs155=0
+erreurs155=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v155():
+    n155+=1
+    positifs155+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs155.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V155 :',n155,'oracles exhaustifs locaux ;',positifs155,'trajets minimaux ;',
+      len(erreurs155),'ecarts',erreurs155[:8],flush=True)
+assert n155 and positifs155 and not erreurs155,'V155 minimalite quatre composantes'
