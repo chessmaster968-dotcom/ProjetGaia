@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe, recompense_action_simple
-from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income, geometrie_formation_valide
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions, charge_recherche
@@ -211,7 +211,7 @@ def effets_action_simple_valides(position,pid,groupe,coup):
 
 def effets_formation_alliance_valides(position,pid,coup):
     """Base p.14/20/24, extension p.15 : paiement et récompense de formation.
-    La géométrie des tracés reste un contrôle distinct.
+    La minimalité globale des tracés reste un contrôle distinct.
     """
     joueur=position['players'][pid]
     tuile=coup['tuile']
@@ -226,6 +226,7 @@ def effets_formation_alliance_valides(position,pid,coup):
         gains['minerai']=gains.get('minerai',0)+gains.pop('qic')
     i,iii=jetons_alliance(tuile)
     return (coup['alliance'] and tuple(coup['cout'])==cout
+            and geometrie_formation_valide(position,pid,distance,coup['lieux'],satellites)
             and coup['gains']==gains and coup['jetons_i']==i and coup['jetons_iii']==iii
             and not any(coup.get(k) for k in ('action','charge','construction','amelioration',
                     'piste','tech','cover','tech_utilisee','artefact','anneau','vaisseau',

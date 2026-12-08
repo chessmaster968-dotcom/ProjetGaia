@@ -179,8 +179,8 @@ def federation_without_satellites(d,pid,distance):
             yield ' + '.join(f"({h['q']}, {h['r']})" for h,_ in cluster)
 
 
-def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
-    """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
+def donnees_alliance(d,pid,distance):
+    """Base p.14/20, extension p.10 : terrain et seuil partagés."""
     p = d['players'][pid]
     cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
     existing = {key for key, h in cells.items() if any(
@@ -200,9 +200,6 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
         terraforming_bonus = p['research'][1] == 5 and any(
             int(tile.get('fedTokenId') or 0) == bonus for tile in tokens)
         threshold = 7 * (len(tokens) + 1 - int(terraforming_bonus))
-    if sum(pieces.values()) < threshold:
-        return
-
     space = {key for key, h in cells.items()
              if key not in blocked and not h['planetType']
              and all(str(b['playerId']) != pid and b['buildingId'] in (1,3)
@@ -211,6 +208,42 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
         str(b['playerId']) == pid and b['buildingId'] == 1
         for h in cells.values() for b in h['buildings'])
     maximum = min(len(space), max(0, 25-satellites_poses))
+    return pieces,space,frozenset(existing) if extension_ivits else frozenset(),threshold,maximum
+
+
+def geometrie_formation_valide(d,pid,distance,lieux,satellites):
+    """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
+    La minimalité globale des tracés reste distincte.
+    """
+    pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
+    sat=frozenset(satellites)
+    lieux=frozenset(lieux)
+    structures=lieux-sat
+    if (len(sat)!=len(satellites) or len(sat)>maximum or not sat<=lieux
+            or not sat<=space or not structures or not structures<=pieces.keys()
+            or not (reseau & pieces.keys())<=structures
+            or sum(pieces[c] for c in structures)<seuil):
+        return False
+    noeuds=lieux | reseau
+    voisins=voisinage_alliances(frozenset(pieces) | noeuds)
+    # Une composante de structures contiguës ne peut être fractionnée.
+    if any((voisins[c] & pieces.keys())-structures for c in noeuds):
+        return False
+    attente=[next(iter(noeuds))]
+    visites=set(attente)
+    while attente:
+        suivants=(voisins[attente.pop()] & noeuds)-visites
+        visites.update(suivants)
+        attente.extend(suivants)
+    return visites==noeuds
+
+
+def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
+    """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
+    p=d['players'][pid]
+    pieces,space,reseau,threshold,maximum=donnees_alliance(d,pid,distance)
+    if sum(pieces.values())<threshold:
+        return
     flotte = bool(d['board'].get('config', {}).get('lostFleet'))
     conversions = Conversions(p, flotte)
     ivits = p['raceId'] == 8
@@ -221,7 +254,6 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
     while maximum and not conversions.possible(conversions.depart, cout(maximum)):
         maximum -= 1
 
-    reseau=frozenset(existing) if extension_ivits else frozenset()
     if cible is None:
         routes,limite=routes_alliances(tuple(sorted(pieces.items())),frozenset(space),reseau,threshold,maximum)
     else:
