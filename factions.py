@@ -213,7 +213,7 @@ def donnees_alliance(d,pid,distance):
 
 def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
-    La minimalité globale des tracés reste distincte.
+    La minimalité à trois composantes ou plus reste partielle.
     """
     pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
     sat=frozenset(satellites)
@@ -229,13 +229,51 @@ def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     # Une composante de structures contiguës ne peut être fractionnée.
     if any((voisins[c] & pieces.keys())-structures for c in noeuds):
         return False
+    if composante_alliance(noeuds,voisins)!=noeuds:
+        return False
+    return not route_alliance_reductible(structures|reseau,sat,space,pieces.keys(),voisins)
+
+
+def composante_alliance(noeuds,voisins):
     attente=[next(iter(noeuds))]
     visites=set(attente)
     while attente:
         suivants=(voisins[attente.pop()] & noeuds)-visites
         visites.update(suivants)
         attente.extend(suivants)
-    return visites==noeuds
+    return visites
+
+
+def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
+    """Base p.14/20 : refuser seulement sur preuve d'un tracé moins coûteux.
+    Même groupe de structures ; aucune comparaison de valeur stratégique.
+    """
+    if not sat:
+        return False
+    noeuds=terminaux|sat
+    if any(composante_alliance(noeuds-{s},voisins)==noeuds-{s} for s in sat):
+        return True
+    # Pour exactement deux composantes, la distance minimale est un oracle
+    # exact ; pour davantage, ne pas utiliser la recherche bornée comme preuve.
+    depart=composante_alliance(terminaux,voisins)
+    arrivee=terminaux-depart
+    if not arrivee or composante_alliance(arrivee,voisins)!=arrivee:
+        return False
+    exclus=pieces-terminaux
+    interdits={(q+dq,r+dr) for q,r in exclus for dq,dr in VOISINS}
+    libres=space-interdits
+    adj=voisinage_alliances(frozenset(libres|terminaux))
+    front=set(depart)
+    visites=set(depart)
+    for _ in range(len(sat)):
+        suivants=set().union(*(adj[c] for c in front))
+        if suivants & arrivee:
+            return True
+        front=(suivants & libres)-visites
+        if not front:
+            return False
+        visites.update(front)
+    return False
 
 
 def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
