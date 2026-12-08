@@ -164,7 +164,7 @@ for extension in (False,True):
         d=deepcopy(source)
         d['gamestate']['name']='statePlayerTurn'
         d['board']['config']['lostFleet']=extension
-        d['board']['techs']=[1,2,3,4,5,6,7,8,9]
+        d['board']['techs']=[1,2,5,4,3,6,7,8,9]
         d['board']['advTechs']=[0]*len(d['board']['advTechs'])
         d['board']['roundBonus'][d['board']['roundNum']]=0
         for action in (7,10,30,34):
