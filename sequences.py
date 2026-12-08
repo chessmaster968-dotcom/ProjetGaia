@@ -25,19 +25,26 @@ def stock(joueur):
     return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
 
 
+def effets_passage_valides(position,pid,coup):
+    """Base p.13/16, extension p.14 : seulement les PV et le changement de booster."""
+    return (bool(coup['passe']) and not any(coup['cout'])
+            and coup['pv']==points_passage(position,pid)
+            and not any(coup.get(k) for k in ('gains','jetons_i','charge','jetons_iii',
+                'action','construction','amelioration','piste','tech','cover',
+                'tech_utilisee','tuile','artefact','anneau','vaisseau','alliance',
+                'lieux','satellites','cible','pierre_gaia','vers_gaia','offres',
+                'bonus_manche','cohabitation')))
+
+
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
     # Extension p.13 : la pose d'un anneau est exclusivement une action Moweyds.
     if coup.get('anneau') and groupe!='Institut Moweyds':
         return False
-    # Base p. 16 / extension p. 14 : passage sans ressources, puissance ni action tech ; PV dus seulement.
-    if groupe=='Passer' and (any(coup.get(k) for k in ('gains','jetons_i','charge','jetons_iii'))
-                             or any(coup['cout']) or action or coup['construction']
-                             or coup['pv']!=points_passage(position,pid) or coup['tech_utilisee']):
-        return False
-    # Base p.16, actions 8/9 : le passage ne se cumule pas avec une recherche.
-    if bool(coup['passe'])!=(groupe=='Passer') or (groupe=='Passer' and coup['piste']):
+    if groupe=='Passer':
+        return effets_passage_valides(position,pid,coup)
+    if coup['passe']:
         return False
     # Base p.20 / extension p.13 : ni échange ni anneau n'améliore une autre structure.
     if groupe in ('Institut Ambas','Institut Moweyds') and coup['construction']:
