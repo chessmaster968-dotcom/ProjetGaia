@@ -213,7 +213,7 @@ def donnees_alliance(d,pid,distance):
 
 def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
-    La minimalité à quatre composantes ou plus reste partielle.
+    La minimalité à cinq composantes ou plus reste partielle.
     """
     pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
     sat=frozenset(satellites)
@@ -325,11 +325,49 @@ def jonction_trois_alliance(depart,arrivee,libres,voisins,adj,budget):
     second=composante_alliance(arrivee,voisins)
     troisieme=arrivee-second
     if not troisieme or composante_alliance(troisieme,voisins)!=troisieme:
-        return False
+        return jonction_quatre_alliance(depart,second,troisieme,libres,voisins,adj,budget)
     a,b,c=(distances_jonction_alliance(g,libres,adj)
            for g in (depart,second,troisieme))
     return any(a[x]+b[x]+c[x]-2*int(x in libres)<budget
                for x in a.keys() & b.keys() & c.keys())
+
+
+
+def couts_paire_alliance(a,b,libres,adj):
+    """Union de deux chemins, puis propagation depuis leur jonction.
+    Les coûts sont des majorants du nombre de satellites réellement utilisés.
+    """
+    couts={x:a[x]+b[x]-int(x in libres) for x in a.keys() & b.keys()}
+    file=deque(couts)
+    while file:
+        noeud=file.popleft()
+        for suivant in adj[noeud]:
+            cout=couts[noeud]+int(suivant in libres)
+            if cout<couts.get(suivant,float('inf')):
+                couts[suivant]=cout
+                file.append(suivant)
+    return couts
+
+
+def jonction_quatre_alliance(depart,second,reste,libres,voisins,adj,budget):
+    """Base p.14 : quatre composantes, deux jonctions reliées.
+    Toute union des chemins témoins est connexe. Les recouvrements
+    non déduits ne font que surestimer le coût, jamais le sous-estimer.
+    """
+    if not reste:
+        return False
+    troisieme=composante_alliance(reste,voisins)
+    quatrieme=reste-troisieme
+    if not quatrieme or composante_alliance(quatrieme,voisins)!=quatrieme:
+        return False
+    a,b,c,d=(distances_jonction_alliance(g,libres,adj)
+             for g in (depart,second,troisieme,quatrieme))
+    for gauche,droite,autre in ((b,c,d),(c,b,d),(d,b,c)):
+        paire=couts_paire_alliance(a,gauche,libres,adj)
+        if any(paire[x]+droite[x]+autre[x]-2*int(x in libres)<budget
+               for x in paire.keys() & droite.keys() & autre.keys()):
+            return True
+    return False
 
 
 def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
