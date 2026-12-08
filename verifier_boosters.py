@@ -557,3 +557,51 @@ def verifier_nettoyage_manche():
     assert futur['board']['roundNum']==6
     print('V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7.')
 verifier_nettoyage_manche()
+
+# V161 : base p. 13,16 et extension p.14 : passer n'acquiert aucune
+# technologie, ne retourne pas de tuile Alliance et ne déclenche pas de mine bonus.
+def verifier_v161():
+    erreurs=[]
+    n=0
+    for extension in (False,True):
+        for manche in (3,6):
+            d=json.loads(Path(__file__).with_name('coup61.json').read_text())
+            pid=str(d['gamestate']['active_player'])
+            p=d['players'][pid]
+            d['gamestate'].update(name='statePlayerTurn',args=[])
+            d['board']['config']['lostFleet']=extension
+            d['board'].update(roundNum=manche,availBoosters=[3,9,13],
+                              techs=[1,2,3,6,7,8,4,5,9])
+            d['board']['advTechs'][0]=13
+            p.update(raceId=1,boosterId=7,hasPassed=0,research=[0,4,0,0,0,0,0],
+                     techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+                     fedTiles=[{'fedTokenId':4,'isGreen':1}],
+                     gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+            offres={}
+            analyze(d,offres,ignorer_alliances=True)
+            avant=deepcopy(d)
+            passages=[e for (g,l),e in offres.items() if g=='Passer']
+            assert len(passages)==(3 if manche!=6 else 1)
+            for e in passages:
+                fin=appliquer(d,'Passer',e,indice_paiement=0)
+                assert fin is not None
+                j=fin[0]['players'][pid]
+                assert j['hasPassed'] and j['techs']==p['techs'] and j['fedTiles']==p['fedTiles']
+                assert j['score']==p['score']+e['pv'] and d==avant
+                n+=1
+                for nom,modif in (
+                    ('technologie standard',{'tech':1}),
+                    ('technologie avancee',{'tech':13,'cover':9}),
+                    ('retournement sans technologie',{'cover':9}),
+                    ('tuile Alliance parasite',{'tuile':4}),
+                    ('transfert vers Gaia',{'vers_gaia':True}),
+                    ('cible parasite',{'cible':(0,0)}),
+                    ('vaisseau parasite',{'vaisseau':15}),
+                    ('prime de manche parasite',{'bonus_manche':99}),
+                ):
+                    if appliquer(d,'Passer',{**e,**modif},indice_paiement=0) is not None:
+                        erreurs.append((extension,manche,e['booster_suivant'],nom))
+                    assert d==avant
+    print('V161 :',n,'passages nominaux ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+verifier_v161()
