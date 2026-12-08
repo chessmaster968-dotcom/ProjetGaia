@@ -1749,3 +1749,42 @@ for race,obstacles,d,structures,satellites,attendu in oracles_v155():
 print('V155 :',n155,'oracles exhaustifs locaux ;',positifs155,'trajets minimaux ;',
       len(erreurs155),'ecarts',erreurs155[:8],flush=True)
 assert n155 and positifs155 and not erreurs155,'V155 minimalite quatre composantes'
+
+
+# V156 : cinq composantes isolées, seuil exactement atteint, oracle exhaustif local.
+def oracles_v156():
+    terminaux={(0,0),(0,3),(2,0),(2,2),(3,3)}
+    carte={(q,r) for q in range(4) for r in range(4)}
+    masques=(set(),{(1,1)},{(2,1)},{(1,2)},{(1,1),(2,1)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9 if race==1 else 5,4,4,4,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n156=positifs156=0
+erreurs156=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v156():
+    n156+=1
+    positifs156+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs156.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V156 :',n156,'oracles exhaustifs locaux ;',positifs156,'trajets minimaux ;',
+      len(erreurs156),'ecarts',erreurs156[:8],flush=True)
+assert n156 and positifs156 and not erreurs156,'V156 minimalite cinq composantes'
