@@ -979,3 +979,45 @@ for extension,race,depart,arrivee,groupe in (
     assert d==avant
 assert not erreurs_v141, ('V141 acquisitions obligatoires manquantes',erreurs_v141)
 print(f'V141 : {nominales_v141} acquisitions obligatoires nominales, vingt refus attendus, immutabilite.',flush=True)
+
+# V148 — Base p.13/24, extension p.13 : les effets de la technologie
+# et de la recherche acquises avec une construction ne sont pas libres.
+erreurs_v148=[]
+nominales_v148=0
+for extension,race,depart,arrivee,groupe in (
+        (False,1,5,6,'Laboratoire'),(True,1,5,6,'Laboratoire'),
+        (False,1,6,7,'Académie'),(False,1,6,8,'Académie'),
+        (True,1,6,7,'Académie'),(True,1,6,8,'Académie'),
+        (True,12,5,7,'Académie'),(True,12,5,8,'Académie'),
+        (True,18,5,9,'Institut'),(True,1,5,6,'Laboratoire via Crépuscule')):
+    d,p=position(depart)
+    d['board']['config']['lostFleet']=extension
+    d['board']['techs'][0]=3
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=9
+    p.update(raceId=race,gold=20,ore=10,qic=3,knowledge=8,power=[0,0,6,0],
+             hasPassed=0,techs=[],fedTiles=[],artifacts=[])
+    if groupe=='Laboratoire via Crépuscule':
+        d['board']['usedActions'][39]=0
+        next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)['playerIds']=[int(PID)]
+    e=next(e for e in choix(d,groupe,(0,0),arrivee) if e['tech']==3 and e['piste']==1)
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,e,indice_paiement=0)
+    assert nominal is not None, (groupe,race,arrivee)
+    apres=nominal[0]['players'][PID]
+    assert any(t['techId']==3 for t in apres['techs']) and apres['research'][1]==1
+    assert apres['score']==p['score']+e['pv']
+    nominales_v148+=1
+    for champ,valeur in (
+            ('pv',e['pv']+100),
+            ('detail_pv',{**e['detail_pv'],'Action':100}),
+            ('bonus_manche',e['bonus_manche']+10),
+            ('gains',{**e['gains'],'credits':99}),
+            ('charge',e['charge']+1),
+            ('jetons_i',e['jetons_i']+1),
+            ('jetons_iii',e['jetons_iii']+1)):
+        if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v148.append((extension,race,arrivee,groupe,champ))
+    assert d==avant
+print(f'V148 : {nominales_v148} transitions nominales ; {len(erreurs_v148)} acceptations illicites : {erreurs_v148}',flush=True)
+assert not erreurs_v148, ('V148 effets acquisition construction',erreurs_v148)
