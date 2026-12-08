@@ -196,7 +196,7 @@ def effets_action_simple_valides(position,pid,groupe,coup):
         return False
     if groupe=='Académie' and coup['tech_utilisee']:
         return False
-    attendu=recompense_action_simple(groupe,numero,joueur,{})
+    attendu=recompense_action_simple(groupe,numero,joueur,{'fois':1})
     if attendu is None:
         return False
     cout,gains,jetons,charge,_=attendu
