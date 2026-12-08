@@ -148,6 +148,15 @@ def regrouper_traces_alliance(routes):
                    for batiments, satellites in routes})
 
 
+def options_tech_construction(d,pid,construit):
+    """Base p.13 : une amélioration sans tuile accessible reste possible.
+    Clarification du concepteur BGG 36697000, 2021-01-09.
+    Une action exclusivement technologique ne reçoit pas cette option.
+    """
+    offres=technologies(d,pid)[0]
+    return offres or ([(None,None,[0])] if construit is not None else [])
+
+
 def projeter_revenus(d,pid,p,board,fleet,race,add):
     """Lots importés et choix de début de manche, sans action de tour."""
     args=d['gamestate'].get('args') or []
@@ -518,11 +527,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     def free(index):
         return index<len(board['usedActions']) and not board['usedActions'][index]
     def tech_choices(group,label,c=0,o=0,events=None,**options):
-        for tech,cover,tracks in technologies(d,pid)[0]:
+        for tech,cover,tracks in options_tech_construction(d,pid,options.get('construit')):
             for track in tracks:
                 target=TRACKS[track-1] if track else 'aucune progression'
                 payment=f' · recouvrir {cover} et retourner une Alliance' if cover else ''
-                add(group,f'{label} · technologie {tech} · {target}{payment}',c,o,
+                add(group,f'{label} · '+(f'technologie {tech} · {target}{payment}' if tech else 'aucune technologie disponible'),c,o,
                     events={**(events or {}),'recherche':int(bool(track))},tech=tech,cover=cover,track=track,**options)
 
     def ajouter_alliances():
