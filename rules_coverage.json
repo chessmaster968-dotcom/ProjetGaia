@@ -1,5 +1,5 @@
 {
-  "version": 157,
+  "version": 158,
   "date": "2026-12-08",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -358,7 +358,7 @@
       "test": "verifier_construction_regles.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet est créé sur une transdimensionnelle et refusé, en génération et au rejeu, si le terrain change ou si la case est occupée.\nCI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_construction_regles.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet est créé sur une transdimensionnelle et refusé, en génération et au rejeu, si le terrain change ou si la case est occupée.\nCI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées.\nV158 (8 décembre 2026), base p.12 action 2, extension p.14 actions et booster : témoin 137f2cd008bb8b102bb86e48d4bb7b1f4fd3d9e6, CI 48077453704 job 147516095070, log lu : 24 acceptations illicites (8 champs, 3 modes). Correctif 17cebe0f9ae3c713ac2799fc8ffe64487e6e971c, CI 48077514445 job 147516312968, log lu : trois transitions nominales et zéro acceptation illicite, immutabilité. Même blob de test 70c93eb6936f790edbb219facd47ba308fd177f2. Contrôle commun des effets immédiats et exclusion de progression/recompense étrangère ; génération, coûts, variantes, coefficients et budgets inchangés. Statut inchangé, recette finale non démontrée."
     },
     {
       "id": "R-033",
@@ -402,7 +402,7 @@
       "test": "verifier_puissance.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 12, action 2 (Lancer un projet Gaïa). La Flotte perdue, pp. 13–14 (action de T. F. Mars et booster Projet Gaïa).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet normal conserve le type transdimensionnel après l’action ; les deux projets immédiats transforment en Gaïa sans déplacer de jetons.\nCI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées."
+      "evidence": "Audit du 4 décembre 2026 : python verifier_puissance.py réussi(s). Scénarios exécutés sur le moteur 1e0827e. Un projet normal conserve le type transdimensionnel après l’action ; les deux projets immédiats transforment en Gaïa sans déplacer de jetons.\nCI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées.\nV158 (8 décembre 2026), base p.12 action 2, extension p.14 actions et booster : témoin 137f2cd008bb8b102bb86e48d4bb7b1f4fd3d9e6, CI 48077453704 job 147516095070, log lu : 24 acceptations illicites (8 champs, 3 modes). Correctif 17cebe0f9ae3c713ac2799fc8ffe64487e6e971c, CI 48077514445 job 147516312968, log lu : trois transitions nominales et zéro acceptation illicite, immutabilité. Même blob de test 70c93eb6936f790edbb219facd47ba308fd177f2. Contrôle commun des effets immédiats et exclusion de progression/recompense étrangère ; génération, coûts, variantes, coefficients et budgets inchangés. Statut inchangé, recette finale non démontrée."
     },
     {
       "id": "R-037",
@@ -1386,7 +1386,7 @@
       "test": "verifier_construction_regles.py;verifier_puissance.py",
       "status": "test_identifie",
       "reference_precise": "La Flotte perdue p. 14, appendice II.",
-      "evidence": "CI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées. Le périmètre complet de l'action T. F. Mars reste à confirmer."
+      "evidence": "CI V53 47393254911 (3267d4b), job tests-autonomes 145251926382 : 13/13 scripts Python et 11 assertions Node réussis. Moteur intégré, mesures et navigateurs non exécutés (checkout du dépôt privé en échec). verifier_construction_regles.py : rejeu coût courant, portée et origine, cible absente et extension ; trois familles de projets testées. Le périmètre complet de l'action T. F. Mars reste à confirmer.\nV158 (8 décembre 2026), base p.12 action 2, extension p.14 actions et booster : témoin 137f2cd008bb8b102bb86e48d4bb7b1f4fd3d9e6, CI 48077453704 job 147516095070, log lu : 24 acceptations illicites (8 champs, 3 modes). Correctif 17cebe0f9ae3c713ac2799fc8ffe64487e6e971c, CI 48077514445 job 147516312968, log lu : trois transitions nominales et zéro acceptation illicite, immutabilité. Même blob de test 70c93eb6936f790edbb219facd47ba308fd177f2. Contrôle commun des effets immédiats et exclusion de progression/recompense étrangère ; génération, coûts, variantes, coefficients et budgets inchangés. Statut inchangé, recette finale non démontrée."
     },
     {
       "id": "R-128",
