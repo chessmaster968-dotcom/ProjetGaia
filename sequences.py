@@ -209,8 +209,36 @@ def effets_action_simple_valides(position,pid,groupe,coup):
             and pv_construction_simple_valides(position,pid,coup,{}))
 
 
+def effets_formation_alliance_valides(position,pid,coup):
+    """Base p.14/20/24, extension p.15 : paiement et récompense de formation.
+    La géométrie des tracés reste un contrôle distinct.
+    """
+    joueur=position['players'][pid]
+    tuile=coup['tuile']
+    if tuile not in ALLIANCE_REWARDS:
+        return False
+    satellites=coup['satellites']
+    n=len(satellites)
+    ivits=joueur['raceId']==8
+    cout=(0,0,0,n if ivits else 0,0,0 if ivits else n,0)
+    gains=ALLIANCE_RESOURCES.get(tuile,{}).copy()
+    if 'qic' in gains and not qic_income(joueur):
+        gains['minerai']=gains.get('minerai',0)+gains.pop('qic')
+    i,iii=jetons_alliance(tuile)
+    return (coup['alliance'] and tuple(coup['cout'])==cout
+            and coup['gains']==gains and coup['jetons_i']==i and coup['jetons_iii']==iii
+            and not any(coup.get(k) for k in ('action','charge','construction','amelioration',
+                    'piste','tech','cover','tech_utilisee','artefact','anneau','vaisseau',
+                    'passe','cible','booster_suivant','pierre_gaia','vers_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{'alliance':1},ALLIANCE_REWARDS[tuile][0]))
+
+
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'):
+        return effets_formation_alliance_valides(position,pid,coup)
+    if coup['alliance']:
+        return False
     if groupe in ('Puissance','Action technologique') or (groupe=='Académie' and not coup['construction']):
         return effets_action_simple_valides(position,pid,groupe,coup)
     if groupe in ('Technologie QIC','Technologie via Rébellion','Alliance via QIC','Alliance via Crépuscule'):
