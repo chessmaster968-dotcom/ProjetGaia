@@ -1172,3 +1172,89 @@ def verifier_v162():
     print('V162 :',n,'ameliorations nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
     assert not erreurs,erreurs
 verifier_v162()
+
+
+# V163 — extension p.8 : Lantides selon le nombre de joueurs.
+def verifier_v163_lantides():
+    n=0
+    for nb in (2,4):
+        for partage,terrain,ip in ((False,1,True),(True,8,True),(False,4,True),(True,8,False)):
+            d,p=position(9 if ip else 4)
+            d['board']['config']['lostFleet']=True
+            for ident in list(d['players']):
+                if ident not in (PID,ADVERSAIRE):
+                    del d['players'][ident]
+            while len(d['players'])<nb:
+                ident=str(max(map(int,d['players']))+1)
+                d['players'][ident]=deepcopy(d['players'][ADVERSAIRE])
+            p.update(raceId=2,gold=20,ore=10,qic=8,knowledge=4,power=[0,0,4,6],
+                     hasPassed=0,techs=[],fedTiles=[],artifacts=[])
+            p['research'][1]=3
+            p['buildings']['9']=int(not ip)
+            d['map']['1']['0']=case(1,terrain,4 if partage else None,ADVERSAIRE)
+            attendu={'connaissance':2} if ip and (partage or (nb==2 and terrain==1)) else {}
+            e,=choix(d,'Mine ordinaire',(1,0),4)
+            assert e['gains']==attendu and e['charge']==0,(nb,partage,terrain,ip,e)
+            avant=deepcopy(d)
+            suite=appliquer(d,'Mine ordinaire',e,indice_paiement=0)
+            assert suite is not None,(nb,partage,terrain,ip)
+            assert suite[0]['players'][PID]['knowledge']==p['knowledge']+attendu.get('connaissance',0)
+            assert appliquer(d,'Mine ordinaire',{**e,'charge':1},indice_paiement=0) is None
+            assert appliquer(d,'Mine ordinaire',{**e,'gains':{'connaissance':3}},indice_paiement=0) is None
+            assert d==avant
+            n+=1
+    print('V163 Lantides :',n,'mines nominales et 16 refus attendus',flush=True)
+verifier_v163_lantides()
+
+# V163 — base p.13/24, clarification du concepteur (BGG 36697000) :
+# une amélioration reste possible si aucune technologie n'est disponible,
+# contrairement à une action dont le seul objet est l'acquisition.
+def verifier_v163_technologies_epuisees():
+    erreurs=[]
+    n=0
+    for extension,race,depart,arrivee,groupe in (
+            (False,11,5,6,'Laboratoire'),(False,1,6,7,'Académie'),
+            (False,1,6,8,'Académie'),(True,11,5,6,'Laboratoire'),
+            (True,12,5,7,'Académie'),(True,12,5,8,'Académie'),
+            (True,18,5,9,'Institut'),(True,1,5,6,'Laboratoire via Crépuscule')):
+        d,p=position(depart)
+        d['board']['config']['lostFleet']=extension
+        d['board']['roundNum']=2
+        d['board']['roundBonus'][2]=9
+        d['board']['techs']=[1,2,3,6,7,8,4,5,9]
+        d['board']['advTechs']=[0]*len(d['board']['advTechs'])
+        p.update(raceId=race,gold=25,ore=12,qic=8,knowledge=8,power=[0,0,6,0],
+                 hasPassed=0,techs=[{'techId':i,'isCovered':0,'isActionUsed':0} for i in range(1,10)],
+                 fedTiles=[],artifacts=[])
+        for v in d['board']['lostFleet']['ships']:
+            v['playerIds']=[]
+            v['availTech']=0
+        if groupe=='Laboratoire via Crépuscule':
+            d['board']['usedActions'][39]=0
+            next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)['playerIds']=[int(PID)]
+        avant=deepcopy(d)
+        offres=choix(d,groupe,(0,0),arrivee)
+        if len(offres)!=1:
+            erreurs.append((groupe,race,arrivee,'offre absente ou multiple',len(offres)))
+            continue
+        e=offres[0]
+        if e['tech'] or e['cover'] or e['piste']:
+            erreurs.append((groupe,race,arrivee,'acquisition parasite'))
+            continue
+        suite=appliquer(d,groupe,e,indice_paiement=0)
+        if suite is None:
+            erreurs.append((groupe,race,arrivee,'rejeu refuse'))
+            continue
+        j=suite[0]['players'][PID]
+        assert j['research']==p['research'] and j['techs']==p['techs']
+        assert suite[0]['map']['0']['0']['buildings'][0]['buildingId']==arrivee
+        assert j['score']==p['score']+e['pv']
+        for champ,valeur in (('gains',{'credits':99}),('jetons_i',1),('charge',1),
+                             ('pv',e['pv']+100),('piste',1),('tech',1)):
+            if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+                erreurs.append((groupe,race,arrivee,champ))
+        assert d==avant
+        n+=1
+    print('V163 technologies :',n,'ameliorations nominales ;',len(erreurs),'ecarts :',erreurs,flush=True)
+    assert not erreurs,erreurs
+verifier_v163_technologies_epuisees()
