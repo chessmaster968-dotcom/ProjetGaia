@@ -1833,3 +1833,42 @@ for race,obstacles,d,structures,satellites,attendu in oracles_v157():
 print('V157 :',n157,'oracles locaux ;',positifs157,'trajets minimaux ;',
       len(erreurs157),'ecarts',erreurs157[:8],flush=True)
 assert n157 and positifs157 and not erreurs157,'V157 minimalite six et sept composantes'
+
+
+# V164 : une action de faction ne peut pas contenir un second effet.
+# Base p.16,20-21 ; extension p.13. Un champ parasite est refusé même
+# lorsqu'il n'a pas d'effet matériel sur la réserve de cette fixture.
+erreurs164=[]
+n164=0
+for race,g in ((6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
+               (12,'Bescods'),(17,'Institut Moweyds'),(15,'Bricolage')):
+    d,p=position(race)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    p.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0,
+             techs=[dict(techId=9,isCovered=0,isActionUsed=0)])
+    p['buildings']['9']=0
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    coup=next(e for (famille,_),e in offres.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,g,coup,indice_paiement=0)
+    assert nominal is not None,(g,'nominal')
+    assert d==avant and nominal[0]['players']['1']['techs']==p['techs']
+    n164+=1
+    mutations={'tech_utilisee':9,'vaisseau':18,'cible':(0,0),'booster_suivant':1,
+               'pierre_gaia':True,'vers_gaia':True}
+    if race in (6,8,17,15):
+        mutations['tuile']=2
+    for champ,val in mutations.items():
+        resultat=appliquer(d,g,{**coup,champ:val},indice_paiement=0)
+        if resultat is not None:
+            erreurs164.append((g,champ))
+        assert d==avant,(g,champ,'mutation source')
+print('V164 :',n164,'transitions nominales ;',len(erreurs164),'acceptations illicites :',erreurs164,flush=True)
+assert not erreurs164,'V164 exclusivite des pouvoirs'
