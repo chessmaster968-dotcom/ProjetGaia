@@ -1607,3 +1607,53 @@ erreurs152=[(nom,statut) for nom,etat,groupe,offre in negatifs152
 print('V152 :',len(positifs152),'transitions nominales ;',len(negatifs152),
       'mutations ;',len(erreurs152),'acceptations illicites ou exceptions',erreurs152,flush=True)
 assert not erreurs152,'V152 minimalite prouvable du meme groupe'
+
+# V153 : base p.14/20 : une planète ET un satellite en moins.
+# La fermeture des structures voisines et le réseau Ivits sont obligatoires.
+from factions import geometrie_formation_valide
+from analyse import distance
+def verifier_geometrie_v153(d,structures,satellites):
+    avant=deepcopy(d)
+    s=tuple(satellites)
+    resultat=geometrie_formation_valide(d,'1',distance,frozenset(structures)|frozenset(s),s)
+    assert d==avant,'V153 immutabilite'
+    return resultat
+
+cas153=[]
+for ext in (False,True):
+    d,_=contexte_v151(1,[9,7,0,4,0,4])
+    d['board']['config']['lostFleet']=ext
+    # 7 points avec une mine et un satellite en moins ; le groupe complet
+    # est connecté et chaque satellite est indispensable pour CE groupe.
+    cas153.extend([
+        ('groupe excessif',d,[(0,0),(1,0),(3,0),(5,0)],[(2,0),(4,0)],False),
+        ('groupe suffisant',d,[(0,0),(1,0),(3,0)],[(2,0)],True),
+    ])
+    # Deux mines contiguës, toutes deux obligatoirement rattachées.
+    c=deepcopy(d)
+    c['map']['4']['0'].update(planetType=1,buildings=[piece_v151(1,4)])
+    c['map']['5']['0'].update(planetType=0,buildings=[])
+    cas153.append(('fermeture obligatoire',c,[(0,0),(1,0),(3,0),(4,0)],[(2,0)],True))
+    # Les Xenos avec institut ont un seuil de six.
+    x=deepcopy(d)
+    x['players']['1']['raceId']=3
+    # 9 et 7 sont académie et institut, chacun vaut trois.
+    cas153.extend([
+        ('Xenos groupe excessif',x,[(0,0),(1,0),(3,0)],[(2,0)],False),
+        ('Xenos groupe suffisant',x,[(0,0),(1,0)],[],True),
+    ])
+    # L'autre groupe comporte exactement sept points : le satellite est nécessaire.
+    n=deepcopy(d)
+    n['map']['5']['0'].update(planetType=0,buildings=[])
+    cas153.append(('pas de reduction possible',n,[(0,0),(1,0),(3,0)],[(2,0)],True))
+iv,_=contexte_v151(8,[9,7,8,5,5,0,4],True)
+vide_v152(iv,7,0)
+iv['map']['8']={'0':dict(q=8,r=0,tileNum=1,planetType=1,buildings=[piece_v151(1,4)])}
+cas153.extend([
+    ('Ivits surplus',iv,[(q,0) for q in (0,1,2,3,4,6,8)],[(5,0),(7,0)],False),
+    ('Ivits seuil cumulatif',iv,[(q,0) for q in (0,1,2,3,4,6)],[(5,0)],True),
+])
+erreurs153=[nom for nom,d,structures,satellites,attendu in cas153
+            if verifier_geometrie_v153(d,structures,satellites)!=attendu]
+print('V153 :',len(cas153),'oracles ;',len(erreurs153),'ecarts',erreurs153,flush=True)
+assert not erreurs153,'V153 reduction simultanee'
