@@ -320,3 +320,68 @@ for groupe in ('Recherche','Recherche via Éclipse'):
             assert d==avant
 assert not erreurs_v142, ('V142 progressions perimees/falsifiees',len(erreurs_v142),erreurs_v142)
 print(f'V142 : {nominales_v142} progressions nominales, 274 refus attendus, immutabilite.',flush=True)
+
+
+# V159 : Navigation 5 (base p.22,24) ; mine bonus (extension p.15).
+# Les gains de la pose sont ceux d'une colonisation, pas d'une autre action.
+def verifier_v159():
+    erreurs=[]
+    n=0
+    for extension,race,prime,tech,attendu in (
+            (False,1,3,23,5),(True,1,12,23,6),(True,9,3,23,5),
+            (True,16,11,23,6),(True,16,3,0,2)):
+        d,p=position()
+        d['board']['config']['lostFleet']=extension
+        d['board']['roundBonus']=list(d['board']['roundBonus'])
+        d['board']['roundBonus'][2]=prime
+        p.update(raceId=race,qic=4,knowledge=4)
+        p['research'][2]=5
+        p['buildings']['9']=0
+        p['techs']=[{'techId':tech,'isCovered':0,'isActionUsed':0}] if tech else []
+        d['map']['3']['0']['tileNum']=2
+        d['gamestate'].update(name='statePlaceLost',args=[])
+        offres={}
+        analyze(d,offres,ignorer_alliances=True)
+        e,= [e for (g,l),e in offres.items() if g=='Planète perdue' and e['construction'][0]==(3,0)]
+        avant=deepcopy(d)
+        assert e['pv']==attendu,(race,prime,e['detail_pv'])
+        gains={9:{'connaissance':3},16:{'credits':2,'connaissance':1}}.get(race,{})
+        assert e['gains']==gains,(race,e['gains'])
+        fin=appliquer(d,'Planète perdue',e,indice_paiement=0)
+        assert fin is not None and fin[0]['map']['3']['0']['planetType']==10
+        assert fin[0]['players'][PID]['score']==p['score']+attendu
+        assert fin[0]['players'][PID]['buildings']['4']==p['buildings']['4']
+        n+=1
+        for champ,val in [('pv',attendu+1),('detail_pv',{'Action':attendu}),('bonus_manche',99),
+                           ('gains',{**gains,'minerai':2}),('charge',1),('jetons_i',1),
+                           ('jetons_iii',1),('piste',3)]:
+            copie=deepcopy(e); copie[champ]=val
+            if appliquer(d,'Planète perdue',copie,indice_paiement=0) is not None:
+                erreurs.append((race,prime,champ))
+            assert d==avant
+    for steps,unlimited in ((2,False),(0,True),(3,False)):
+        d,p=position()
+        d['board']['config']['lostFleet']=True
+        d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=steps,
+                                      extraMineDist=0,extraMineUnlimited=unlimited)
+        d['gamestate'].update(name='stateExtraMineBuild',args=[])
+        offres={}
+        analyze(d,offres,ignorer_alliances=True)
+        e,=[e for (g,l),e in offres.items() if g=='Mine bonus' and l.startswith('Renoncer')]
+        avant=deepcopy(d)
+        fin=appliquer(d,'Mine bonus',e,indice_paiement=0)
+        assert fin is not None and fin[0]['map']==d['map'] and fin[0]['players'][PID]['score']==p['score']
+        assert fin[0]['gamestate']['name']=='stateConvert'
+        assert 'extraMineFree' not in fin[0]['board']['lostFleet']
+        n+=1
+        for champ,val in [('pv',1),('detail_pv',{'Action':1}),('bonus_manche',1),
+                           ('gains',{'credits':1}),('charge',1),('jetons_i',1),
+                           ('jetons_iii',1),('piste',3)]:
+            copie=deepcopy(e); copie[champ]=val
+            if appliquer(d,'Mine bonus',copie,indice_paiement=0) is not None:
+                erreurs.append(('renoncer',steps,champ))
+            assert d==avant
+    print('V159 :',n,'transitions nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+
+verifier_v159()
