@@ -1467,3 +1467,64 @@ for extension in (False,True):
                 assert d==avant
 print('V150 :',nominal_v150,'transitions nominales ;',len(erreurs_v150),'acceptations illicites',erreurs_v150)
 assert not erreurs_v150,'V150 effets et coût des alliances'
+
+
+# V151 : géométrie d'une offre ancienne, base p.14/20, extension p.10.
+d,j=position(1)
+d['gamestate']['name']='statePlayerTurn'
+d['board']['config']['lostFleet']=True
+d['board']['lostFleet']['ships']=[]
+d['board']['roundBonus'][d['board']['roundNum']]=4
+d['board']['availFedTokens']=[0,0,1]
+j.update(gold=15,ore=6,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+         research=[0]*7,power=[0,14,0,0],buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+d['map']=carte_v80([9,7,0,4])
+d['map']['4']={'0':dict(q=4,r=0,tileNum=1,planetType=0,buildings=[])}
+d['map']['8']={'0':dict(q=8,r=0,tileNum=1,planetType=0,buildings=[])}
+offres={}
+analyze(d,offres,alliances_seules=True)
+g,e=next((g,e) for (g,_),e in offres.items() if g=='Alliance avec satellites')
+assert e['satellites']==((2,0),)
+erreurs_v151=[]
+nominal_v151=0
+def verifier_v151(etat,offre,motif,legal=False):
+    avant=deepcopy(etat)
+    suite=appliquer(etat,g,offre,indice_paiement=0)
+    assert etat==avant,('V151 immutabilite',motif)
+    if legal:
+        assert suite is not None,('V151 legal',motif)
+    elif suite is not None:
+        erreurs_v151.append(motif)
+
+verifier_v151(d,e,'initial',True)
+nominal_v151+=1
+for piece in (1,3):
+    etat=deepcopy(d)
+    etat['map']['2']['0']['buildings']=[dict(playerId=2,buildingId=piece,isPartOfFed=int(piece==1))]
+    verifier_v151(etat,e,'piece adverse '+str(piece),True)
+    nominal_v151+=1
+for terrain in (1,8,9,10,11,12,15,16,17,18):
+    etat=deepcopy(d)
+    etat['map']['2']['0']['planetType']=terrain
+    verifier_v151(etat,e,'satellite terrain '+str(terrain))
+for piece in (1,3):
+    etat=deepcopy(d)
+    etat['map']['2']['0']['buildings']=[dict(playerId=1,buildingId=piece,isPartOfFed=1)]
+    verifier_v151(etat,e,'piece personnelle '+str(piece))
+etat=deepcopy(d)
+etat['map']['3']['0']['buildings']=[]
+verifier_v151(etat,e,'planete non colonisee')
+etat=deepcopy(d)
+etat['map']['1']['0']['buildings'][0]['buildingId']=4
+verifier_v151(etat,e,'puissance insuffisante')
+etat=deepcopy(d)
+etat['map']['4']['0'].update(planetType=1,buildings=[dict(playerId=1,buildingId=4,isPartOfFed=1)])
+verifier_v151(etat,e,'contact alliance existante')
+etat=deepcopy(d)
+etat['map']['4']['0'].update(planetType=1,buildings=[dict(playerId=1,buildingId=4,isPartOfFed=0)])
+verifier_v151(etat,e,'structure contigue omise')
+verifier_v151(d,{**e,'lieux':e['lieux']-{(2,0)}|{(8,0)},'satellites':((8,0),)},'trajet deconnecte')
+verifier_v151(d,{**e,'satellites':((2,0),(2,0)),'cout':(0,0,0,0,0,2,0)},'satellite duplique')
+verifier_v151(d,{**e,'lieux':e['lieux']-{(2,0)}},'satellite non pose')
+print('V151 :',nominal_v151,'transitions nominales ;',len(erreurs_v151),'acceptations illicites',erreurs_v151,flush=True)
+assert not erreurs_v151,'V151 geometrie et offres perimees'
