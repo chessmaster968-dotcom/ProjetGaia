@@ -1679,7 +1679,8 @@ def oracles_v154():
     masques=(set(),{(0,1)},{(1,0)},{(1,1)},{(0,1),(1,0)})
     for race in (1,3):
         for obstacles in masques:
-            d,_=contexte_v151(race,[9,7,0,4,0])
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
             d['map']={}
             for q,r in carte:
                 vide_v152(d,q,r)
