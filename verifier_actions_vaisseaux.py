@@ -213,3 +213,64 @@ for extension in (False,True):
             assert d==avant
 print('V145 :',nominal_v145,'transitions nominales ;',len(erreurs_v145),'acceptations illicites',erreurs_v145)
 assert not erreurs_v145,'V145 acquisitions QIC / réactivation Alliance'
+
+
+# V167 : extension p.9 (exploration), p.11 (Gleens), p.13-14 (factions/portée).
+# Six factions, quatre modes possibles, rang réévalué et absence de colonisation.
+from objectifs import compteurs
+n_v167=0
+for race in (1,4,5,10,13,14):
+    d=deepcopy(source)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    j=d['players'][pid]
+    j.update(raceId=race,score=20,hasPassed=0,numShuttles=2,boosterId=2,
+             gold=10,ore=6,knowledge=8,qic=12,power=[0,4,0,4],
+             research=[0,0,0,0,0,0,0],techs=[],artifacts=[],
+             race5brainstonePos=1 if race==5 else -1)
+    j['buildings']['8']=0
+    for v in d['board']['lostFleet']['ships']:
+        v['playerIds']=[int(pid)] if v['type']==18 else []
+    for a in (14,16,37):
+        d['board']['usedActions'][a]=0
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    explorations={e['action'] or 0:e for (g,_),e in offres.items()
+                  if g=='Explorer' and e['vaisseau']==15}
+    assert set(explorations)==({0,14,16,37} if race==4 else {0,14,37}), (race,explorations.keys())
+    for action,e in explorations.items():
+        assert e['pv']==-(7 if race==10 else 5)
+        assert e['cout'][2]==int(action==37)
+        assert e['cout'][5]==int(race in (13,14))
+        assert bool(e['pierre_gaia'])==(race==5)
+        assert e['charge']==0
+        resultat=appliquer(d,'Explorer',e,indice_paiement=0)
+        assert resultat is not None,(race,action)
+        suite,_=resultat
+        p=suite['players'][pid]
+        assert p['score']==20-(7 if race==10 else 5) and p['numShuttles']==1
+        assert next(v for v in suite['board']['lostFleet']['ships'] if v['type']==15)['playerIds']==[int(pid)]
+        assert suite['map']==d['map'] and compteurs(suite,pid)==compteurs(d,pid)
+        if race==5:
+            assert p['race5brainstonePos']==0
+        if action:
+            assert suite['board']['usedActions'][action]==int(pid)
+        assert appliquer(suite,'Explorer',e,indice_paiement=0) is None
+        assert d==avant
+        n_v167+=1
+    if race==1:
+        e=explorations[0]
+        suite,_=appliquer(d,'Explorer',e,indice_paiement=0)
+        occupe=deepcopy(d)
+        autre=next(k for k in d['players'] if k!=pid)
+        next(v for v in occupe['board']['lostFleet']['ships'] if v['type']==15)['playerIds']=[int(autre)]
+        avant_occupe=deepcopy(occupe)
+        apres,_=appliquer(occupe,'Explorer',e,indice_paiement=0)
+        # Le deuxième joueur charge deux jetons. Aucun changement de coût en PV.
+        initial=suite['players'][pid]['power']
+        final=apres['players'][pid]['power']
+        assert initial[1]>=2 and final==[initial[0],initial[1]-2,initial[2]+2,initial[3]]
+        assert apres['players'][pid]['score']==suite['players'][pid]['score']
+        assert occupe==avant_occupe
+print('V167 :',n_v167,'explorations nominales, refus des répétitions et rang courant.')
