@@ -187,3 +187,28 @@ for art in (1,2):
         assert appliquer(courant,'Artefact',e,indice_paiement=0) is None
         assert courant==avant
 print('V133 : six offres d artefacts perimees refusees, six offres actualisees legales.',flush=True)
+
+
+# V146 — extension p.9/15-16 : effets actuels, coût de six jetons et
+# absence d'effets parasites pour les onze autres artefacts.
+refus=[]
+for art in range(3,14):
+    d,p=position(art)
+    e,=options(d,art)
+    avant=deepcopy(d)
+    assert appliquer(d,'Artefact',e,indice_paiement=0) is not None
+    variantes={
+        'pv':{**e,'pv':e['pv']+1},
+        'gains':{**e,'gains':{**e['gains'],'credits':e['gains'].get('credits',0)+1}},
+        'cout':{**e,'cout':(0,0,0,0,0,5,0)},
+        'charge':{**e,'charge':e['charge']+1},
+        'jetons_i':{**e,'jetons_i':e['jetons_i']+1},
+        'jetons_iii':{**e,'jetons_iii':e['jetons_iii']+1},
+        'detail':{**e,'detail_pv':{**e['detail_pv'],'Action':e['pv']+1}},
+    }
+    for motif,faux in variantes.items():
+        if appliquer(d,'Artefact',faux,indice_paiement=0) is not None:
+            refus.append((art,motif))
+        assert d==avant
+print('V146 : 11 transitions nominales ; acceptations illicites :',refus,flush=True)
+assert not refus,refus
