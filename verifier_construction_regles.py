@@ -1055,3 +1055,69 @@ for famille in familles:
     assert d==avant
 print('V158 : trois projets nominaux ; acceptations illicites :',len(erreurs_v158),erreurs_v158,flush=True)
 assert not erreurs_v158
+
+
+# V160 — les mines n'octroient pas de ressources/charge gratuites hors
+# pouvoirs de faction (base p.11,20-21 ; extension p.8,10,13,15).
+erreurs_v160=[]
+nominales_v160=0
+for groupe,action,race,terrain,booster,navire,extension,partage,ip,attendu,charge in (
+        ('Mine ordinaire',0,1,1,0,0,True,False,False,{},0),
+        ('Mine avec 1 étape offerte',11,1,4,0,0,True,False,False,{},0),
+        ('Mine avec 2 étapes offertes',12,1,4,0,0,True,False,False,{},0),
+        ('Booster terraformation',13,1,4,1,0,True,False,False,{},0),
+        ('Booster portée',14,1,1,2,0,True,False,False,{},0),
+        ('Exploration Gleens',16,4,4,0,0,True,False,False,{},0),
+        ('Exploration des Géants',17,18,12,0,0,True,False,False,{},0),
+        ('Mine via T. F. Mars',35,1,4,0,16,True,False,False,{},0),
+        ('Astéroïde via Éclipse',36,1,11,0,15,True,False,False,{},0),
+        ('Mine via le Crépuscule',37,1,1,0,18,True,False,False,{},0),
+        ('Bricolage',45,15,4,0,0,True,False,True,{},0),
+        ('Mine bonus',0,1,4,0,0,True,False,False,{},0),
+        ('Mine ordinaire',0,2,1,0,0,False,True,True,{'connaissance':2},0),
+        ('Mine ordinaire',0,2,1,0,0,False,False,True,{},0),
+        ('Mine ordinaire',0,2,8,0,0,True,True,True,{'connaissance':2},1),
+        ('Mine ordinaire',0,2,8,0,0,True,True,False,{},0),
+        ('Mine ordinaire',0,9,2,0,0,True,False,True,{'connaissance':3},0),
+        ('Mine bonus',0,9,2,0,0,True,False,True,{'connaissance':3},0),
+        ('Mine ordinaire',0,16,2,0,0,True,False,True,{'credits':2,'connaissance':1},0),
+        ('Mine bonus',0,16,2,0,0,True,False,True,{'credits':2,'connaissance':1},0)):
+    d,p=position(9 if ip else 4)
+    d['board']['config']['lostFleet']=extension
+    d['board']['roundNum']=2
+    d['board']['roundBonus'][2]=3
+    p.update(raceId=race,terraBoard=[2,4,5],gold=20,ore=10,qic=8,
+             knowledge=4,power=[0,0,4,6],hasPassed=0,hasUsedPiAction=0,
+             boosterId=booster,artifacts=[],activeTinkerTokenId=1,techs=[],fedTiles=[])
+    p['research'][1]=3
+    p['buildings']['9']=int(not ip)
+    d['map']['0']['0']['planetType']=HOME[race]
+    d['map']['1']['0']=case(1,terrain,4 if partage else None,ADVERSAIRE)
+    d['map']['1']['0']['tileNum']=2
+    if action:
+        d['board']['usedActions'][action]=0
+    if navire:
+        next(v for v in d['board']['lostFleet']['ships'] if v['type']==navire)['playerIds']=[int(PID)]
+    if groupe=='Mine bonus':
+        d['gamestate']['name']='stateExtraMineBuild'
+        d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=3,extraMineDist=0,extraMineUnlimited=False)
+    e,=choix(d,groupe,(1,0),4)
+    assert e['gains']==attendu and e['charge']==charge,(groupe,race,e['gains'],e['charge'])
+    assert e['jetons_i']==e['jetons_iii']==0
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,e,indice_paiement=0)
+    assert nominal is not None,(groupe,race,'nominal')
+    nominales_v160+=1
+    j=nominal[0]['players'][PID]
+    assert j['knowledge']==p['knowledge']-e['cout'][2]+attendu.get('connaissance',0)
+    assert j['gold']==p['gold']-e['cout'][0]+attendu.get('credits',0)
+    assert j['score']==p['score']+e['pv']
+    for champ,valeur in (('gains',{**attendu,'credits':attendu.get('credits',0)+1}),
+                         ('gains',{**attendu,'connaissance':attendu.get('connaissance',0)+1}),
+                         ('gains',{**attendu,'qic':1}),('gains',{**attendu,'minerai':1}),
+                         ('charge',charge+1),('jetons_i',1),('jetons_iii',1),('piste',3)):
+        if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v160.append((groupe,race,champ,valeur))
+    assert d==avant
+print('V160 :',nominales_v160,'mines nominales ;',len(erreurs_v160),'acceptations illicites :',erreurs_v160,flush=True)
+assert not erreurs_v160, ('V160 effets bruts des mines',erreurs_v160)

@@ -136,7 +136,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens, bonus_lantides
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -691,9 +691,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             label=f'{name} {xy}'
             if shared:
                 label+=' · cohabitation (mine non améliorable)'
-            if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
-                label+=' · +2 connaissances'
-                if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
+            gains_lantides,charge_lantides=bonus_lantides(p,shared,pt,fleet,len(d['players']))
+            if gains_lantides: label+=' · +2 connaissances'+(' et charger 1 puissance' if charge_lantides else '')
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
             acces=[]
@@ -705,9 +704,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if qic>qic_portee:
                 acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36),construit=h,
-                gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
+                gains=gains_lantides,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
-                pv_action=pv_action_mine(race,pt,shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
+                pv_action=pv_action_mine(race,pt,shared),charge=charge_lantides,
                 events=evenements_mine(pt,shared,terra,newtype))
     if bonus_mine:
         add('Mine bonus','Renoncer')

@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe, recompense_action_simple
-from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income, geometrie_formation_valide
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income, geometrie_formation_valide, bonus_lantides
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions, charge_recherche
@@ -334,7 +334,22 @@ def pv_construction_simple_valides(position,pid,coup,events,action=0):
             and coup['detail_pv']==detail)
 
 
-def pv_mine_valides(position,pid,coup,case,partage,terra):
+def effets_bruts_mine_valides(position,pid,coup,case,partage,events):
+    """Base p.11/20-21, extension p.8/10/13/15 : effets de faction seulement."""
+    joueur=position['players'][pid]
+    extension=bool(position['board'].get('config',{}).get('lostFleet'))
+    gains,charge=bonus_lantides(joueur,partage,case['planetType'],extension,len(position['players']))
+    gains.update(bonus_darkaniens(joueur,events['nouveau secteur']))
+    if connaissance:=bonus_geodens(joueur,events.get('nouveau type')):
+        gains['connaissance']=connaissance
+    return (coup['gains']==gains and coup['charge']==charge
+            and not any(coup.get(k) for k in ('jetons_i','jetons_iii','amelioration',
+                    'piste','tech','cover','tech_utilisee','tuile','artefact','anneau',
+                    'vaisseau','alliance','passe','satellites','booster_suivant',
+                    'pierre_gaia','vers_gaia')))
+
+
+def effets_mine_valides(position,pid,coup,case,partage,terra):
     """Base p.24, extension p.14-15 : primes courantes de toute mine.
     La cible, le partage et les étapes effectives ont déjà été contrôlés
     par la transition commune des modes de construction.
@@ -354,7 +369,8 @@ def pv_mine_valides(position,pid,coup,case,partage,terra):
     detail['Technologie 4']=pv_tech_gaia(active,events)
     detail={k:v for k,v in detail.items() if v}
     return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
-            and coup['detail_pv']==detail)
+            and coup['detail_pv']==detail
+            and effets_bruts_mine_valides(position,pid,coup,case,partage,events))
 
 
 def sous_choix_valide(position,groupe,coup,indice_paiement):
@@ -850,7 +866,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         credits=(0 if asteroide or gratuite else 2)+{35:3,36:6}.get(action_attendue,0)
         attendu=(credits,minerai,int(action_attendue==37),qic,puissance,0,
                  int(asteroide and action_attendue!=36))
-        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia'] or not pv_mine_valides(position,pid,coup,case,partage,terra):
+        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia'] or not effets_mine_valides(position,pid,coup,case,partage,terra):
             return None
     # Base p. 22 (Navigation 5), p. 11 (portée) : placement immédiat
     # unique, hors stock de mines, avec seulement le coût actuel de portée.

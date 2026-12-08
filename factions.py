@@ -39,6 +39,15 @@ def bonus_darkaniens(joueur, nouveau_secteur):
     return {'credits':2,'connaissance':1} if joueur['raceId']==16 and institute(joueur) and nouveau_secteur else {}
 
 
+def bonus_lantides(joueur, partage, terrain, extension, nb_joueurs):
+    """Base p.20, extension p.8 : savoir et charge de l'institut."""
+    if joueur['raceId']!=2 or not institute(joueur):
+        return {},0
+    savoir=partage or (extension and nb_joueurs<=2 and terrain==HOME[2])
+    return ({'connaissance':2} if savoir else {},
+            int(bool(partage) and extension and nb_joueurs==3))
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']
