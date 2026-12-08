@@ -1467,3 +1467,93 @@ for extension in (False,True):
                 assert d==avant
 print('V150 :',nominal_v150,'transitions nominales ;',len(erreurs_v150),'acceptations illicites',erreurs_v150)
 assert not erreurs_v150,'V150 effets et coût des alliances'
+
+# V151 : géométrie des offres périmées, indépendamment du prix (base p.14/20,
+# extension p.10). Ne pas confondre connexité et minimalité globale.
+def contexte_v151(race,batiments,ancien=False):
+    d,j=position(race)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['lostFleet']['ships']=[]
+    d['board']['roundBonus'][d['board']['roundNum']]=4
+    d['board']['availFedTokens']=[0,0,1]+[0]*15
+    j.update(gold=15,ore=6,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+             research=[0]*7,power=[0,14,0,0],
+             buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+    d['map']=carte_v80(batiments)
+    if ancien:
+        j['fedTiles']=[{'fedTokenId':1,'isGreen':0}]
+        for q in range(5):
+            d['map'][str(q)]['0']['buildings'][0]['isPartOfFed']=1
+    choix={}
+    analyze(d,choix,alliances_seules=True)
+    return d,next((g,e) for (g,_),e in choix.items() if e['alliance'] and e['satellites'])
+
+def piece_v151(joueur,bat,ancien=0):
+    return {'playerId':joueur,'buildingId':bat,'isPartOfFed':ancien}
+
+def replay_v151(d,g,e):
+    avant=deepcopy(d)
+    try:
+        resultat=appliquer(d,g,e,indice_paiement=0)
+        return 'accepte' if resultat is not None else 'refuse'
+    except (KeyError,IndexError):
+        return 'exception'
+    finally:
+        assert d==avant,'V151 immutabilite'
+
+d,(g,e)=contexte_v151(1,[9,7,0,4,0])
+assert e['satellites']==((2,0),) and e['lieux']==frozenset({(0,0),(1,0),(2,0),(3,0)})
+assert replay_v151(d,g,e)=='accepte'
+cas_v151=[]
+for terrain in (1,8,9,11,12,15,16,17,18):
+    variante=deepcopy(d)
+    variante['map']['2']['0']['planetType']=terrain
+    cas_v151.append((f'terrain {terrain}',variante,g,e))
+for nom,piece in (
+    ('satellite propre',piece_v151(1,1,1)),
+    ('structure adverse',piece_v151(2,4)),
+    ('station propre',piece_v151(1,3)),
+):
+    variante=deepcopy(d)
+    variante['map']['2']['0']['buildings']=[piece]
+    cas_v151.append((nom,variante,g,e))
+variante=deepcopy(d)
+variante['map']['3']['0']['buildings']=[]
+cas_v151.append(('structure disparue',variante,g,e))
+variante=deepcopy(d)
+variante['map']['1']['0']['buildings']=[piece_v151(1,4)]
+cas_v151.append(('puissance insuffisante',variante,g,e))
+for ancien in (0,1):
+    variante=deepcopy(d)
+    variante['map']['4']['0'].update(planetType=1,buildings=[piece_v151(1,4,ancien)])
+    cas_v151.append(('structure adjacente'+str(ancien),variante,g,e))
+cas_v151.extend([
+    ('structure manquante',d,g,{**e,'lieux':e['lieux']-{(1,0)}}),
+    ('satellite hors lieux',d,g,{**e,'lieux':e['lieux']-{(2,0)}}),
+    ('satellite double',d,g,{**e,'satellites':((2,0),(2,0)),'cout':(0,0,0,0,0,2,0)}),
+    ('coord hors carte',d,g,{**e,'lieux':e['lieux']|{(99,0)}}),
+    ('case vide non satellite',d,g,{**e,'lieux':e['lieux']|{(4,0)}}),
+])
+for bat in (1,3):
+    partage=deepcopy(d)
+    partage['map']['2']['0']['buildings']=[piece_v151(2,bat)]
+    assert replay_v151(partage,g,e)=='accepte',('V151 partage legal',bat)
+# Xenos avec institut : six suffisent. Ivits : réseau existant de 13
+# et une nouvelle mine, un QIC pour le nouveau satellite.
+x,(gx,ex)=contexte_v151(3,[9,0,7])
+assert replay_v151(x,gx,ex)=='accepte'
+iv,(gi,ei)=contexte_v151(8,[9,7,8,5,5,0,4],True)
+assert gi=='Agrandir l’alliance Ivits' and ei['satellites']==((5,0),)
+assert replay_v151(iv,gi,ei)=='accepte'
+invalide=deepcopy(iv)
+invalide['map']['6']['0']['buildings']=[]
+cas_v151.append(('Ivits extension insuffisante',invalide,gi,ei))
+invalide=deepcopy(iv)
+invalide['map']['5']['0']['planetType']=15
+cas_v151.append(('Ivits vaisseau obstacle',invalide,gi,ei))
+erreurs_v151=[(nom,statut) for nom,etat,famille,coup in cas_v151
+             if (statut:=replay_v151(etat,famille,coup))!='refuse']
+print('V151 : 5 transitions nominales ;',len(cas_v151),'mutations ;',len(erreurs_v151),
+      'acceptations illicites ou exceptions',erreurs_v151,flush=True)
+assert not erreurs_v151,'V151 geometrie et offres perimees'
