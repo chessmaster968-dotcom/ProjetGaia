@@ -1557,3 +1557,53 @@ erreurs_v151=[(nom,statut) for nom,etat,famille,coup in cas_v151
 print('V151 : 5 transitions nominales ;',len(cas_v151),'mutations ;',len(erreurs_v151),
       'acceptations illicites ou exceptions',erreurs_v151,flush=True)
 assert not erreurs_v151,'V151 geometrie et offres perimees'
+
+# V152 : preuve de non-minimalité sur le même groupe (base p.14/20).
+# Un trajet de même coût et une autre sélection de structures restent distincts.
+def offre_v152(e, satellites, structures=None, ivits=False):
+    sat=tuple(sorted(satellites))
+    bat=e['lieux']-set(e['satellites']) if structures is None else frozenset(structures)
+    cout=list(e['cout'])
+    cout[3 if ivits else 5]=len(sat)
+    return {**e,'satellites':sat,'lieux':frozenset(bat)|frozenset(sat),'cout':tuple(cout)}
+
+def vide_v152(d,q,r):
+    d['map'].setdefault(str(q),{})[str(r)]=dict(q=q,r=r,tileNum=1,planetType=0,buildings=[])
+
+d152,(g152,e152)=contexte_v151(1,[9,7,0,4,0])
+x152,(gx152,ex152)=contexte_v151(3,[9,0,7])
+iv152,(gi152,ei152)=contexte_v151(8,[9,7,8,5,5,0,4],True)
+vide_v152(x152,1,1)
+vide_v152(iv152,5,1)
+for q,r in ((1,1),(2,1)):
+    vide_v152(d152,q,r)
+negatifs152=[
+    ('satellite terminal',d152,g152,offre_v152(e152,[(2,0),(4,0)])),
+    ('triangle Xenos',x152,gx152,offre_v152(ex152,[(1,0),(1,1)])),
+    ('satellite Ivits',iv152,gi152,offre_v152(ei152,[(5,0),(5,1)],ivits=True)),
+    ('detour a deux groupes',d152,g152,offre_v152(e152,[(1,1),(2,1)])),
+]
+# Deux chemins d'un satellite vers la même mine, tous deux minimaux.
+egal152=deepcopy(d152)
+egal152['map']['2']['1']=deepcopy(egal152['map']['3']['0'])
+egal152['map']['2']['1'].update(q=2,r=1)
+vide_v152(egal152,3,0)
+bat152={(0,0),(1,0),(2,1)}
+positifs152=[
+    ('trajet direct',d152,g152,e152),('Xenos direct',x152,gx152,ex152),
+    ('Ivits direct',iv152,gi152,ei152),
+    ('egal A',egal152,g152,offre_v152(e152,[(2,0)],bat152)),
+    ('egal B',egal152,g152,offre_v152(e152,[(1,1)],bat152)),
+]
+# L'obstacle rend le détour à deux satellites minimal.
+obstacle152=deepcopy(d152)
+obstacle152['map']['2']['0']['planetType']=15
+positifs152.append(('detour obligatoire',obstacle152,g152,
+                    offre_v152(e152,[(1,1),(2,1)])))
+for nom,etat,groupe,offre in positifs152:
+    assert replay_v151(etat,groupe,offre)=='accepte',('V152 legal',nom)
+erreurs152=[(nom,statut) for nom,etat,groupe,offre in negatifs152
+            if (statut:=replay_v151(etat,groupe,offre))!='refuse']
+print('V152 :',len(positifs152),'transitions nominales ;',len(negatifs152),
+      'mutations ;',len(erreurs152),'acceptations illicites ou exceptions',erreurs152,flush=True)
+assert not erreurs152,'V152 minimalite prouvable du meme groupe'
