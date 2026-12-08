@@ -213,7 +213,7 @@ def donnees_alliance(d,pid,distance):
 
 def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
-    La minimalité à cinq composantes ou plus reste partielle.
+    La minimalité à six composantes ou plus reste partielle.
     """
     pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
     sat=frozenset(satellites)
@@ -358,8 +358,10 @@ def jonction_quatre_alliance(depart,second,reste,libres,voisins,adj,budget):
         return False
     troisieme=composante_alliance(reste,voisins)
     quatrieme=reste-troisieme
-    if not quatrieme or composante_alliance(quatrieme,voisins)!=quatrieme:
+    if not quatrieme:
         return False
+    if composante_alliance(quatrieme,voisins)!=quatrieme:
+        return jonction_cinq_alliance(depart,second,troisieme,quatrieme,libres,voisins,adj,budget)
     a,b,c,d=(distances_jonction_alliance(g,libres,adj)
              for g in (depart,second,troisieme,quatrieme))
     for gauche,droite,autre in ((b,c,d),(c,b,d),(d,b,c)):
@@ -367,6 +369,30 @@ def jonction_quatre_alliance(depart,second,reste,libres,voisins,adj,budget):
         if any(paire[x]+droite[x]+autre[x]-2*int(x in libres)<budget
                for x in paire.keys() & droite.keys() & autre.keys()):
             return True
+    return False
+
+
+def jonction_cinq_alliance(depart,second,troisieme,reste,libres,voisins,adj,budget):
+    """Base p.14 : cinq composantes, deux paires reliées à une cinquième.
+    Les majorants sont des coûts de chemins témoins ; seul un coût
+    strictement inférieur justifie le rejet. Au-delà de cinq, preuve partielle.
+    """
+    quatrieme=composante_alliance(reste,voisins)
+    cinquieme=reste-quatrieme
+    if not cinquieme or composante_alliance(cinquieme,voisins)!=cinquieme:
+        return False
+    distances=[distances_jonction_alliance(g,libres,adj)
+               for g in (depart,second,troisieme,quatrieme,cinquieme)]
+    paires={(i,j):couts_paire_alliance(distances[i],distances[j],libres,adj)
+            for i in range(5) for j in range(i+1,5)}
+    for seul in range(5):
+        a,b,c,d=(i for i in range(5) if i!=seul)
+        s=distances[seul]
+        for gauche,droite in (((a,b),(c,d)),((a,c),(b,d)),((a,d),(b,c))):
+            g,h=paires[gauche],paires[droite]
+            if any(g[x]+h[x]+s[x]-2*int(x in libres)<budget
+                   for x in g.keys() & h.keys() & s.keys()):
+                return True
     return False
 
 
