@@ -65,11 +65,13 @@ fin=resoudre_gaia(d,pid)
 j=fin['players'][pid]
 assert j['power']==[0,0,4,0] and sum(j[n] for n in ('gold','qic','ore','knowledge'))>0
 assert p['power']==[4,0,0,0]
-# Deux récompenses Itars si chaque acquisition augmente la valeur de l’état.
+# Avec la politique actuelle, conserver les huit jetons vaut davantage
+# qu’une acquisition. Les deux achats explicites sont testés dans verifier_factions.
 p.update(raceId=14,power=[8,0,0,0],techs=[],score=0,research=[0,3,3,3,3,3,3])
 fin=resoudre_gaia(d,pid)
 j=fin['players'][pid]
-assert len(j['techs'])==2 and j['power'][0]==0 and p['techs']==[]
+assert j['techs']==[] and j['power']==[0,8,0,0]
+assert p['techs']==[] and p['power']==[8,0,0,0]
 d['board']['roundNum']=6
 assert nouvelle_manche(d,[pid]) is None
 
