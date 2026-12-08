@@ -3,7 +3,7 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe, recompense_action_simple
 from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
@@ -186,8 +186,33 @@ def pv_recherche_faction_valides(position,pid,groupe,coup):
     return pv_construction_simple_valides(position,pid,coup,events,action)
 
 
+def effets_action_simple_valides(position,pid,groupe,coup):
+    """Base p.13/16/23/24 : récompense immédiate, sans action parasite."""
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    joueur=position['players'][pid]
+    numero=coup['action'] if groupe=='Puissance' else coup['tech_utilisee']
+    if (groupe=='Puissance' and coup['tech_utilisee']) or (groupe!='Puissance' and coup['action']):
+        return False
+    if groupe=='Académie' and coup['tech_utilisee']:
+        return False
+    attendu=recompense_action_simple(groupe,numero,joueur,{})
+    if attendu is None:
+        return False
+    cout,gains,jetons,charge,_=attendu
+    return (tuple(coup['cout'])==(0,0,0,0,cout,0,0)
+            and coup['gains']==gains and coup['jetons_i']==jetons
+            and coup['jetons_iii']==0 and coup['charge']==charge
+            and not any(coup.get(k) for k in ('construction','amelioration','piste','tech','cover',
+                     'tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                     'satellites','cible','booster_suivant','pierre_gaia','vers_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{}))
+
+
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe in ('Puissance','Action technologique') or (groupe=='Académie' and not coup['construction']):
+        return effets_action_simple_valides(position,pid,groupe,coup)
     if groupe in ('Technologie QIC','Technologie via Rébellion','Alliance via QIC','Alliance via Crépuscule'):
         return offre_composite_valide(position,groupe,coup)
     if groupe not in ('Action QIC','Action QIC via T. F. Mars','Échange via Rébellion'):

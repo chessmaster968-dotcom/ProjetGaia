@@ -67,6 +67,37 @@ def recompense_qic_directe(groupe,fleet,joueur,metrics):
     return None
 
 
+# Cases communes de puissance : base p.23 ; numéros BGA et récompenses.
+ACTIONS_PUISSANCE_DIRECTES = {
+    1:(3,{},2,'Gagner 2 jetons I'), 2:(4,{'minerai':2},0,'Gagner 2 minerais'),
+    3:(4,{'credits':7},0,'Gagner 7 crédits'), 4:(4,{'connaissance':2},0,'Gagner 2 connaissances'),
+    5:(7,{'connaissance':3},0,'Gagner 3 connaissances'),
+}
+
+
+def recompense_action_simple(groupe,numero,joueur,metrics):
+    """Base p.13/16/23/24 : coût, gains, jetons I, charge et libellé."""
+    if groupe=='Puissance':
+        if numero not in ACTIONS_PUISSANCE_DIRECTES:
+            return None
+        cout,gains,jetons,label=ACTIONS_PUISSANCE_DIRECTES[numero]
+        return cout,gains.copy(),jetons,0,label
+    if groupe=='Académie':
+        bal=joueur['raceId']==10
+        return 0,{'credits':4} if bal else {'qic':1},0,0,'Gagner 4 crédits' if bal else 'Gagner 1 QIC'
+    if groupe!='Action technologique':
+        return None
+    if numero==9:
+        return 0,{},0,4,'Charger 4 puissances'
+    if numero not in (10,11,12):
+        return None
+    reward=gains_technologie(numero,'action',metrics)
+    if 'QIC' in reward and not qic_income(joueur):
+        reward['minerais']=reward.pop('QIC')
+    unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
+    return 0,{unites[u]:v for u,v in reward.items()},0,0,' + '.join(f'{v} {u}' for u,v in reward.items())
+
+
 def gains_recherche_immediats(piste,niveau,accepte_qic=True):
     """Base p.22 : ressources et jetons I du palier, hors tuile Alliance."""
     gains={}
@@ -583,26 +614,21 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase not in ('statePlayerTurn','stateExtraMineBuild','statePlaceLost'): raise ValueError('Phase hors analyse des tours d’action')
     def actions_personnelles():
         if not p['buildings']['8'] and not p['hasUsedAcademyAction']:
-            add('Académie','Gagner 4 crédits' if race==10 else 'Gagner 1 QIC',
-                gains={'credits':4} if race==10 else {'qic':1})
+            _,gains,_,_,label=recompense_action_simple('Académie',0,p,metrics)
+            add('Académie',label,gains=gains)
         for track in pistes(d,pid):
             add('Recherche',TRACKS[track-1],k=4,track=track,events={'recherche':1})
         for tile in p['techs']:
             tid=tile['techId']
-            if tid==9 and not tile.get('isCovered') and not tile['isActionUsed']:
-                add('Action technologique','Charger 4 puissances',charge=4,tech_utilisee=tid)
-            if tid in (10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
-                reward=gains_technologie(tid,'action',metrics)
-                if 'QIC' in reward and not qic_income(p):
-                    reward['minerais']=reward.pop('QIC')
-                unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
-                add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()),
-                    gains={unites[u]:v for u,v in reward.items()},tech_utilisee=tid)
+            if tid in (9,10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
+                _,gains,_,charge,label=recompense_action_simple('Action technologique',tid,p,metrics)
+                add('Action technologique',label,gains=gains,charge=charge,tech_utilisee=tid)
 
     def actions_puissance():
-        for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
+        for index in ACTIONS_PUISSANCE_DIRECTES:
             if free(index):
-                add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
+                pw,gains,jetons,_,label=recompense_action_simple('Puissance',index,p,metrics)
+                add('Puissance',label,power=pw,gains=gains,jetons_i=jetons,action_partagee=index)
 
     if ouverture:
         actions_personnelles()
