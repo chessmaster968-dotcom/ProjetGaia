@@ -166,7 +166,7 @@ for extension in (False,True):
         d['board']['config']['lostFleet']=extension
         d['board']['techs']=[1,2,5,4,3,6,7,8,9]
         d['board']['advTechs']=[0]*len(d['board']['advTechs'])
-        d['board']['roundBonus'][d['board']['roundNum']]=0
+        d['board']['roundBonus'][d['board']['roundNum']]=3
         for action in (7,10,30,34):
             d['board']['usedActions'][action]=0
         j=d['players'][pid]
