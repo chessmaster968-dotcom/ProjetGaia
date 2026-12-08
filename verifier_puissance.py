@@ -555,3 +555,63 @@ for piece in (1,2,3):
     poser_v122(v1,'3',piece,terrain=0)
     assert lire_v122()=={'2':5},piece
 print('V122 : huit oracles de voisinage, deux adversaires, portee 2, maximum, bonus, pieces exclues.',flush=True)
+
+
+# V147 : base p.13/16/23/24, cinq cases communes et actions personnelles.
+# Réserves suffisantes, paiements et récompenses indépendants de la génération.
+erreurs_v147=[]
+nominales_v147=0
+for groupe,numero,race,cout,gains,jetons,charge in (
+    ('Puissance',1,1,3,{},2,0),('Puissance',2,1,4,{'minerai':2},0,0),
+    ('Puissance',3,1,4,{'credits':7},0,0),('Puissance',4,1,4,{'connaissance':2},0,0),
+    ('Puissance',5,1,7,{'connaissance':3},0,0),
+    ('Action technologique',9,1,0,{},0,4),
+    ('Action technologique',10,1,0,{'credits':5,'qic':1},0,0),
+    ('Action technologique',10,4,0,{'credits':5,'minerai':1},0,0),
+    ('Action technologique',11,1,0,{'minerai':3},0,0),
+    ('Action technologique',12,1,0,{'connaissance':3},0,0),
+    ('Académie',0,1,0,{'qic':1},0,0),('Académie',0,10,0,{'credits':4},0,0),
+    ('Académie',0,4,0,{'qic':1},0,0),
+):
+    d=deepcopy(sample)
+    pid=str(d['gamestate']['active_player'])
+    p=d['players'][pid]
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    d['board']['roundBonus'][d['board']['roundNum']]=3
+    d['board']['usedActions'][1:6]=[0]*5
+    p.update(raceId=race,race5brainstonePos=-1,hasPassed=0,score=10,
+             power=[0,3,2,9],gold=0,ore=0,knowledge=0,qic=0,
+             techs=[{'techId':numero,'isCovered':0,'isActionUsed':0}] if groupe=='Action technologique' else [],
+             hasUsedAcademyAction=0)
+    p['buildings']['8']=0 if groupe=='Académie' else 1
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    e,=[e for (g,_),e in effets.items() if g==groupe and
+        (e['action']==numero if g=='Puissance' else e['tech_utilisee']==numero if g=='Action technologique' else not e['construction'])]
+    assert tuple(e['cout'])==(0,0,0,0,cout,0,0) and e['gains']==gains
+    assert (e['jetons_i'],e['jetons_iii'],e['charge'],e['pv'])==(jetons,0,charge,0)
+    avant=deepcopy(d)
+    resultat=appliquer(d,groupe,e,indice_paiement=0)
+    assert resultat is not None,(groupe,numero,race)
+    suite=resultat[0]
+    j=suite['players'][pid]
+    assert j['score']==p['score']
+    assert tuple(j[k] for k in ('gold','ore','knowledge','qic'))==tuple(gains.get(k,0) for k in ('credits','minerai','connaissance','qic'))
+    assert sum(j['power'])==sum(p['power'])+jetons
+    if groupe=='Puissance':
+        assert suite['board']['usedActions'][numero]==int(pid)
+    elif groupe=='Action technologique':
+        assert j['techs'][0]['isActionUsed']
+    else:
+        assert j['hasUsedAcademyAction']
+    nominales_v147+=1
+    variantes={'gains':{**gains,'credits':gains.get('credits',0)+1},'pv':100,
+               'charge':charge+1,'jetons_i':jetons+1,'jetons_iii':1}
+    if cout:
+        variantes['cout']=(0,0,0,0,0,0,0)
+    for champ,valeur in variantes.items():
+        if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v147.append((groupe,numero,race,champ))
+    assert d==avant
+print('V147 :',nominales_v147,'transitions nominales ; acceptations illicites :',len(erreurs_v147),erreurs_v147,flush=True)
+assert not erreurs_v147
