@@ -131,9 +131,7 @@ def acquisition_construction_valide(position,pid,groupe,coup,race):
         return True
     if not coup['construction']:
         return False
-    if coup['tech']:
-        return offre_composite_valide(position,groupe,coup)
-    return not (coup['piste'] or coup['cover'] or technologies(position,pid)[0])
+    return offre_composite_valide(position,groupe,coup)
 
 
 def effets_comptoir_valides(position,pid,coup):
