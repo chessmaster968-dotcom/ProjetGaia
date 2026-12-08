@@ -67,6 +67,28 @@ assert.equal(labo.etapes.length,5);
 assert.match(labo.etapes[2],/améliorer en un laboratoire/);
 assert.match(labo.etapes[3],/Choisir Technologie.*7 PV/);
 assert.match(labo.etapes[4],/piste de recherche : Terraformation/);
-assert.match(h,/id="release-version"[^>]*>Version V\d+<\/strong>/);
+assert.match(h,/id="release-version"[^>]* hidden><\/strong>/);
+assert.match(h,/\nafficherVersion\(\);/);
+const afficherVersion=new Function('fetch','byId',
+ extract(h,'async function afficherVersion(','function showExampleError(')+'\nreturn afficherVersion;');
+const referentiel=JSON.parse(readFileSync(new URL('./rules_coverage.json',import.meta.url),'utf8'));
+for(const version of [referentiel.version,referentiel.version+1,null]){
+ const badge={hidden:true};
+ await afficherVersion(async(url,options)=>{
+  assert.equal(url,'rules_coverage.json');
+  assert.equal(options.cache,'no-store');
+  return {ok:true,json:async()=>({version})};
+ },id=>{
+  assert.equal(id,'release-version');
+  return badge;
+ })();
+ assert.equal(badge.textContent,version===null?'Version indisponible':`Version V${version}`);
+ assert.equal(badge.hidden,false);
+}
+const badgeHorsLigne={hidden:true};
+await afficherVersion(async()=>({ok:false}),()=>badgeHorsLigne)();
+assert.equal(badgeHorsLigne.textContent,'Version indisponible');
+assert.equal(badgeHorsLigne.hidden,false);
+console.log('Bandeau : version du référentiel, changement de version et indisponibilité vérifiés.');
 assert.match(h,/id="interface-version"[^>]*>Interface · Guide BGA V3/);
 console.log('Guide V3 : construction, technologie et recherche séparées.');
