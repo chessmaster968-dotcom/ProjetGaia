@@ -385,3 +385,64 @@ def verifier_v159():
     assert not erreurs,erreurs
 
 verifier_v159()
+
+
+# V163 — base p.13/15/23, extension p.13 : comparer deux identités
+# réellement retournées (ordre de paiement historique du moteur).
+# Cet oracle borné ne justifie aucune suppression de variante.
+def verifier_v163_retournements():
+    def offres(d):
+        o={}
+        analyze(d,o,ignorer_alliances=True)
+        return o
+
+    def normaliser(d):
+        d=deepcopy(d)
+        j=d['players'][PID]
+        tuiles=j.pop('fedTiles')
+        j['fedTiles']=(sorted(t['fedTokenId'] for t in tuiles),
+                       sum(bool(t['isGreen']) for t in tuiles))
+        return d
+
+    n=0
+    for extension in (False,True):
+        d,p=position()
+        d['board']['config']['lostFleet']=extension
+        p.update(knowledge=12,qic=8,gold=10,ore=6,boosterId=0,
+                 fedTiles=[{'fedTokenId':5,'isGreen':1},
+                           {'fedTokenId':6,'isGreen':1},
+                           {'fedTokenId':1,'isGreen':0}])
+        p['research'][3]=4
+        p['research'][6]=4
+        groupe='Alliance via Crépuscule' if extension else 'Alliance via QIC'
+        d['board']['usedActions'][30 if extension else 7]=0
+        if extension:
+            next(s for s in d['board']['lostFleet']['ships'] if s['type']==18)['playerIds']=[int(PID)]
+        inverse=deepcopy(d)
+        inverse['players'][PID]['fedTiles'][:2]=list(reversed(p['fedTiles'][:2]))
+        avant=deepcopy(d); avant_inverse=deepcopy(inverse)
+        e,=choix(d,3)
+        f,=choix(inverse,3)
+        assert e==f
+        a=appliquer(d,'Recherche',e,indice_paiement=0)[0]
+        b=appliquer(inverse,'Recherche',f,indice_paiement=0)[0]
+        assert [t['fedTokenId'] for t in a['players'][PID]['fedTiles'] if t['isGreen']]==[6]
+        assert [t['fedTokenId'] for t in b['players'][PID]['fedTiles'] if t['isGreen']]==[5]
+        assert normaliser(a)==normaliser(b)
+        oa,ob=offres(a),offres(b)
+        assert oa==ob,('offres apres paiement',extension,oa.keys()^ob.keys())
+        reactivations=[cle for cle in oa if cle[0]==groupe]
+        assert {oa[cle]['tuile'] for cle in reactivations}=={1,5,6}
+        suites=reactivations+[cle for cle in oa if cle[0]=='Recherche' and oa[cle]['piste']==6]
+        assert len(suites)==4
+        for cle in suites:
+            g,_=cle
+            sa=appliquer(a,g,oa[cle],indice_paiement=0)
+            sb=appliquer(b,g,ob[cle],indice_paiement=0)
+            assert sa is not None and sb is not None,cle
+            assert normaliser(sa[0])==normaliser(sb[0]),cle
+            assert sa[1]==sb[1]
+            n+=1
+        assert d==avant and inverse==avant_inverse
+    print('V163 retournements :',n,'suites appariées, identités distinctes préservées',flush=True)
+verifier_v163_retournements()
