@@ -125,7 +125,7 @@ def acquisition_construction_valide(position,pid,groupe,coup,race):
     if not coup['construction']:
         return False
     if coup['tech']:
-        return True  # L'identité et la piste sont contrôlées dans appliquer.
+        return offre_composite_valide(position,groupe,coup)
     return not (coup['piste'] or coup['cover'] or technologies(position,pid)[0])
 
 
