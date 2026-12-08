@@ -213,7 +213,7 @@ def donnees_alliance(d,pid,distance):
 
 def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
-    La minimalité à six composantes ou plus reste partielle.
+    La minimalité au-delà de sept composantes reste partielle.
     """
     pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
     sat=frozenset(satellites)
@@ -338,6 +338,11 @@ def couts_paire_alliance(a,b,libres,adj):
     Les coûts sont des majorants du nombre de satellites réellement utilisés.
     """
     couts={x:a[x]+b[x]-int(x in libres) for x in a.keys() & b.keys()}
+    return propager_jonction_alliance(couts,libres,adj)
+
+
+def propager_jonction_alliance(couts,libres,adj):
+    """Propage des majorants de chemins depuis les jonctions connues."""
     file=deque(couts)
     while file:
         noeud=file.popleft()
@@ -375,12 +380,15 @@ def jonction_quatre_alliance(depart,second,reste,libres,voisins,adj,budget):
 def jonction_cinq_alliance(depart,second,troisieme,reste,libres,voisins,adj,budget):
     """Base p.14 : cinq composantes, deux paires reliées à une cinquième.
     Les majorants sont des coûts de chemins témoins ; seul un coût
-    strictement inférieur justifie le rejet. Au-delà de cinq, preuve partielle.
+    strictement inférieur justifie le rejet. Au-delà de sept, preuve partielle.
     """
     quatrieme=composante_alliance(reste,voisins)
     cinquieme=reste-quatrieme
-    if not cinquieme or composante_alliance(cinquieme,voisins)!=cinquieme:
+    if not cinquieme:
         return False
+    if composante_alliance(cinquieme,voisins)!=cinquieme:
+        return jonction_six_sept_alliance((depart,second,troisieme,quatrieme),
+                                         cinquieme,libres,voisins,adj,budget)
     distances=[distances_jonction_alliance(g,libres,adj)
                for g in (depart,second,troisieme,quatrieme,cinquieme)]
     paires={(i,j):couts_paire_alliance(distances[i],distances[j],libres,adj)
@@ -394,6 +402,49 @@ def jonction_cinq_alliance(depart,second,troisieme,reste,libres,voisins,adj,budg
                    for x in g.keys() & h.keys() & s.keys()):
                 return True
     return False
+
+
+
+def jonction_six_sept_alliance(groupes,reste,libres,voisins,adj,budget):
+    """Base p.14 : union de chemins de six/sept composantes.
+    Chaque coût est celui d'un témoin ou un majorant de son union réelle.
+    Les jonctions communes ne sont payées qu'une fois ; toute autre
+    intersection ne peut que réduire le coût réel. Pas de rejet sans preuve.
+    """
+    groupes=list(groupes)
+    while reste and len(groupes)<7:
+        g=composante_alliance(reste,voisins)
+        groupes.append(g)
+        reste=reste-g
+    if reste:
+        return False
+    tables={1<<i:distances_jonction_alliance(g,libres,adj)
+            for i,g in enumerate(groupes)}
+    complet=(1<<len(groupes))-1
+    for masque in range(1,complet+1):
+        if masque in tables:
+            continue
+        couts=couts_sous_groupes_alliance(masque,tables,libres)
+        if masque==complet:
+            return any(c<budget for c in couts.values())
+        tables[masque]=propager_jonction_alliance(couts,libres,adj)
+    return False
+
+
+def couts_sous_groupes_alliance(masque,tables,libres):
+    """Toutes les partitions binaires non ordonnées du groupe terminal."""
+    couts={}
+    ancre=masque & -masque
+    gauche=(masque-1)&masque
+    while gauche:
+        if gauche & ancre:
+            a,b=tables[gauche],tables[masque^gauche]
+            for x in a.keys() & b.keys():
+                cout=a[x]+b[x]-int(x in libres)
+                if cout<couts.get(x,float('inf')):
+                    couts[x]=cout
+        gauche=(gauche-1)&masque
+    return couts
 
 
 def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
