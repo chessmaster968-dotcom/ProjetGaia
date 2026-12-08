@@ -103,3 +103,113 @@ for action in (1,2,3,4,5):
         assert appliquer(hors_tour,g,e) is None,(action,phase)
         assert hors_tour==avant
 print('Phase normale obligatoire pour les 12 actions de vaisseau, 3 QIC de base et 5 actions de puissance.')
+
+
+# V144 : tarifs et effets immédiats des actions QIC de score et de l'échange.
+# Base p.23, extension p.13-14 (appendice II). Oracles indépendants.
+erreurs_v144=[]
+nominal_v144=0
+for extension,bonus in ((False,False),(True,False),(True,True)):
+    for race,academie in ((1,False),(4,False),(4,True)):
+        d=deepcopy(source)
+        d['gamestate']['name']='statePlayerTurn'
+        d['board']['config']['lostFleet']=extension
+        for action in (6,31,32,33):
+            d['board']['usedActions'][action]=0
+        j=d['players'][pid]
+        j.update(raceId=race,hasPassed=0,gold=10,ore=6,knowledge=8,qic=8,
+                 artifacts=[],techs=[{'techId':9,'isCovered':0,'isActionUsed':0}])
+        j['buildings']['8']=0 if academie else 1
+        if extension:
+            j['techs'] += [{'techId':8,'isCovered':1,'isActionUsed':0},
+                          {'techId':35 if bonus else 13,'isCovered':0,'isActionUsed':0,'coveredTechId':8}]
+        types=len({h['planetType'] for row in d['map'].values() for h in row.values()
+                   if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])})
+        pv=(2 if extension else 3)+types
+        if bonus:
+            pv+=4
+        cas=[('Action QIC',32 if extension else 6,(0,0,0,2,0,0,0),pv,{})]
+        if extension:
+            cas += [('Action QIC via T. F. Mars',31,(0,0,0,2,0,0,0),4+4*int(bonus),{}),
+                    ('Échange via Rébellion',33,(0,0,2,0,0,0,0),0,
+                     {'credits':2,'minerai' if race==4 and not academie else 'qic':1})]
+        choix={}
+        analyze(d,choix,ignorer_alliances=True)
+        avant=deepcopy(d)
+        for g,action,cout,pv,gains in cas:
+            e=next(e for (famille,_),e in choix.items() if famille==g)
+            assert (e['action'],e['cout'],e['pv'],e['gains'])==(action,cout,pv,gains),(g,race,academie,bonus)
+            suite,_=appliquer(d,g,e,indice_paiement=0)
+            assert suite['players'][pid]['score']==j['score']+pv
+            assert suite['board']['usedActions'][action]==int(pid)
+            nominal_v144+=1
+            for motif,modif in [('gratuit',{'cout':(0,)*7}),('sans case',{'action':None}),
+                    ('autre case',{'action':1}),('PV',{'pv':pv+1}),
+                    ('detail PV',{'detail_pv':{'Action':pv+1}}),('prime',{'bonus_manche':99}),
+                    ('gains',{'gains':{'minerai':3}}),('charge',{'charge':1}),
+                    ('jetons',{'jetons_i':1})]:
+                if appliquer(d,g,{**e,**modif},indice_paiement=0) is not None:
+                    erreurs_v144.append((g,extension,race,academie,bonus,motif))
+            assert d==avant
+print('V144 :',nominal_v144,'transitions nominales ;',len(erreurs_v144),'acceptations illicites',erreurs_v144)
+assert not erreurs_v144,'V144 récompenses directes QIC / échange'
+
+
+# V145 : acquisitions QIC et réactivation de tuiles possédées.
+# Base p.13/23, extension p.13/15. Aucun changement de stratégie.
+erreurs_v145=[]
+nominal_v145=0
+for extension in (False,True):
+    for race in (1,4,5):
+        d=deepcopy(source)
+        d['gamestate']['name']='statePlayerTurn'
+        d['board']['config']['lostFleet']=extension
+        d['board']['techs']=[1,2,5,4,3,6,7,8,9]
+        d['board']['advTechs']=[0]*len(d['board']['advTechs'])
+        d['board']['roundBonus'][d['board']['roundNum']]=3
+        for action in (7,10,30,34):
+            d['board']['usedActions'][action]=0
+        j=d['players'][pid]
+        j.update(raceId=race,hasPassed=0,gold=10,ore=6,knowledge=8,qic=8,
+                 research=[0,0,0,0,0,0,0],techs=[],artifacts=[],
+                 fedTiles=[{'fedTokenId':4,'isGreen':0},{'fedTokenId':3,'isGreen':1}])
+        j['buildings']['8']=0
+        if extension:
+            j['fedTiles'].append({'fedTokenId':17,'isGreen':0})
+        choix={}
+        analyze(d,choix,ignorer_alliances=True)
+        gt='Technologie via Rébellion' if extension else 'Technologie QIC'
+        ga='Alliance via Crépuscule' if extension else 'Alliance via QIC'
+        cas=[(gt,next(e for (g,_),e in choix.items() if g==gt and e['tech']==3),34 if extension else 10,3 if extension else 4)]
+        cas.extend((ga,next(e for (g,_),e in choix.items() if g==ga and e['tuile']==t),30 if extension else 7,3)
+                   for t in ((3,4,17) if extension else (3,4)))
+        avant=deepcopy(d)
+        for g,e,action,prix in cas:
+            assert e['action']==action and e['cout']==(0,0,0,prix,0,0,0)
+            suite,_=appliquer(d,g,e,indice_paiement=0)
+            p=suite['players'][pid]
+            assert suite['board']['usedActions'][action]==int(pid)
+            assert p['qic']==j['qic']-prix
+            assert p['fedTiles']==j['fedTiles']
+            if g==gt:
+                assert any(t['techId']==3 for t in p['techs'])
+                assert p['score']==j['score']+7
+            else:
+                assert p['score']==j['score']+{3:8,4:7,17:7}[e['tuile']]
+                assert e['gains']==({'minerai':2} if e['tuile']==4 else {})
+                assert (e['jetons_i'],e['jetons_iii'])=={3:(2,0),4:(0,0),17:(2,1)}[e['tuile']]
+            nominal_v145+=1
+            mutations=[('gratuit',{'cout':(0,)*7}),('sans case',{'action':None}),
+                       ('PV',{'pv':e['pv']+1}),('detail',{'detail_pv':{'Action':99}}),
+                       ('gains',{'gains':{'credits':9}}),('charge',{'charge':e['charge']+1}),
+                       ('jetons',{'jetons_i':e['jetons_i']+1})]
+            if g==gt:
+                mutations.append(('sans technologie',{'tech':None,'piste':0}))
+            else:
+                mutations.append(('tuile non possédée',{'tuile':5}))
+            for motif,modif in mutations:
+                if appliquer(d,g,{**e,**modif},indice_paiement=0) is not None:
+                    erreurs_v145.append((extension,race,g,e['tuile'],motif))
+            assert d==avant
+print('V145 :',nominal_v145,'transitions nominales ;',len(erreurs_v145),'acceptations illicites',erreurs_v145)
+assert not erreurs_v145,'V145 acquisitions QIC / réactivation Alliance'

@@ -348,6 +348,7 @@ for race in (8,15):
     pid=str(d['gamestate']['active_player'])
     rival=next(j for j in d['players'] if j!=pid)
     d['players'][pid].update(raceId=race,race5brainstonePos=-1)
+    d['players'][pid]['buildings']['9']=1  # Institut disponible lors de l'installation.
     d['players'][rival].update(power=[0,2,2,0],score=10)
     d['gamestate']['name']='stateSetupPlacePI'
     d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
@@ -415,3 +416,243 @@ for nom in ('stateIncome','stateIncomeChoice'):
         assert appliquer(d,'Revenus',e,indice_paiement=1) is None
         assert d==avant
 print('V76 : deux ordres de revenus, consommation, refus et immutabilité.')
+
+# V77 : aucune variante de charge passive distincte des Taklons ne se perd
+# dans les projections indexées par le libellé (base p.17/20).
+from puissance import reactions
+for power in ([0,1,1,0],[0,0,2,0],[0,1,0,1]):
+    for pierre in (1,2,3):
+        d=deepcopy(sample)
+        pid=str(d['gamestate']['active_player'])
+        p=d['players'][pid]
+        p.update(raceId=5,race5brainstonePos=pierre,power=list(power),score=5)
+        p['buildings']['9']=0
+        d['gamestate'].update(name='stateChargePwr',args=[3])
+        effets={}
+        analyze(d,effets,ignorer_alliances=True)
+        attendus={(b,-c) for _,b,c in reactions(p,3)}
+        obtenus={(e['bols'][0],e['pv']) for (g,l),e in effets.items() if g=='Charge passive'}
+        assert obtenus==attendus, ('V77 variantes de charge',power,pierre)
+        from actions import identifiant
+        assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Charge passive'})==len(attendus), 'V77 identifiants charge confondus'
+print('V77 : neuf configurations Taklons, états de charge distincts conservés.')
+
+# Deux états de bols de revenu distincts ne doivent pas partager un identifiant.
+d=deepcopy(sample)
+pid=str(d['gamestate']['active_player'])
+d['players'][pid].update(raceId=1,race5brainstonePos=-1,power=[0,0,1,0])
+d['gamestate'].update(name='stateIncomeChoice',args=[[1],[1]])
+effets={}
+analyze(d,effets,ignorer_alliances=True)
+assert len({identifiant(g,e) for (g,l),e in effets.items() if g=='Revenus'})==2, 'V77 identifiants revenus confondus'
+
+
+# V100 — base p. 17 : offre passive selon la carte courante, non le coup mémorisé.
+from analyse import distance
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,gold=20,ore=12,qic=12,hasPassed=0)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+d['board']['config']['lostFleet']=True
+cases=[h for row in d['map'].values() for h in row.values()]
+cible=next(h for h in cases if not h['buildings'] and h['planetType']==1)
+for h in cases:
+    if distance(h,cible)<=3:
+        h['buildings']=[b for b in h['buildings'] if str(b['playerId'])=='1']
+for autre in ('2','3'):
+    d['players'][autre].update(raceId=1,techs=[],power=[0,3,0,0],score=10,race5brainstonePos=-1)
+voisins=[next(h for h in cases if distance(h,cible)==n and not h['buildings']) for n in (1,2,3)]
+def offre_v100():
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                and e['construction']==((cible['q'],cible['r']),4))
+ancien=offre_v100()
+assert ancien['offres']=={},'V100 témoin sans voisin'
+for h,autre,piece in zip(voisins,(2,2,3),(4,9,8)):
+    h.update(planetType=5,buildings=[{'playerId':autre,'buildingId':piece,'isPartOfFed':0}])
+actuel=offre_v100()
+assert actuel['offres']=={'2':3},'V100 maximum à distance 2, exclusion à distance 3'
+def verifier_offre_v100(coup,attendu):
+    avant=deepcopy(d)
+    journal={}
+    resultat=appliquer(d,'Mine ordinaire',coup,journal=journal)
+    assert resultat is not None,'V100 mine toujours légale'
+    assert d==avant,'V100 immutabilité'
+    observe={x['joueur']:x['offre'] for x in journal.get('charges_passives',[])}
+    assert observe==attendu,('V100 offre passive périmée',observe,attendu)
+verifier_offre_v100(actuel,{'2':3})
+verifier_offre_v100(ancien,{'2':3})
+voisins[1]['buildings']=[]
+verifier_offre_v100(actuel,{'2':1})
+voisins[0]['buildings']=[]
+verifier_offre_v100(actuel,{})
+print('V100 : rayon 2, maximum non cumulé, trois offres périmées recalculées, immutabilité.')
+
+
+# V122 : base p.14/17/21/24 et extension p.13. Valeur effective
+# d'une structure, bonus permanents et exclusion des pièces non structurelles.
+from factions import structure_power
+from analyse import distance
+nb_v122=0
+for bat,base_p in ((4,1),(5,2),(6,2),(7,3),(8,3),(9,3)):
+    for race in (1,12,17):
+        for terrain in (1,6):
+            for ip in (False,True):
+                for tech in (None,False,True):
+                    for anneau in ((False,True) if race==17 else (False,)):
+                        j=deepcopy(sample['players']['1'])
+                        j.update(raceId=race,techs=[] if tech is None else [
+                            {'techId':5,'isCovered':int(tech),'isActionUsed':0}])
+                        j['buildings']['9']=0 if ip else 1
+                        attendu=base_p+int(race==12 and ip and terrain==6)+int(bat>=7 and tech is False)+2*int(anneau)
+                        assert structure_power(j,{'planetType':terrain},{'buildingId':bat,'hasRing':int(anneau)})==attendu
+                        nb_v122+=1
+print('V122 valeurs de structures :',nb_v122,'cas ; Bescods, Moweyds, technologie et recouvrement.',flush=True)
+
+# La charge passive ne cumule pas les valeurs ; deux adversaires distincts
+# sont éligibles indépendamment, même après passage. Les stations Ivits,
+# satellites et Gaïaformeurs ne sont pas des structures.
+d=deepcopy(sample)
+p=d['players']['1']
+p.update(raceId=1,gold=20,ore=12,qic=12,hasPassed=0)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+d['board']['config']['lostFleet']=True
+cases=[h for row in d['map'].values() for h in row.values()]
+cible=next(h for h in cases if not h['buildings'] and h['planetType']==1)
+for h in cases:
+    if distance(h,cible)<=3:
+        h['buildings']=[b for b in h['buildings'] if str(b['playerId'])=='1']
+for autre in ('2','3'):
+    d['players'][autre].update(raceId=1,techs=[],power=[0,5,0,0],score=10,race5brainstonePos=-1,hasPassed=1)
+v1,v2,v3=[next(h for h in cases if distance(h,cible)==n and not h['buildings']) for n in (1,2,3)]
+def poser_v122(h,j,b,terrain=6,anneau=False):
+    h.update(planetType=terrain,buildings=[{'playerId':int(j),'buildingId':b,'isPartOfFed':0,'hasRing':int(anneau)}])
+def lire_v122():
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Mine ordinaire'
+           and e['construction']==((cible['q'],cible['r']),4))
+    assert d==avant
+    return e['offres']
+poser_v122(v1,'2',4)
+poser_v122(v2,'2',9)
+poser_v122(v3,'3',8)
+assert lire_v122()=={'2':3}
+d['players']['2'].update(raceId=12,techs=[{'techId':5,'isCovered':0,'isActionUsed':0}])
+d['players']['2']['buildings']['9']=0
+assert lire_v122()=={'2':5}
+d['players']['2']['techs'][0]['isCovered']=1
+assert lire_v122()=={'2':4}
+d['players']['2'].update(raceId=17,techs=[])
+poser_v122(v2,'2',9,anneau=True)
+assert lire_v122()=={'2':5}
+poser_v122(v1,'3',5)
+assert lire_v122()=={'2':5,'3':2}
+d['players']['3']['raceId']=8
+for piece in (1,2,3):
+    poser_v122(v1,'3',piece,terrain=0)
+    assert lire_v122()=={'2':5},piece
+print('V122 : huit oracles de voisinage, deux adversaires, portee 2, maximum, bonus, pieces exclues.',flush=True)
+
+
+# V147 : base p.13/16/23/24, cinq cases communes et actions personnelles.
+# Réserves suffisantes, paiements et récompenses indépendants de la génération.
+erreurs_v147=[]
+nominales_v147=0
+for groupe,numero,race,cout,gains,jetons,charge in (
+    ('Puissance',1,1,3,{},2,0),('Puissance',2,1,4,{'minerai':2},0,0),
+    ('Puissance',3,1,4,{'credits':7},0,0),('Puissance',4,1,4,{'connaissance':2},0,0),
+    ('Puissance',5,1,7,{'connaissance':3},0,0),
+    ('Action technologique',9,1,0,{},0,4),
+    ('Action technologique',10,1,0,{'credits':5,'qic':1},0,0),
+    ('Action technologique',10,4,0,{'credits':5,'minerai':1},0,0),
+    ('Action technologique',11,1,0,{'minerai':3},0,0),
+    ('Action technologique',12,1,0,{'connaissance':3},0,0),
+    ('Académie',0,1,0,{'qic':1},0,0),('Académie',0,10,0,{'credits':4},0,0),
+    ('Académie',0,4,0,{'qic':1},0,0),
+):
+    d=deepcopy(sample)
+    pid=str(d['gamestate']['active_player'])
+    p=d['players'][pid]
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    d['board']['roundBonus'][d['board']['roundNum']]=3
+    d['board']['usedActions'][1:6]=[0]*5
+    p.update(raceId=race,race5brainstonePos=-1,hasPassed=0,score=10,
+             power=[0,3,2,9],gold=0,ore=0,knowledge=0,qic=0,
+             techs=[{'techId':numero,'isCovered':0,'isActionUsed':0}] if groupe=='Action technologique' else [],
+             hasUsedAcademyAction=0)
+    p['buildings']['8']=0 if groupe=='Académie' else 1
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    e,=[e for (g,_),e in effets.items() if g==groupe and
+        (e['action']==numero if g=='Puissance' else e['tech_utilisee']==numero if g=='Action technologique' else not e['construction'])]
+    assert tuple(e['cout'])==(0,0,0,0,cout,0,0) and e['gains']==gains
+    assert (e['jetons_i'],e['jetons_iii'],e['charge'],e['pv'])==(jetons,0,charge,0)
+    avant=deepcopy(d)
+    resultat=appliquer(d,groupe,e,indice_paiement=0)
+    assert resultat is not None,(groupe,numero,race)
+    suite=resultat[0]
+    j=suite['players'][pid]
+    assert j['score']==p['score']
+    assert tuple(j[k] for k in ('gold','ore','knowledge','qic'))==tuple(gains.get(k,0) for k in ('credits','minerai','connaissance','qic'))
+    assert sum(j['power'])==sum(p['power'])+jetons
+    if groupe=='Puissance':
+        assert suite['board']['usedActions'][numero]==int(pid)
+    elif groupe=='Action technologique':
+        assert j['techs'][0]['isActionUsed']
+    else:
+        assert j['hasUsedAcademyAction']
+    nominales_v147+=1
+    variantes={'gains':{**gains,'credits':gains.get('credits',0)+1},'pv':100,
+               'charge':charge+1,'jetons_i':jetons+1,'jetons_iii':1}
+    if cout:
+        variantes['cout']=(0,0,0,0,0,0,0)
+    for champ,valeur in variantes.items():
+        if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v147.append((groupe,numero,race,champ))
+    assert d==avant
+print('V147 :',nominales_v147,'transitions nominales ; acceptations illicites :',len(erreurs_v147),erreurs_v147,flush=True)
+assert not erreurs_v147
+
+
+# V149 — extension p.9, action 11 : coût en PV, charge du rang
+# courant et coûts de faction ; aucune récompense de ressource ou jeton.
+erreurs_v149=[]
+nominales_v149=0
+for race in (1,5,10,13,14):
+    for rang in range(4):
+        d=deepcopy(sample)
+        pid=str(d['gamestate']['active_player'])
+        p=d['players'][pid]
+        d['gamestate']['name']='statePlayerTurn'
+        d['board']['config']['lostFleet']=True
+        d['board']['roundBonus'][d['board']['roundNum']]=3
+        p.update(raceId=race,score=20,numShuttles=3,qic=8,gold=10,ore=8,knowledge=4,
+                 power=[0,5,4,0],race5brainstonePos=1 if race==5 else -1,
+                 hasPassed=0,techs=[],fedTiles=[],artifacts=[],boosterId=0)
+        navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)
+        navire['playerIds']=[i for i in (2,3,4,1) if str(i)!=pid][:rang]
+        e=exploration(d)
+        prix=7 if race==10 else 5
+        assert e['pv']==-prix and e['detail_pv']=={'Action':-prix}
+        assert e['charge']==(0,2,2,3)[rang] and not e['gains']
+        assert e['cout'][5]==int(race in (13,14)) and bool(e['pierre_gaia'])==(race==5)
+        avant=deepcopy(d)
+        resultat=appliquer(d,'Explorer',e,indice_paiement=0)
+        assert resultat is not None,(race,rang)
+        suite=resultat[0]
+        j=suite['players'][pid]
+        assert j['score']==p['score']-prix and j['numShuttles']==p['numShuttles']-1
+        assert suite['map']==d['map'] and j['research']==p['research']
+        assert j['techs']==p['techs'] and j['fedTiles']==p['fedTiles']
+        nominales_v149+=1
+        for champ,valeur in (
+            ('pv',0),('detail_pv',{'Action':100}),('bonus_manche',3),
+            ('gains',{'credits':1}),('jetons_i',1),('jetons_iii',1)):
+            if appliquer(d,'Explorer',{**e,champ:valeur},indice_paiement=0) is not None:
+                erreurs_v149.append((race,rang,champ))
+        assert d==avant
+print('V149 :',nominales_v149,'transitions nominales ; acceptations illicites :',len(erreurs_v149),erreurs_v149,flush=True)
+assert not erreurs_v149

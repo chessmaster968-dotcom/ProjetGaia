@@ -10,15 +10,19 @@ from argparse import ArgumentParser
 from itertools import islice
 from conversions import Conversions
 from bga import PHASES, lire_phase
-from boosters import BOOSTERS, description as description_booster
+from boosters import BOOSTERS, description as description_booster, points_passage
 from collections import defaultdict
 from dataclasses import replace
 from puissance import Bols, reactions, revenus, charge_recherche
 from pathlib import Path
 from math import ceil
-from objectifs import bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
+from objectifs import pv_sommet_gaia, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia, bonus_manche, technologies, pistes, compteurs, types_colonises, gains_technologie, EFFETS, STANDARD, REVENUS_TECH, objectifs_fin, classement, distribution_distance, scenarios_distance, valeur_distance, prime_distance_securisee
 
 TRACKS = ['Terraformation', 'Navigation', 'IA', 'Projet Gaia', 'Économie', 'Science']
+GLEENS_FED_TOKEN = 7
+ALLIANCE_RESOURCES = {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
+    GLEENS_FED_TOKEN:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
+    15:{'credits':8},16:{'connaissance':4}}
 ALLIANCE_REWARDS = {
     1: (12, ''), 2: (8, '1 QIC'), 3: (8, '2 jetons en bol I'),
     4: (7, '2 minerais'), 5: (7, '6 crédits'), 6: (6, '2 connaissances'),
@@ -47,6 +51,72 @@ AMELIORATIONS_VAISSEAUX = {
     'Laboratoire via Crépuscule': (39,6,(0,2,0,0,3,0,0)),
 }
 
+def recompense_qic_directe(groupe,fleet,joueur,metrics):
+    """Base p.23 ; extension p.13-14 : tarifs et récompenses directes."""
+    if groupe=='Action QIC':
+        return (32 if fleet else 6,(0,0,0,2,0,0,0),(2 if fleet else 3)+metrics['types'],{}, {'action QIC':1})
+    if not fleet:
+        return None
+    if groupe=='Action QIC via T. F. Mars':
+        standard={int(t['techId']) for t in joueur['techs'] if int(t['techId']) in STANDARD}
+        standard.update(int(t.get('coveredTechId') or 0) for t in joueur['techs'])
+        return (ACTIONS_PARTAGEES[groupe],(0,0,0,2,0,0,0),2+len(standard & STANDARD),{}, {'action QIC':1})
+    if groupe=='Échange via Rébellion':
+        gains={'credits':2,('qic' if qic_income(joueur) else 'minerai'):1}
+        return (ACTIONS_PARTAGEES[groupe],(0,0,2,0,0,0,0),0,gains,{})
+    return None
+
+
+# Cases communes de puissance : base p.23 ; numéros BGA et récompenses.
+ACTIONS_PUISSANCE_DIRECTES = {
+    1:(3,{},2,'Gagner 2 jetons I'), 2:(4,{'minerai':2},0,'Gagner 2 minerais'),
+    3:(4,{'credits':7},0,'Gagner 7 crédits'), 4:(4,{'connaissance':2},0,'Gagner 2 connaissances'),
+    5:(7,{'connaissance':3},0,'Gagner 3 connaissances'),
+}
+
+
+def recompense_action_simple(groupe,numero,joueur,metrics):
+    """Base p.13/16/23/24 : coût, gains, jetons I, charge et libellé."""
+    if groupe=='Puissance':
+        if numero not in ACTIONS_PUISSANCE_DIRECTES:
+            return None
+        cout,gains,jetons,label=ACTIONS_PUISSANCE_DIRECTES[numero]
+        return cout,gains.copy(),jetons,0,label
+    if groupe=='Académie':
+        bal=joueur['raceId']==10
+        return 0,{'credits':4} if bal else {'qic':1},0,0,'Gagner 4 crédits' if bal else 'Gagner 1 QIC'
+    if groupe!='Action technologique':
+        return None
+    if numero==9:
+        return 0,{},0,4,'Charger 4 puissances'
+    if numero not in (10,11,12):
+        return None
+    reward=gains_technologie(numero,'action',metrics)
+    if 'QIC' in reward and not qic_income(joueur):
+        reward['minerais']=reward.pop('QIC')
+    unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
+    return 0,{unites[u]:v for u,v in reward.items()},0,0,' + '.join(f'{v} {u}' for u,v in reward.items())
+
+
+def gains_recherche_immediats(piste,niveau,accepte_qic=True):
+    """Base p.22 : ressources et jetons I du palier, hors tuile Alliance."""
+    gains={}
+    if piste==1 and niveau in (1,4):
+        gains['minerai']=2
+    qic=(1,1,2,2,4)[niveau-1] if piste==3 else int(piste==2 and niveau in (1,3))
+    if qic:
+        gains['qic' if accepte_qic else 'minerai']=qic
+    if piste==5 and niveau==5:
+        gains.update(minerai=3,credits=6)
+    if piste==6 and niveau==5:
+        gains['connaissance']=9
+    return gains,3*int(piste==4 and niveau==2)
+
+
+def jetons_alliance(tuile):
+    return 2*int(tuile in (3,17)),int(tuile==17)
+
+
 def prix_amelioration_vaisseau(groupe):
     cout=AMELIORATIONS_VAISSEAUX[groupe][2]
     return dict(o=cout[1],power=cout[4])
@@ -66,7 +136,7 @@ FLEET_ECONOMY_INCOME = {
     True: ('1 minerai, 3 crédits et 1 PV', '2 minerais, 4 crédits et 1 PV'),
 }
 PLANETS = ['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Titane','Glace','Gaia']
-from factions import tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, tuiles_bricolage, cohabitation_possible, conversions_gaia_terraniens, a_passe, NAMES, HOME, institute, terraforming, payment_solver, qic_income, federation_without_satellites, federations_with_satellites, structure_power, etendre_alliance, offres_charge_passive, bonus_geodens, bonus_lantides
 
 def distance(a,b):
     dq,dr = a['q']-b['q'], a['r']-b['r']
@@ -76,6 +146,36 @@ def regrouper_traces_alliance(routes):
     """Éliminer uniquement les doublons exacts, pas les tracés de même coût."""
     return sorted({(tuple(sorted(batiments)), tuple(sorted(satellites)))
                    for batiments, satellites in routes})
+
+
+def options_tech_construction(d,pid,construit):
+    """Base p.13 : une amélioration sans tuile accessible reste possible.
+    Clarification du concepteur BGG 36697000, 2021-01-09.
+    Une action exclusivement technologique ne reçoit pas cette option.
+    """
+    offres=technologies(d,pid)[0]
+    return offres or ([(None,None,[0])] if construit is not None else [])
+
+
+def projeter_revenus(d,pid,p,board,fleet,race,add):
+    """Lots importés et choix de début de manche, sans action de tour."""
+    args=d['gamestate'].get('args') or []
+    inc=d.get('income',{}).get(pid)
+    if len(args)>=2 and all(isinstance(x,list) for x in args[:2]):
+        # BGA presents only the lots still awaiting a decision.
+        fins=revenus(Bols.joueur(p),args[0],args[1])
+    elif inc:
+        fins=revenus(Bols.joueur(p),inc[4],inc[5],sum(inc[6]) if len(inc)>6 else 0)
+    else:
+        fins=None
+    if fleet and race==15 and not p.get('activeTinkerTokenId'):
+        for tile in tuiles_bricolage(p,board):
+            for etat in fins or (None,):
+                add('Bricolage',f'Choisir la tuile {tile}',fins=[etat] if etat is not None else None,choix_bricolage=tile)
+    elif fins:
+        for etat in fins: add('Revenus','Percevoir',fins=[etat])
+    else:
+        raise ValueError('Lots de puissance des revenus absents de cet export')
 
 
 def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignorer_alliances=False, ouverture=False, passage_seul=False):
@@ -183,18 +283,8 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         xy=(h['q'],h['r'])
         if xy in offres_par_case:
             return offres_par_case[xy]
-        offres = {}
-        for case in cases_adverses:
-            if distance(h,case)>2:
-                continue
-            for piece in case['buildings']:
-                autre=str(piece['playerId'])
-                if autre==pid or autre not in d['players'] or piece['buildingId']<4:
-                    continue
-                valeur=structure_power(d['players'][autre],case,piece)
-                offres[autre]=max(valeur,offres.get(autre,0))
-        offres_par_case[xy]=offres
-        return offres
+        offres_par_case[xy]=offres_charge_passive(d['players'],pid,h,cases_adverses,distance)
+        return offres_par_case[xy]
 
     def recompense_alliance(tuile,accepte_qic):
         points, gains=ALLIANCE_REWARDS.get(tuile,(0,''))
@@ -203,7 +293,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
         return points,gains
 
     def add(group,label,c=0,o=0,k=0,q=0,power=0,tokens=0,events=None,tech=None,cover=None,formers=0,
-            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0):
+            charge=0, track=0, construit=None, pierre_gaia=False, fins=None, gaia_itars=False, pv_action=0, afficher_pv=False, tuile_alliance=None, nature=None, lieux=(), satellites=(), artefact=None, echange=False, artefact_id=None, gains=None, jetons_i=0, action_partagee=None, action_personnelle=None, planete=None, acces_mine=None, tech_utilisee=None, booster_suivant=None, anneau=None,vaisseau=None,prix_pv=0,choix_bricolage=None):
 
         if prix_pv and p['score']<prix_pv:
             return
@@ -223,26 +313,27 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             ressources=dict(gains or {})
             if construit and events.get('mine'):
                 secteur=construit['tileNum']
-                nouveau_secteur=(0<secteur<100 or secteur>=200) and secteur not in secteurs_colonises
+                nouveau_secteur=secteur_nouveau(secteur,secteurs_colonises)
                 events['nouveau secteur']=int(nouveau_secteur)
-                if nouveau_secteur and race==16 and pi:
+                if bonus:=bonus_darkaniens(p,nouveau_secteur):
                     label+=' · +2 crédits et 1 connaissance (institut des Darkaniens)'
-                    ressources['credits']=ressources.get('credits',0)+2
-                    ressources['connaissance']=ressources.get('connaissance',0)+1
-            if race==9 and pi and events.get('mine') and events.get('nouveau type'):
+                    for res,n in bonus.items(): ressources[res]=ressources.get(res,0)+n
+            if (gain_geodens:=bonus_geodens(p,events.get('mine') and events.get('nouveau type'))):
                 label+=' · +3 connaissances (institut des Géodens)'
-                ressources['connaissance']=ressources.get('connaissance',0)+3
+                ressources['connaissance']=ressources.get('connaissance',0)+gain_geodens
             nouveaux_jetons=jetons_i
             nouveaux_jetons_iii=0
             if track:
                 niveau=p['research'][track]+1
+                gains_piste,jetons_piste=gains_recherche_immediats(track,niveau,accepte_qic)
+                for res,n in gains_piste.items(): ressources[res]=ressources.get(res,0)+n
+                nouveaux_jetons+=jetons_piste
                 if niveau==5:
                     label+=' · retourner une tuile Alliance verte'
                 if track==1:
                     label+=f' · coût par étape : {TERRAFORM_COST[niveau]} minerai(s)'
                     if niveau in (1,4):
                         label+=' · +2 minerais'
-                        ressources['minerai']=ressources.get('minerai',0)+2
                     if niveau==5:
                         tuile=int(board.get('bonusFedToken') or 0)
                         if tuile:
@@ -253,27 +344,22 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     label+=f' · portée de base : {NAVIGATION_RANGE[niveau]}'
                     if niveau==5:
                         label+=' · Navigation 5 : placer immédiatement la Planète perdue et sa mine'
-                qic_gagnes=(1,1,2,2,4)[niveau-1] if track==3 else int(track==2 and niveau in (1,3))
+                qic_gagnes=sum(gains_piste.values()) if track in (2,3) else 0
                 if qic_gagnes:
                     unite='QIC' if accepte_qic else 'minerai(s) (Gleens)'
                     label+=f' · +{qic_gagnes} {unite}'
-                    ressource='qic' if accepte_qic else 'minerai'
-                    ressources[ressource]=ressources.get(ressource,0)+qic_gagnes
                 if track==4:
                     label+=f' · coût d’un projet Gaia : {GAIA_COST[niveau]} jetons'
                     if niveau in (1,3,4):
                         label+=' · +1 gaiaformeur'
                     elif niveau==2:
-                        nouveaux_jetons+=3
                         label+=' · +3 jetons en bol I'
                     elif niveau==5:
-                        pv_action+=4+metrics['Gaia']
+                        pv_action+=pv_sommet_gaia(metrics)
                         label+=' · 4 PV + 1 par planète Gaia avec une structure'
                 if track==5:
                     if niveau==5:
                         label+=' · +3 minerais et +6 crédits · fin du revenu de cette piste'
-                        ressources['minerai']=ressources.get('minerai',0)+3
-                        ressources['credits']=ressources.get('credits',0)+6
                     else:
                         revenu=ECONOMY_INCOME[niveau]
                         if fleet and niveau in (3,4):
@@ -281,8 +367,6 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                             revenu=FLEET_ECONOMY_INCOME[overlay][niveau-3]
                         label+=f' · revenu de la piste : {revenu}'
                 if track==6:
-                    if niveau==5:
-                        ressources['connaissance']=ressources.get('connaissance',0)+9
                     label+=(' · +9 connaissances · fin du revenu de cette piste' if niveau==5
                             else f' · revenu de la piste : {niveau} connaissance(s)')
             if tuile_alliance is not None:
@@ -291,14 +375,13 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                 if effets:
                     label+=f' ({effets})'
                 pv_action+=points
-                for res,n in {2:{'qic':1},4:{'minerai':2},5:{'credits':6},6:{'connaissance':2},
-                    7:{'minerai':1,'connaissance':1,'credits':2},14:{'minerai':2,'qic':1},
-                    15:{'credits':8},16:{'connaissance':4}}.get(tuile_alliance,{}).items():
+                for res,n in ALLIANCE_RESOURCES.get(tuile_alliance,{}).items():
                     if res=='qic' and not accepte_qic:
                         res='minerai'
                     ressources[res]=ressources.get(res,0)+n
-                nouveaux_jetons+=2 if tuile_alliance in (3,17) else 0
-                nouveaux_jetons_iii+=int(tuile_alliance==17)
+                jetons,jetons_iii=jetons_alliance(tuile_alliance)
+                nouveaux_jetons+=jetons
+                nouveaux_jetons_iii+=jetons_iii
             manche=bonus_manche(board,events)
             detail_pv={"Manche":manche}
             if pv_action:
@@ -345,19 +428,13 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     detail='1 QIC et 5 crédits' if tech==10 else f'{rate} {resource}'
                     label+=f' · {trigger} : {detail}'+(' par '+unit if unit!='fois' else '')
                 active.add(tech)
-            pv_tech_passage=0
-            for tile in active & EFFETS.keys():
-                for event,times in events.items():
-                    gain=gains_technologie(tile,event,metrics,times).get('PV',0)
-                    if gain:
-                        source=f'Technologie {tile}'
-                        detail_pv[source]=detail_pv.get(source,0)+gain
-                    if event=='passage':
-                        pv_tech_passage+=gain
+            pv_declencheurs,pv_tech_passage=pv_declencheurs_technologies(active,events,metrics)
+            for source,gain in pv_declencheurs.items():
+                detail_pv[source]=detail_pv.get(source,0)+gain
             if tech==3:
                 detail_pv['Technologie 3']=7
-            if 4 in active and events.get('mine Gaia'):
-                detail_pv['Technologie 4']=3*events['mine Gaia']
+            if pv_tech_gaia(active,events):
+                detail_pv['Technologie 4']=pv_tech_gaia(active,events)
             bonus=0
             if events.get('passage'):
                 tuile=BOOSTERS.get(booster)
@@ -439,10 +516,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
                     'amelioration':(lieux[0],nature) if nature in (5,6,7,8,9) and construit else None,
                     'tech_utilisee':tech_utilisee,'tech':tech,'cover':cover,'piste':track,'conflits':tuple(conflits),
                     'construction':(lieux[0],nature) if construit and nature in (4,5,6,7,8,9,10) else None,
-                    'action':action or action_personnelle or ACTIONS_PERSONNELLES.get(group),'cible':planete,
+                    'action':None if choix_bricolage is not None else (action or action_personnelle or ACTIONS_PERSONNELLES.get(group)),'cible':planete,
                     'choix_immediats':tuple(choix_immediats),'incomplet':bool(choix_immediats)}
-                if group=='Bricolage' and d['gamestate']['name']=='statePlayerTurn':
-                    projections[group,label]['tuile_bricolage']=p.get('activeTinkerTokenId',0)
+                if group=='Bricolage':
+                    projections[group,label]['tuile_bricolage']=choix_bricolage if choix_bricolage is not None else p.get('activeTinkerTokenId',0)
                 if nature==4 and construit and cohabitation_possible(race,pid,construit):
                     projections[group,label]['cohabitation']=True
             results[group].append((label,cost,' → '.join(path) or 'direct'))
@@ -450,11 +527,11 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     def free(index):
         return index<len(board['usedActions']) and not board['usedActions'][index]
     def tech_choices(group,label,c=0,o=0,events=None,**options):
-        for tech,cover,tracks in technologies(d,pid)[0]:
+        for tech,cover,tracks in options_tech_construction(d,pid,options.get('construit')):
             for track in tracks:
                 target=TRACKS[track-1] if track else 'aucune progression'
                 payment=f' · recouvrir {cover} et retourner une Alliance' if cover else ''
-                add(group,f'{label} · technologie {tech} · {target}{payment}',c,o,
+                add(group,f'{label} · '+(f'technologie {tech} · {target}{payment}' if tech else 'aucune technologie disponible'),c,o,
                     events={**(events or {}),'recherche':int(bool(track))},tech=tech,cover=cover,track=track,**options)
 
     def ajouter_alliances():
@@ -504,30 +581,15 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase in ('stateSetupPlacePI','stateSetupPlaceMine'):
         kind='Institut' if race in (8,15) else 'Mine'
         for h in cells:
-            if h['planetType']==HOME[race] and not h['buildings']:
+            if h['planetType']==HOME[race] and not h['buildings'] and p['buildings'][str(9 if kind=='Institut' else 4)]:
                 add('Placement initial',f"{kind} ({h['q']}, {h['r']})",
-                    construit=h if kind=='Institut' else None,nature=9 if kind=='Institut' else None)
+                    construit=h,nature=9 if kind=='Institut' else 4)
         return results
     if phase in ('stateIncome','stateIncomeChoice'):
-        args=d['gamestate'].get('args') or []
-        inc=d.get('income',{}).get(pid)
-        if len(args)>=2 and all(isinstance(x,list) for x in args[:2]):
-            # BGA presents only the lots still awaiting a decision.
-            fins=revenus(Bols.joueur(p),args[0],args[1])
-        elif inc:
-            fins=revenus(Bols.joueur(p),inc[4],inc[5],sum(inc[6]) if len(inc)>6 else 0)
-        else:
-            fins=None
-        if fleet and race==15 and not p.get('activeTinkerTokenId'):
-            for tile in tuiles_bricolage(p,board):
-                add('Bricolage',f'Choisir la tuile {tile}',fins=fins)
-        elif fins:
-            for etat in fins: add('Revenus','Percevoir',fins=[etat])
-        else:
-            raise ValueError('Lots de puissance des revenus absents de cet export')
+        projeter_revenus(d,pid,p,board,fleet,race,add)
         return results
     if phase=='stateSetupChooseBooster':
-        for booster in board['availBoosters']: add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
+        for booster in (board['availBoosters'] if not p.get('boosterId') else ()): add('Booster initial',description_booster(int(booster),p,fleet),booster_suivant=int(booster))
         return results
     if phase=='stateGainTech':
         tech_choices('Technologie','Acquérir')
@@ -561,26 +623,21 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if phase not in ('statePlayerTurn','stateExtraMineBuild','statePlaceLost'): raise ValueError('Phase hors analyse des tours d’action')
     def actions_personnelles():
         if not p['buildings']['8'] and not p['hasUsedAcademyAction']:
-            add('Académie','Gagner 4 crédits' if race==10 else 'Gagner 1 QIC',
-                gains={'credits':4} if race==10 else {'qic':1})
+            _,gains,_,_,label=recompense_action_simple('Académie',0,p,metrics)
+            add('Académie',label,gains=gains)
         for track in pistes(d,pid):
             add('Recherche',TRACKS[track-1],k=4,track=track,events={'recherche':1})
         for tile in p['techs']:
             tid=tile['techId']
-            if tid==9 and not tile.get('isCovered') and not tile['isActionUsed']:
-                add('Action technologique','Charger 4 puissances',charge=4,tech_utilisee=tid)
-            if tid in (10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
-                reward=gains_technologie(tid,'action',metrics)
-                if 'QIC' in reward and not qic_income(p):
-                    reward['minerais']=reward.pop('QIC')
-                unites={'QIC':'qic','crédits':'credits','connaissances':'connaissance','minerais':'minerai'}
-                add('Action technologique',' + '.join(f'{v} {u}' for u,v in reward.items()),
-                    gains={unites[u]:v for u,v in reward.items()},tech_utilisee=tid)
+            if tid in (9,10,11,12) and not tile.get('isCovered') and not tile['isActionUsed']:
+                _,gains,_,charge,label=recompense_action_simple('Action technologique',tid,p,metrics)
+                add('Action technologique',label,gains=gains,charge=charge,tech_utilisee=tid)
 
     def actions_puissance():
-        for index,pw,label in [(1,3,'Gagner 2 jetons I'),(2,4,'Gagner 2 minerais'),(3,4,'Gagner 7 crédits'),(4,4,'Gagner 2 connaissances'),(5,7,'Gagner 3 connaissances')]:
+        for index in ACTIONS_PUISSANCE_DIRECTES:
             if free(index):
-                add('Puissance',label,power=pw,gains={2:{'minerai':2},3:{'credits':7},4:{'connaissance':2},5:{'connaissance':3}}.get(index),jetons_i=2 if index==1 else 0,action_partagee=index)
+                pw,gains,jetons,_,label=recompense_action_simple('Puissance',index,p,metrics)
+                add('Puissance',label,power=pw,gains=gains,jetons_i=jetons,action_partagee=index)
 
     if ouverture:
         actions_personnelles()
@@ -643,11 +700,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             label=f'{name} {xy}'
             if shared:
                 label+=' · cohabitation (mine non améliorable)'
-            if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]):
-                label+=' · +2 connaissances'
-                if fleet and len(d['players'])==3: label+=' et charger 1 puissance'
+            gains_lantides,charge_lantides=bonus_lantides(p,shared,pt,fleet,len(d['players']))
+            if gains_lantides: label+=' · +2 connaissances'+(' et charger 1 puissance' if charge_lantides else '')
             if pt==12 and not shared: label+=' · +6 PV de protoplanète'
-            pv_gleens=2 if race==4 and pt==8 else 0
             credits=(0 if asteroid or gratuite else 2)+{35:3,36:6}.get(action,0)
             acces=[]
             if qic_portee:
@@ -658,11 +713,10 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if qic>qic_portee:
                 acces.append(f"Le coût comprend {qic-qic_portee} QIC pour coloniser la planète Gaia.")
             add(mode,label,credits,ore,price,qic,pw,acces_mine=acces,formers=int(asteroid and action!=36),construit=h,
-                gains={'connaissance':2} if race==2 and pi and (shared or fleet and len(d['players'])<=2 and pt==HOME[race]) else None,
+                gains=gains_lantides,
                 planete=(h['q'],h['r']) if not shared and not gaiaformed else None,
-                pv_action=pv_gleens+6*int(pt==12 and not shared),charge=int(bool(shared) and race==2 and pi and fleet and len(d['players'])==3),
-                events={'mine':1,'mine Gaia':int(pt==8 and not shared),'étape':terra,
-                        'nouveau type':int(newtype and not shared)})
+                pv_action=pv_action_mine(race,pt,shared),charge=charge_lantides,
+                events=evenements_mine(pt,shared,terra,newtype))
     if bonus_mine:
         add('Mine bonus','Renoncer')
         return results
@@ -707,7 +761,7 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             tech_choices('Laboratoire',xy,5,3,{'laboratoire':1},construit=h)
         if b==(6 if race==12 else 5) and not pi:
             if race==18: tech_choices('Institut',xy,6,4,{'académie ou institut':1},construit=h)
-            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,tuile_alliance=7 if race==4 else None,
+            else: add('Institut',xy+(' · tuile Alliance Gleens' if race==4 else ''),6,4,tuile_alliance=GLEENS_FED_TOKEN if race==4 else None,
                       construit=h,events={'académie ou institut':1,'alliance':int(race==4)})
         if b==(5 if race==12 else 6):
             for slot in ('7','8'):
@@ -729,27 +783,22 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
             if p['research'][track]==min(p['research'][1:]):
                 add('Bescods',TRACKS[track-1],track=track,events={'recherche':1})
     if bricolage_disponible and free(45) and tink in (2,3,5,6):
-        label, charge, gains = {
-            2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
-            5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
-        }[tink]
+        label, charge, gains = RECOMPENSES_BRICOLAGE[tink]
         add('Bricolage',label,charge=charge,gains=gains)
     actions_personnelles()
     for track in pistes(d,pid):
         if 15 in types_visites and free(41):
             add('Recherche via Éclipse',TRACKS[track-1],k=2,power=3,track=track,events={'recherche':1})
     if (not fleet and free(6)) or (fleet and 15 in types_visites and free(32)):
-        base=2 if fleet else 3
+        _,cout,pv,_,events=recompense_qic_directe('Action QIC',fleet,p,metrics)
         types=metrics['types']
         origine='Éclipse' if fleet else 'plateau de recherche'
-        add('Action QIC',f'{origine} · {base} PV + 1 par type de planète colonisé ({types})',
-            q=2,events={'action QIC':1},pv_action=base+types)
+        add('Action QIC',f'{origine} · {pv-types} PV + 1 par type de planète colonisé ({types})',
+            q=cout[3],events=events,pv_action=pv)
     if 16 in types_visites and free(31):
-        standard = {int(t['techId']) for t in p['techs'] if int(t['techId']) in STANDARD}
-        standard.update(int(t.get('coveredTechId') or 0) for t in p['techs'])
-        count = len(standard & STANDARD)
-        add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({count}, couvertes incluses)',
-            q=2,events={'action QIC':1},pv_action=2+count)
+        _,cout,pv,_,events=recompense_qic_directe('Action QIC via T. F. Mars',fleet,p,metrics)
+        add('Action QIC via T. F. Mars',f'2 PV + 1 par technologie standard ({pv-2}, couvertes incluses)',
+            q=cout[3],events=events,pv_action=pv)
     def reactiver_alliance(groupe, prefixe, **paiement):
         tuiles = sorted({int(t['fedTokenId']) for t in p['fedTiles'] if t.get('fedTokenId')})
         for tuile in tuiles:
@@ -766,9 +815,9 @@ def analyze(d, projections=None, diagnostics=None, alliances_seules=False, ignor
     if twilight and free(30):
         reactiver_alliance('Alliance via Crépuscule','Crépuscule',q=3,events={'action QIC':1})
     if 17 in types_visites and free(33):
-        gain = '1 QIC' if qic_income(p) else '1 minerai (Gleens)'
-        add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=2,
-            gains={'credits':2,('qic' if qic_income(p) else 'minerai'):1})
+        _,cout,_,gains,_=recompense_qic_directe('Échange via Rébellion',fleet,p,metrics)
+        gain = '1 QIC' if 'qic' in gains else '1 minerai (Gleens)'
+        add('Échange via Rébellion',f'Gagner 2 crédits et {gain}',k=cout[2],gains=gains)
     if not fleet and free(10):
         tech_choices('Technologie QIC','Acquérir',q=4,events={'action QIC':1})
     if 17 in types_visites and free(34):

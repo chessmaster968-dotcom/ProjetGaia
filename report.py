@@ -1,6 +1,6 @@
 """Comparaison bornée au premier tour de la manche suivante, à carte adverse fixe."""
 from dataclasses import replace
-from actions import variation_revenu, ZERO
+from actions import variation_revenu, ZERO, identifiant
 from analyse import analyze
 from boosters import BOOST, BOOSTERS, points_passage
 from conversions import Reserve
@@ -159,6 +159,17 @@ def avant_passage(position,pid,coup):
     return meilleure,libelle
 
 
+def rejouer_report(position,groupe,coup):
+    """Retrouver la même décision légale avec ses effets de la nouvelle manche."""
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    identite=identifiant(groupe,coup)
+    for (famille,_),offre in offres.items():
+        if famille==groupe and identifiant(famille,offre)==identite:
+            return appliquer(position,famille,offre)
+    return None
+
+
 def comparer(position,details,notes,cibles_accessibles,budget_secondes=None):
     from time import monotonic
     debut_calcul=monotonic()
@@ -219,11 +230,10 @@ def comparer(position,details,notes,cibles_accessibles,budget_secondes=None):
         compares+=1
         anticipe,action_avant=avant_passage(tot[0],pid,coup)
         variation=variation_revenu(position,p,coup)
-        diff=coup['bonus_suivant']-coup['bonus_manche']
         for passage,(booster,apres_passage) in depart.items():
             if expire():
                 break
-            tard=appliquer(apres_passage,groupe,{**coup,'pv':coup['pv']+diff})
+            tard=rejouer_report(apres_passage,groupe,coup)
             if not tard:
                 continue
             debut=prochaine_manche(anticipe,pid,booster,ZERO)

@@ -17,6 +17,37 @@ def a_passe(p):
 def institute(p):
     return int(p['buildings']['9']) == 0
 
+# Extension p. 2/13 : les quatre tuiles de gain direct, partagées par génération et rejeu.
+RECOMPENSES_BRICOLAGE = {
+    2: ('Charger 4 puissances', 4, {}), 3: ('Gagner 1 QIC', 0, {'qic':1}),
+    5: ('Gagner 3 connaissances', 0, {'connaissance':3}), 6: ('Gagner 2 QIC', 0, {'qic':2}),
+}
+
+
+def bonus_geodens(joueur, nouveau_type):
+    """Base p. 21 : trois connaissances au premier type avec institut."""
+    return 3 if joueur['raceId']==9 and institute(joueur) and nouveau_type else 0
+
+
+def secteur_nouveau(secteur, secteurs_colonises):
+    """Extension p. 13-14 : les cases intercalaires ne sont pas des secteurs."""
+    return (0<secteur<100 or secteur>=200) and secteur not in secteurs_colonises
+
+
+def bonus_darkaniens(joueur, nouveau_secteur):
+    """Extension p. 13 : gain du premier secteur avec l'institut."""
+    return {'credits':2,'connaissance':1} if joueur['raceId']==16 and institute(joueur) and nouveau_secteur else {}
+
+
+def bonus_lantides(joueur, partage, terrain, extension, nb_joueurs):
+    """Base p.20, extension p.8 : savoir et charge de l'institut."""
+    if joueur['raceId']!=2 or not institute(joueur):
+        return {},0
+    savoir=partage or (extension and nb_joueurs<=2 and terrain==HOME[2])
+    return ({'connaissance':2} if savoir else {},
+            int(bool(partage) and extension and nb_joueurs==3))
+
+
 def tuiles_bricolage(joueur, board):
     """Extension p. 13 : choix obligatoire parmi les tuiles non retirées de cette moitié."""
     manche=board['roundNum']
@@ -93,6 +124,21 @@ def structure_power(p, h, b):
 VOISINS=((1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1))
 
 
+def offres_charge_passive(joueurs,pid,cible,cases,distance):
+    """Base p.17 : portée 2, maximum d'une structure par adversaire."""
+    offres={}
+    for case in cases:
+        if distance(cible,case)>2:
+            continue
+        for piece in case['buildings']:
+            autre=str(piece['playerId'])
+            if autre==pid or autre not in joueurs or piece['buildingId']<4:
+                continue
+            valeur=structure_power(joueurs[autre],case,piece)
+            offres[autre]=max(valeur,offres.get(autre,0))
+    return offres
+
+
 def etendre_alliance(carte,coord,pid):
     """Rattacher la nouvelle structure et les structures contiguës du même joueur."""
     q,r=coord
@@ -142,8 +188,8 @@ def federation_without_satellites(d,pid,distance):
             yield ' + '.join(f"({h['q']}, {h['r']})" for h,_ in cluster)
 
 
-def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
-    """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
+def donnees_alliance(d,pid,distance):
+    """Base p.14/20, extension p.10 : terrain et seuil partagés."""
     p = d['players'][pid]
     cells = {(h['q'], h['r']): h for row in d['map'].values() for h in row.values()}
     existing = {key for key, h in cells.items() if any(
@@ -163,9 +209,6 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
         terraforming_bonus = p['research'][1] == 5 and any(
             int(tile.get('fedTokenId') or 0) == bonus for tile in tokens)
         threshold = 7 * (len(tokens) + 1 - int(terraforming_bonus))
-    if sum(pieces.values()) < threshold:
-        return
-
     space = {key for key, h in cells.items()
              if key not in blocked and not h['planetType']
              and all(str(b['playerId']) != pid and b['buildingId'] in (1,3)
@@ -174,6 +217,251 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
         str(b['playerId']) == pid and b['buildingId'] == 1
         for h in cells.values() for b in h['buildings'])
     maximum = min(len(space), max(0, 25-satellites_poses))
+    return pieces,space,frozenset(existing) if extension_ivits else frozenset(),threshold,maximum
+
+
+def geometrie_formation_valide(d,pid,distance,lieux,satellites):
+    """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
+    La minimalité au-delà de sept composantes reste partielle.
+    """
+    pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
+    sat=frozenset(satellites)
+    lieux=frozenset(lieux)
+    structures=lieux-sat
+    if (len(sat)!=len(satellites) or len(sat)>maximum or not sat<=lieux
+            or not sat<=space or not structures or not structures<=pieces.keys()
+            or not (reseau & pieces.keys())<=structures
+            or sum(pieces[c] for c in structures)<seuil):
+        return False
+    noeuds=lieux | reseau
+    voisins=voisinage_alliances(frozenset(pieces) | noeuds)
+    # Une composante de structures contiguës ne peut être fractionnée.
+    if any((voisins[c] & pieces.keys())-structures for c in noeuds):
+        return False
+    if composante_alliance(noeuds,voisins)!=noeuds:
+        return False
+    if route_alliance_reductible(structures|reseau,sat,space,pieces.keys(),voisins):
+        return False
+    if sat and sum(pieces[c] for c in structures)>seuil:
+        planetes={(h['q'],h['r']) for row in d['map'].values() for h in row.values()
+                  if h['planetType'] and (h['q'],h['r']) in structures}
+        if groupe_alliance_reductible(noeuds,sat,reseau,pieces,seuil,planetes,voisins):
+            return False
+    return True
+
+
+def groupe_alliance_reductible(noeuds,sat,reseau,pieces,seuil,planetes,voisins):
+    """Base p.14/20 : preuve par sous-réseau connexe sans une planète ni un satellite.
+    Conserver tout le réseau Ivits. Une composante restante est fermée :
+    le seul noeud retiré avant partition est un satellite, jamais une structure.
+    La preuve est suffisante, pas exhaustive ; aucun groupe disjoint comparé.
+    """
+    for satellite in sat:
+        reste=noeuds-{satellite}
+        while reste:
+            bloc=composante_alliance(reste,voisins)
+            reste=reste-bloc
+            if (reseau<=bloc and planetes-bloc
+                    and sum(pieces[c] for c in bloc & pieces.keys())>=seuil):
+                return True
+    return False
+
+
+def composante_alliance(noeuds,voisins):
+    attente=[next(iter(noeuds))]
+    visites=set(attente)
+    while attente:
+        suivants=(voisins[attente.pop()] & noeuds)-visites
+        visites.update(suivants)
+        attente.extend(suivants)
+    return visites
+
+
+def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
+    """Base p.14/20 : refuser seulement sur preuve d'un tracé moins coûteux.
+    Même groupe de structures ; aucune comparaison de valeur stratégique.
+    """
+    if not sat:
+        return False
+    noeuds=terminaux|sat
+    if any(composante_alliance(noeuds-{s},voisins)==noeuds-{s} for s in sat):
+        return True
+    depart=composante_alliance(terminaux,voisins)
+    arrivee=terminaux-depart
+    if not arrivee:
+        return False
+    exclus=pieces-terminaux
+    interdits={(q+dq,r+dr) for q,r in exclus for dq,dr in VOISINS}
+    libres=space-interdits
+    adj=voisinage_alliances(frozenset(libres|terminaux))
+    if composante_alliance(arrivee,voisins)!=arrivee:
+        return jonction_trois_alliance(depart,arrivee,libres,voisins,adj,len(sat))
+    front=set(depart)
+    visites=set(depart)
+    for _ in range(len(sat)):
+        suivants=set().union(*(adj[c] for c in front))
+        if suivants & arrivee:
+            return True
+        front=(suivants & libres)-visites
+        if not front:
+            return False
+        visites.update(front)
+    return False
+
+
+
+def distances_jonction_alliance(groupe,libres,adj):
+    """Distance 0/1 incluant le coût de la case d'arrivée."""
+    couts=dict.fromkeys(groupe,0)
+    file=deque(groupe)
+    while file:
+        noeud=file.popleft()
+        for suivant in adj[noeud]:
+            poids=int(suivant in libres)
+            cout=couts[noeud]+poids
+            if cout<couts.get(suivant,float('inf')):
+                couts[suivant]=cout
+                (file.append if poids else file.appendleft)(suivant)
+    return couts
+
+
+def jonction_trois_alliance(depart,arrivee,libres,voisins,adj,budget):
+    """Base p.14 : trois composantes, même groupe, preuve de coût inférieur.
+    L'union de trois chemins vers un centre est connexe. Le centre libre
+    est payé une fois, non trois ; tout autre recouvrement ne fait que
+    diminuer le coût de l'union. Aucune hypothèse de recherche sélective.
+    """
+    second=composante_alliance(arrivee,voisins)
+    troisieme=arrivee-second
+    if not troisieme or composante_alliance(troisieme,voisins)!=troisieme:
+        return jonction_quatre_alliance(depart,second,troisieme,libres,voisins,adj,budget)
+    a,b,c=(distances_jonction_alliance(g,libres,adj)
+           for g in (depart,second,troisieme))
+    return any(a[x]+b[x]+c[x]-2*int(x in libres)<budget
+               for x in a.keys() & b.keys() & c.keys())
+
+
+
+def couts_paire_alliance(a,b,libres,adj):
+    """Union de deux chemins, puis propagation depuis leur jonction.
+    Les coûts sont des majorants du nombre de satellites réellement utilisés.
+    """
+    couts={x:a[x]+b[x]-int(x in libres) for x in a.keys() & b.keys()}
+    return propager_jonction_alliance(couts,libres,adj)
+
+
+def propager_jonction_alliance(couts,libres,adj):
+    """Propage des majorants de chemins depuis les jonctions connues."""
+    file=deque(couts)
+    while file:
+        noeud=file.popleft()
+        for suivant in adj[noeud]:
+            cout=couts[noeud]+int(suivant in libres)
+            if cout<couts.get(suivant,float('inf')):
+                couts[suivant]=cout
+                file.append(suivant)
+    return couts
+
+
+def jonction_quatre_alliance(depart,second,reste,libres,voisins,adj,budget):
+    """Base p.14 : quatre composantes, deux jonctions reliées.
+    Toute union des chemins témoins est connexe. Les recouvrements
+    non déduits ne font que surestimer le coût, jamais le sous-estimer.
+    """
+    if not reste:
+        return False
+    troisieme=composante_alliance(reste,voisins)
+    quatrieme=reste-troisieme
+    if not quatrieme:
+        return False
+    if composante_alliance(quatrieme,voisins)!=quatrieme:
+        return jonction_cinq_alliance(depart,second,troisieme,quatrieme,libres,voisins,adj,budget)
+    a,b,c,d=(distances_jonction_alliance(g,libres,adj)
+             for g in (depart,second,troisieme,quatrieme))
+    for gauche,droite,autre in ((b,c,d),(c,b,d),(d,b,c)):
+        paire=couts_paire_alliance(a,gauche,libres,adj)
+        if any(paire[x]+droite[x]+autre[x]-2*int(x in libres)<budget
+               for x in paire.keys() & droite.keys() & autre.keys()):
+            return True
+    return False
+
+
+def jonction_cinq_alliance(depart,second,troisieme,reste,libres,voisins,adj,budget):
+    """Base p.14 : cinq composantes, deux paires reliées à une cinquième.
+    Les majorants sont des coûts de chemins témoins ; seul un coût
+    strictement inférieur justifie le rejet. Au-delà de sept, preuve partielle.
+    """
+    quatrieme=composante_alliance(reste,voisins)
+    cinquieme=reste-quatrieme
+    if not cinquieme:
+        return False
+    if composante_alliance(cinquieme,voisins)!=cinquieme:
+        return jonction_six_sept_alliance((depart,second,troisieme,quatrieme),
+                                         cinquieme,libres,voisins,adj,budget)
+    distances=[distances_jonction_alliance(g,libres,adj)
+               for g in (depart,second,troisieme,quatrieme,cinquieme)]
+    paires={(i,j):couts_paire_alliance(distances[i],distances[j],libres,adj)
+            for i in range(5) for j in range(i+1,5)}
+    for seul in range(5):
+        a,b,c,d=(i for i in range(5) if i!=seul)
+        s=distances[seul]
+        for gauche,droite in (((a,b),(c,d)),((a,c),(b,d)),((a,d),(b,c))):
+            g,h=paires[gauche],paires[droite]
+            if any(g[x]+h[x]+s[x]-2*int(x in libres)<budget
+                   for x in g.keys() & h.keys() & s.keys()):
+                return True
+    return False
+
+
+
+def jonction_six_sept_alliance(groupes,reste,libres,voisins,adj,budget):
+    """Base p.14 : union de chemins de six/sept composantes.
+    Chaque coût est celui d'un témoin ou un majorant de son union réelle.
+    Les jonctions communes ne sont payées qu'une fois ; toute autre
+    intersection ne peut que réduire le coût réel. Pas de rejet sans preuve.
+    """
+    groupes=list(groupes)
+    while reste and len(groupes)<7:
+        g=composante_alliance(reste,voisins)
+        groupes.append(g)
+        reste=reste-g
+    if reste:
+        return False
+    tables={1<<i:distances_jonction_alliance(g,libres,adj)
+            for i,g in enumerate(groupes)}
+    complet=(1<<len(groupes))-1
+    for masque in range(1,complet+1):
+        if masque in tables:
+            continue
+        couts=couts_sous_groupes_alliance(masque,tables,libres)
+        if masque==complet:
+            return any(c<budget for c in couts.values())
+        tables[masque]=propager_jonction_alliance(couts,libres,adj)
+    return False
+
+
+def couts_sous_groupes_alliance(masque,tables,libres):
+    """Toutes les partitions binaires non ordonnées du groupe terminal."""
+    couts={}
+    ancre=masque & -masque
+    gauche=(masque-1)&masque
+    while gauche:
+        if gauche & ancre:
+            a,b=tables[gauche],tables[masque^gauche]
+            for x in a.keys() & b.keys():
+                cout=a[x]+b[x]-int(x in libres)
+                if cout<couts.get(x,float('inf')):
+                    couts[x]=cout
+        gauche=(gauche-1)&masque
+    return couts
+
+
+def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
+    """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
+    p=d['players'][pid]
+    pieces,space,reseau,threshold,maximum=donnees_alliance(d,pid,distance)
+    if sum(pieces.values())<threshold:
+        return
     flotte = bool(d['board'].get('config', {}).get('lostFleet'))
     conversions = Conversions(p, flotte)
     ivits = p['raceId'] == 8
@@ -184,7 +472,6 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
     while maximum and not conversions.possible(conversions.depart, cout(maximum)):
         maximum -= 1
 
-    reseau=frozenset(existing) if extension_ivits else frozenset()
     if cible is None:
         routes,limite=routes_alliances(tuple(sorted(pieces.items())),frozenset(space),reseau,threshold,maximum)
     else:

@@ -3,15 +3,18 @@ from dataclasses import replace
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
-from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX
-from factions import cohabitation_possible, poser_anneau, etendre_alliance, terraforming
+from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe, recompense_action_simple
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income, geometrie_formation_valide, bonus_lantides
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
-from puissance import reactions
-from objectifs import technologies, pistes
+from puissance import reactions, charge_recherche
+from objectifs import pv_sommet_gaia, compteurs, technologies, pistes, types_colonises, bonus_manche, evenements_mine, pv_action_mine, pv_declencheurs_technologies, pv_tech_gaia
 from notation import noter_planete_perdue, ordre_adverse, statut_adverse
 
 GROUPES = OPERATIONS.keys() | {'Recherche offerte'}
+# Base p. 10, 13, 14 et 16 : actions principales, même sans case commune.
+ACTIONS_PRINCIPALES = frozenset({'Explorer','Artefact','Amélioration','Laboratoire','Institut','Académie',
+                               'Passer','Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'})
 MANCHE_FINALE = 6
 BUDGET_SECONDES = 4
 MAX_PREMIERS_COUPS = 6
@@ -22,11 +25,82 @@ def stock(joueur):
     return sum(joueur['power']) + int(joueur.get('race5brainstonePos', -1) >= 0)
 
 
+def effets_passage_valides(position,pid,coup):
+    """Base p.13/16, extension p.14 : seulement les PV et le changement de booster."""
+    return (bool(coup['passe']) and not any(coup['cout'])
+            and coup['pv']==points_passage(position,pid)
+            and not any(coup.get(k) for k in ('gains','jetons_i','charge','jetons_iii',
+                'action','construction','amelioration','piste','tech','cover',
+                'tech_utilisee','tuile','artefact','anneau','vaisseau','alliance',
+                'lieux','satellites','cible','pierre_gaia','vers_gaia','offres',
+                'bonus_manche','cohabitation')))
+
+
+def exclusivite_pouvoir_faction_valide(groupe,coup):
+    """Base p.16,20-21 ; extension p.13 : une seule action de faction."""
+    if groupe not in ('Institut Ambas','Institut Ivits','Institut Firaks','Bescods',
+                      'Institut Moweyds','Bricolage'):
+        return True
+    if any(coup.get(k) for k in ('artefact','vaisseau','booster_suivant',
+                                 'tech_utilisee','pierre_gaia','vers_gaia')):
+        return False
+    if groupe in ('Institut Ambas','Institut Ivits','Institut Moweyds','Bricolage'):
+        return not coup['tuile'] and (bool(coup['construction']) or not coup['cible'])
+    return not coup['cible']
+
+
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
+    # Extension p.13 : la pose d'un anneau est exclusivement une action Moweyds.
+    if coup.get('anneau') and groupe!='Institut Moweyds':
+        return False
+    if groupe=='Passer':
+        return effets_passage_valides(position,pid,coup)
+    if coup['passe'] or not exclusivite_pouvoir_faction_valide(groupe,coup):
+        return False
+    # Base p.20 / extension p.13 : ni échange ni anneau n'améliore une autre structure.
+    if groupe in ('Institut Ambas','Institut Moweyds') and coup['construction']:
+        return False
+    # Base p.20 / extension p.13 : ces pouvoirs ne donnent aucune technologie.
+    if groupe in ('Institut Ambas','Institut Ivits','Institut Moweyds') and (coup['tech'] or coup['cover']):
+        return False
+    # Extension p. 2/13 : aucune tuile de bricolage ne donne de recherche ou de technologie.
+    if groupe=='Bricolage' and (coup['piste'] or coup['tech'] or coup['cover']):
+        return False
+    # Base p. 20 : la pose de station ne comporte ni construction ni recherche.
+    if groupe=='Institut Ivits' and (coup['construction'] or coup['piste']):
+        return False
+    # Extension p. 2/13 : l'action de gain direct est limitée à l'effet de la tuile.
+    if groupe=='Bricolage' and not coup['construction']:
+        effet=RECOMPENSES_BRICOLAGE.get(coup.get('tuile_bricolage'))
+        if (effet is None or coup['charge']!=effet[1] or coup['gains']!=effet[2]
+                or any(coup.get(k) for k in ('pv','jetons_i','jetons_iii','offres'))):
+            return False
+    # Base p.20-21 / extension p.13 : une seule action de faction.
+    if (groupe=='Bescods' and coup['construction']) or (groupe in ('Institut Ambas','Institut Moweyds') and coup['piste']):
+        return False
+    # Base p. 21 : progression de faction, sans acquisition de technologie.
+    if groupe in ('Institut Firaks','Bescods') and (coup['tech'] or coup['cover']):
+        return False
+    # Base p.20 / extension p.13 : déplacement, anneau et station sans gain immédiat.
+    if groupe in ('Institut Ambas','Institut Moweyds','Institut Ivits') and any(coup.get(champ) for champ in (
+            'pv','gains','charge','jetons_i','jetons_iii','offres')):
+        return False
+    # Base p.20-21 : échange Ambas et progression Bescods sans paiement.
+    if groupe in ('Institut Ambas','Bescods'):
+        return tuple(coup['cout'])==(0,)*7 and (groupe!='Bescods' or pv_recherche_faction_valides(position,pid,groupe,coup))
+    # Extension p. 13 : l'anneau et les tuiles de gain n'ont aucun coût.
+    if groupe=='Institut Moweyds' or (groupe=='Bricolage' and not coup['construction']):
+        return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
-        return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0])
+        return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0]) and pv_recherche_faction_valides(position,pid,groupe,coup)
+    if groupe in ('Amélioration','Comptoir via Rébellion') and not effets_comptoir_valides(position,pid,coup):
+        return False
+    # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
+    race=position['players'][pid]['raceId']
+    if not acquisition_construction_valide(position,pid,groupe,coup,race):
+        return False
     special=AMELIORATIONS_VAISSEAUX.get(groupe)
     if special is not None or action in (39,40):
         return bool(special and action==special[0]
@@ -56,11 +130,290 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
     return True
 
 
+
+def acquisition_construction_valide(position,pid,groupe,coup,race):
+    """Base p.13/21, extension p.13 : acquisition liée à la construction.
+    Ne pas rejeter une amélioration sans tuile si aucune n'est accessible ;
+    elle ne peut alors déclencher ni progression ni recouvrement.
+    """
+    if groupe=='Institut' and race!=18:
+        return effets_institut_ordinaire_valides(position,pid,coup,race)
+    acquisition=(groupe in ('Laboratoire','Laboratoire via Crépuscule','Institut')
+                 or (groupe=='Académie' and coup['construction']))
+    if not acquisition:
+        return True
+    if not coup['construction']:
+        return False
+    return offre_composite_valide(position,groupe,coup)
+
+
+def effets_comptoir_valides(position,pid,coup):
+    """Base p.13/24, extension p.13 : construction effective, seules primes dues."""
+    return (coup['construction'] and coup['construction'][1]==5
+            and not any(coup.get(k) for k in ('gains','charge','jetons_i','jetons_iii',
+                'piste','tech','cover','tech_utilisee','tuile','artefact','anneau',
+                'vaisseau','cible','booster_suivant','satellites','pierre_gaia','vers_gaia',
+                'cohabitation'))
+            and pv_construction_simple_valides(position,pid,coup,{'comptoir':1}))
+
+
+def effets_institut_ordinaire_valides(position,pid,coup,race):
+    """Base p.20 : tuile Gleens réservée, récompense immédiate, sans autre gain."""
+    tuile=GLEENS_FED_TOKEN if race==4 else None
+    return (coup['construction'] and coup['construction'][1]==9
+            and coup['tuile']==tuile and coup['gains']==ALLIANCE_RESOURCES.get(tuile,{})
+            and not any(coup.get(k) for k in ('charge','jetons_i','jetons_iii','tech','cover','piste',
+                         'tech_utilisee','artefact','anneau','vaisseau','pierre_gaia','vers_gaia',
+                         'cible','booster_suivant','satellites','cohabitation'))
+            and pv_construction_simple_valides(position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}))
+
+
+def gains_recherche_faction_valides(position,pid,coup,tuile):
+    """Base p.15/22 : vérifier les gains bruts avant plafonds et paiements."""
+    joueur=position['players'][pid]
+    piste=coup['piste']
+    accepte_qic=qic_income(joueur)
+    gains,jetons=gains_recherche_immediats(piste,joueur['research'][piste]+1,accepte_qic) if piste else ({},0)
+    for res,n in ALLIANCE_RESOURCES.get(tuile,{}).items():
+        if res=='qic' and not accepte_qic:
+            res='minerai'
+        gains[res]=gains.get(res,0)+n
+    i,iii=jetons_alliance(tuile)
+    return (coup['gains']==gains and coup['jetons_i']==jetons+i and coup['jetons_iii']==iii
+            and coup['charge']==charge_recherche(joueur,piste)
+            and not any(coup.get(k) for k in ('tech','cover','tech_utilisee','pierre_gaia','vers_gaia')))
+
+
+def recherche_directe_valide(position,pid,groupe,coup):
+    """Base p.15/22, extension p.14 : paiement et effets du palier courant."""
+    eclipse=groupe=='Recherche via Éclipse'
+    cout=(0,0,2,0,3,0,0) if eclipse else (0,0,4,0,0,0,0)
+    return (position['gamestate'].get('name')=='statePlayerTurn'
+            and (coup['action'] or 0)==(41 if eclipse else 0)
+            and tuple(coup['cout'])==cout
+            and not any(coup.get(k) for k in ('construction','amelioration','artefact',
+                    'anneau','vaisseau','alliance','passe','lieux','satellites','cible',
+                    'booster_suivant','offres','cohabitation'))
+            and coup['piste'] in pistes(position,pid)
+            and pv_recherche_faction_valides(position,pid,groupe,coup))
+
+
+def pv_recherche_faction_valides(position,pid,groupe,coup):
+    """Base p.21-24 : gains et primes de recherche ; mine Navigation distincte."""
+    piste=coup['piste']
+    if not 0<=piste<=6:
+        return False
+    sommet=bool(piste and position['players'][pid]['research'][piste]==4)
+    events={'recherche':int(bool(piste)),'comptoir':int(groupe=='Institut Firaks')}
+    action=0
+    tuile=None
+    if piste==1 and sommet:
+        tuile=int(position['board'].get('bonusFedToken') or 0)
+        if tuile not in ALLIANCE_REWARDS:
+            return False
+        events['alliance']=1
+        action=ALLIANCE_REWARDS[tuile][0]
+    elif piste==4 and sommet:
+        action=pv_sommet_gaia(compteurs(position,pid)[1])
+    if coup['tuile']!=tuile or not gains_recherche_faction_valides(position,pid,coup,tuile):
+        return False
+    return pv_construction_simple_valides(position,pid,coup,events,action)
+
+
+def effets_action_simple_valides(position,pid,groupe,coup):
+    """Base p.13/16/23/24 : récompense immédiate, sans action parasite."""
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    joueur=position['players'][pid]
+    numero=coup['action'] if groupe=='Puissance' else coup['tech_utilisee']
+    if (groupe=='Puissance' and coup['tech_utilisee']) or (groupe!='Puissance' and coup['action']):
+        return False
+    if groupe=='Académie' and coup['tech_utilisee']:
+        return False
+    attendu=recompense_action_simple(groupe,numero,joueur,{'fois':1})
+    if attendu is None:
+        return False
+    cout,gains,jetons,charge,_=attendu
+    return (tuple(coup['cout'])==(0,0,0,0,cout,0,0)
+            and coup['gains']==gains and coup['jetons_i']==jetons
+            and coup['jetons_iii']==0 and coup['charge']==charge
+            and not any(coup.get(k) for k in ('construction','amelioration','piste','tech','cover',
+                     'tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                     'satellites','cible','booster_suivant','pierre_gaia','vers_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{}))
+
+
+def effets_formation_alliance_valides(position,pid,coup):
+    """Base p.14/20/24, extension p.15 : paiement et récompense de formation.
+    La minimalité globale des tracés reste un contrôle distinct.
+    """
+    joueur=position['players'][pid]
+    tuile=coup['tuile']
+    if tuile not in ALLIANCE_REWARDS:
+        return False
+    satellites=coup['satellites']
+    n=len(satellites)
+    ivits=joueur['raceId']==8
+    cout=(0,0,0,n if ivits else 0,0,0 if ivits else n,0)
+    gains=ALLIANCE_RESOURCES.get(tuile,{}).copy()
+    if 'qic' in gains and not qic_income(joueur):
+        gains['minerai']=gains.get('minerai',0)+gains.pop('qic')
+    i,iii=jetons_alliance(tuile)
+    return (coup['alliance'] and tuple(coup['cout'])==cout
+            and geometrie_formation_valide(position,pid,distance,coup['lieux'],satellites)
+            and coup['gains']==gains and coup['jetons_i']==i and coup['jetons_iii']==iii
+            and not any(coup.get(k) for k in ('action','charge','construction','amelioration',
+                    'piste','tech','cover','tech_utilisee','artefact','anneau','vaisseau',
+                    'passe','cible','booster_suivant','pierre_gaia','vers_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{'alliance':1},ALLIANCE_REWARDS[tuile][0]))
+
+
+def effets_projet_gaia_valides(position,pid,coup):
+    """Base p.12, extension p.14 : projet sans colonisation ni récompense."""
+    return (not any(coup.get(k) for k in ('gains','charge','jetons_i','jetons_iii',
+                'construction','amelioration','piste','tech','cover','tech_utilisee',
+                'tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                'satellites','booster_suivant','pierre_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{}))
+
+
+def effets_placement_immediat_valides(position,pid,groupe,coup):
+    """Base p.22/24, extension p.15 : pose perdue ou abandon de mine bonus."""
+    if any(coup.get(k) for k in ('action','charge','jetons_i','jetons_iii',
+            'amelioration','piste','tech','cover','tech_utilisee','tuile','artefact',
+            'anneau','vaisseau','alliance','passe','satellites','cible',
+            'booster_suivant','pierre_gaia','vers_gaia','cohabitation')):
+        return False
+    if groupe=='Mine bonus':
+        return (not any(coup.get(k) for k in ('gains','lieux','offres'))
+                and pv_construction_simple_valides(position,pid,coup,{}))
+    if not coup['construction'] or coup['construction'][1]!=10:
+        return False
+    q,r=map(str,coup['construction'][0])
+    case=position['map'].get(q,{}).get(r)
+    if not case:
+        return False
+    joueur=position['players'][pid]
+    secteurs={h['tileNum'] for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])}
+    nouveau=secteur_nouveau(case['tileNum'],secteurs)
+    gains=bonus_darkaniens(joueur,nouveau)
+    if connaissance:=bonus_geodens(joueur,True):
+        gains['connaissance']=connaissance
+    events={'mine':1,'nouveau type':1,'nouveau secteur':int(nouveau)}
+    return (coup['gains']==gains
+            and pv_construction_simple_valides(position,pid,coup,events))
+
+
+def recompense_qic_directe_valide(position,pid,groupe,coup):
+    """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe=='Planète perdue' or (groupe=='Mine bonus' and not coup['construction']):
+        return effets_placement_immediat_valides(position,pid,groupe,coup)
+    if groupe in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
+        return effets_projet_gaia_valides(position,pid,coup)
+    if groupe in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'):
+        return effets_formation_alliance_valides(position,pid,coup)
+    if coup['alliance']:
+        return False
+    if groupe in ('Puissance','Action technologique') or (groupe=='Académie' and not coup['construction']):
+        return effets_action_simple_valides(position,pid,groupe,coup)
+    if groupe in ('Technologie QIC','Technologie via Rébellion','Alliance via QIC','Alliance via Crépuscule'):
+        return offre_composite_valide(position,groupe,coup)
+    if groupe not in ('Action QIC','Action QIC via T. F. Mars','Échange via Rébellion'):
+        return True
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    flotte=bool(position['board'].get('config',{}).get('lostFleet'))
+    attendu=recompense_qic_directe(groupe,flotte,position['players'][pid],compteurs(position,pid)[1])
+    if attendu is None:
+        return False
+    action,cout,pv,gains,events=attendu
+    return (coup['action']==action and tuple(coup['cout'])==cout and coup['gains']==gains
+            and not any(coup.get(k) for k in ('construction','amelioration','piste','tech','cover',
+                     'tech_utilisee','tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                     'satellites','cible','booster_suivant','pierre_gaia','vers_gaia','charge','bols',
+                     'jetons_i','jetons_iii'))
+            and pv_construction_simple_valides(position,pid,coup,events,pv))
+
+
+
+def offre_composite_valide(position,groupe,coup):
+    """Base p.13/23, extension p.9/13/15 : offre composite courante.
+    La génération contrôle l'identité, le coût, la possession de la tuile,
+    l'accès et les effets immédiats. Exclure les métriques de notation.
+    """
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    champs=('action','cout','gains','pv','bonus_manche','detail_pv','charge',
+            'jetons_i','jetons_iii','tech','cover','piste','tuile','construction',
+            'amelioration','tech_utilisee','artefact','anneau','vaisseau',
+            'alliance','passe','lieux','satellites','cible','booster_suivant',
+            'pierre_gaia','vers_gaia','offres')
+    return any(g==groupe and all(e.get(k)==coup.get(k) for k in champs)
+               for (g,_),e in offres.items())
+
+
+def pv_construction_simple_valides(position,pid,coup,events,action=0):
+    """Base p.24 : primes courantes d’une construction sans acquisition tech."""
+    manche=bonus_manche(position['board'],events)
+    active={t['techId'] for t in position['players'][pid]['techs'] if not t.get('isCovered')}
+    detail,_=pv_declencheurs_technologies(active,events,{'fois':1})
+    if manche:
+        detail['Manche']=manche
+    if action:
+        detail['Action']=action
+    return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
+            and coup['detail_pv']==detail)
+
+
+def effets_bruts_mine_valides(position,pid,coup,case,partage,events):
+    """Base p.11/20-21, extension p.8/10/13/15 : effets de faction seulement."""
+    joueur=position['players'][pid]
+    extension=bool(position['board'].get('config',{}).get('lostFleet'))
+    gains,charge=bonus_lantides(joueur,partage,case['planetType'],extension,len(position['players']))
+    gains.update(bonus_darkaniens(joueur,events['nouveau secteur']))
+    if connaissance:=bonus_geodens(joueur,events.get('nouveau type')):
+        gains['connaissance']=connaissance
+    return (coup['gains']==gains and coup['charge']==charge
+            and not any(coup.get(k) for k in ('jetons_i','jetons_iii','amelioration',
+                    'piste','tech','cover','tech_utilisee','tuile','artefact','anneau',
+                    'vaisseau','alliance','passe','satellites','booster_suivant',
+                    'pierre_gaia','vers_gaia')))
+
+
+def effets_mine_valides(position,pid,coup,case,partage,terra):
+    """Base p.24, extension p.14-15 : primes courantes de toute mine.
+    La cible, le partage et les étapes effectives ont déjà été contrôlés
+    par la transition commune des modes de construction.
+    """
+    joueur=position['players'][pid]
+    pt=case['planetType']
+    colonies=[h for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])]
+    events=evenements_mine(pt,partage,terra,pt not in types_colonises(joueur,colonies))
+    events['nouveau secteur']=int(secteur_nouveau(case['tileNum'],{h['tileNum'] for h in colonies}))
+    manche=bonus_manche(position['board'],events)
+    detail={'Manche':manche,'Action':pv_action_mine(joueur['raceId'],pt,partage)}
+    active={t['techId'] for t in joueur['techs'] if not t.get('isCovered')}
+    # Tous les déclencheurs de mine/étape utilisent l'unité « fois ».
+    declencheurs,_=pv_declencheurs_technologies(active,events,{'fois':1})
+    detail.update(declencheurs)
+    detail['Technologie 4']=pv_tech_gaia(active,events)
+    detail={k:v for k,v in detail.items() if v}
+    return (coup['pv']==sum(detail.values()) and coup['bonus_manche']==manche
+            and coup['detail_pv']==detail
+            and effets_bruts_mine_valides(position,pid,coup,case,partage,events))
+
+
 def sous_choix_valide(position,groupe,coup,indice_paiement):
     """Sous-choix immédiat : réévaluer les effets sans conversion libre."""
     phases={'Recherche offerte':('stateResearchAdv',),'Technologie':('stateGainTech',),
             'Charge passive':('stateChargePwr',),'Revenus':('stateIncome','stateIncomeChoice'),
-            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14')}
+            'Phase Gaia':('stateGaiaRace1','stateGaiaRace14'),'Bricolage':('stateIncome','stateIncomeChoice'),
+            'Placement initial':('stateSetupPlacePI','stateSetupPlaceMine'),
+            'Booster initial':('stateSetupChooseBooster',)}
     if position['gamestate'].get('name') not in phases[groupe] or indice_paiement not in (None,0):
         return False
     choix={}
@@ -121,14 +474,124 @@ def rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement
              'gamestate':{**position['gamestate'],'name':nom,'args':[]}},())
 
 
+def rejouer_choix_bricolage(position,coup,indice_paiement):
+    """Extension p.13 : choisir la tuile, sans utiliser son action de manche."""
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    selection=choisir_bricolage(joueur,position['board'],coup.get('tuile_bricolage'))
+    if selection is None or not sous_choix_valide(position,'Bricolage',coup,indice_paiement):
+        return None
+    phase=position['gamestate']
+    if coup['bols']:
+        selection=coup['bols'][0].appliquer(selection)
+        phase={**phase,'name':'stateIncomeResolved','args':[]}
+    # Sans lots exportés, choisir la tuile seule ; aucun revenu supposé.
+    return ({**position,'players':{**position['players'],pid:selection},'gamestate':phase},())
+
+
+def rejouer_installation(position,groupe,coup,indice_paiement):
+    """Base p.7/19, extension p.7-8/13 : une décision locale d'installation."""
+    if not sous_choix_valide(position,groupe,coup,indice_paiement):
+        return None
+    pid=str(position['gamestate']['active_player'])
+    joueur=position['players'][pid]
+    if groupe=='Placement initial':
+        (q,r),piece=coup['construction']
+        q,r=str(q),str(r)
+        carte=position['map']
+        case=carte[q][r]
+        if joueur['buildings'][str(piece)]<=0 or case['buildings']:
+            return None
+        stocks={**joueur['buildings'],str(piece):joueur['buildings'][str(piece)]-1}
+        apres={**joueur,'buildings':stocks}
+        pose={'playerId':int(pid),'buildingId':piece,'isPartOfFed':0}
+        suite={**position,'map':{**carte,q:{**carte[q],r:{**case,'buildings':[pose]}}}}
+    else:
+        booster=coup['booster_suivant']
+        if joueur.get('boosterId') or booster not in map(int,position['board']['availBoosters']):
+            return None
+        apres={**joueur,'boosterId':booster}
+        board=position['board']
+        suite={**position,'board':{**board,'availBoosters':[b for b in board['availBoosters'] if int(b)!=booster]}}
+    suite={**suite,'players':{**position['players'],pid:apres},
+           'gamestate':{**position['gamestate'],'name':'stateSetupResolved','args':[]}}
+    # Le revenu exporté (s'il existe) exclut le booster et doit refléter la pièce posée.
+    if groupe=='Placement initial':
+        suite=actualiser_revenu(position,suite,pid,coup)
+    return suite,()
+
+
 def rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal):
+    if groupe in ('Placement initial','Booster initial'):
+        return rejouer_installation(position,groupe,coup,indice_paiement)
     if groupe=='Charge passive':
         return rejouer_charge_passive(position,coup,indice_paiement)
+    if groupe=='Bricolage':
+        return rejouer_choix_bricolage(position,coup,indice_paiement)
     return rejouer_phase_initiale(position,groupe,coup,indice_paiement,limite_placement,journal)
 
 
-def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
-    if groupe in ('Charge passive','Revenus','Phase Gaia'):
+def offres_charge_rejeu(position,pid,coup):
+    """Une construction rejouée utilise les structures actuellement voisines."""
+    if not coup['construction']:
+        return {}
+    q,r=map(str,coup['construction'][0])
+    cases=(h for row in position['map'].values() for h in row.values())
+    return offres_charge_passive(position['players'],pid,position['map'][q][r],cases,distance)
+
+
+def gain_geodens_valide(position, pid, groupe, coup):
+    """Rejeter une offre de mine dont le gain Géodens n'est plus dû (base p. 21)."""
+    joueur=position['players'][pid]
+    construction=coup['construction']
+    if joueur['raceId']!=9 or not construction or construction[1] not in (4,10) or groupe=='Placement initial':
+        return True
+    (q,r),nature=construction
+    case=position['map'].get(str(q),{}).get(str(r))
+    if case is None:
+        return False
+    types=types_colonises(joueur,(h for row in position['map'].values() for h in row.values()
+                                  if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])))
+    type_cible=10 if nature==10 else case['planetType']
+    return coup['gains'].get('connaissance',0)==bonus_geodens(joueur,type_cible not in types)
+
+
+def gain_darkaniens_valide(position, pid, groupe, coup):
+    """V128 : valider le gain de colonisation sur l'état courant."""
+    joueur=position['players'][pid]
+    construction=coup['construction']
+    if joueur['raceId']!=16 or not construction or construction[1] not in (4,10) or groupe=='Placement initial':
+        return True
+    q,r=map(str,construction[0])
+    case=position['map'].get(q,{}).get(r)
+    if case is None:
+        return False
+    secteurs={h['tileNum'] for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])}
+    return coup['gains']==bonus_darkaniens(joueur,secteur_nouveau(case['tileNum'],secteurs))
+
+
+def effets_artefact_colonisation_valides(position, groupe, coup):
+    """Extension p.9/15 : coût et effets courants de chaque artefact.
+    Comparer aussi les acquisitions composites et les réactivations.
+    """
+    if groupe=='Explorer':
+        # Extension p.9 : seule la charge du rang courant est recalculée
+        # dans appliquer, y compris si un adversaire a exploré entre-temps.
+        pid=str(position['gamestate']['active_player'])
+        prix=7 if position['players'][pid]['raceId']==10 else 5
+        return (not any(coup.get(k) for k in ('gains','jetons_i','jetons_iii','construction',
+                    'amelioration','piste','tech','cover','tech_utilisee','tuile','artefact',
+                    'anneau','alliance','passe','lieux','satellites','cible','booster_suivant',
+                    'vers_gaia','offres'))
+                and pv_construction_simple_valides(position,pid,coup,{},-prix))
+    if groupe!='Artefact':
+        return True
+    return offre_composite_valide(position,groupe,coup)
+
+
+def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None, *, arreter_alliances=None):
+    if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
         return None
@@ -145,7 +608,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     # Les sous-choix (technologie, mine bonus, planète perdue) restent
     # possibles, mais ne permettent pas de déclencher une autre action.
     if (action in range(1,13) or action in ACTIONS_VAISSEAUX
-            or groupe in ('Explorer','Artefact')):
+            or groupe in ACTIONS_PRINCIPALES):
         if position['gamestate'].get('name')!='statePlayerTurn':
             return None
     if action in ACTIONS_QIC_BASE and fleet:
@@ -315,10 +778,9 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         if not sous_choix_valide(position,groupe,coup,indice_paiement):
             return None
         indice_paiement=0
-    if groupe=='Recherche' and (position['gamestate'].get('name')!='statePlayerTurn'
-                                or tuple(coup['cout'])!=(0,0,4,0,0,0,0)):
+    if groupe in ('Recherche','Recherche via Éclipse') and not recherche_directe_valide(position,pid,groupe,coup):
         return None
-    if not tarif_amelioration_valide(position,pid,groupe,coup):
+    if not (tarif_amelioration_valide(position,pid,groupe,coup) and gain_geodens_valide(position,pid,groupe,coup) and gain_darkaniens_valide(position,pid,groupe,coup) and effets_artefact_colonisation_valides(position,groupe,coup) and recompense_qic_directe_valide(position,pid,groupe,coup)):
         return None
     piste = coup['piste']
     sommet=bool(piste and joueur['research'][piste]==4)
@@ -438,7 +900,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         credits=(0 if asteroide or gratuite else 2)+{35:3,36:6}.get(action_attendue,0)
         attendu=(credits,minerai,int(action_attendue==37),qic,puissance,0,
                  int(asteroide and action_attendue!=36))
-        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia']:
+        if tuple(coup['cout'])!=attendu or coup['vers_gaia'] or coup['pierre_gaia'] or not effets_mine_valides(position,pid,coup,case,partage,terra):
             return None
     # Base p. 22 (Navigation 5), p. 11 (portée) : placement immédiat
     # unique, hors stock de mines, avec seulement le coût actuel de portée.
@@ -645,7 +1107,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         board['availBoosters']=disponibles
         apres.update(hasPassed=1,boosterId=suivant or 0)
     joueurs={**position['players'],pid:apres}
-    for autre,offre in coup['offres'].items():
+    for autre,offre in offres_charge_rejeu(position,pid,coup).items():
         if offre:
             voisin=joueurs[autre]
             estimation=Evaluation.position(position,autre)
@@ -669,7 +1131,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         reactions_retenues=[]
         for (famille,label),tech in choix.items():
             sous_journal={} if journal is not None else None
-            resultat=appliquer(phase,famille,tech,limite_placement,sous_journal)
+            resultat=appliquer(phase,famille,tech,limite_placement,sous_journal, arreter_alliances=arreter_alliances)
             if resultat:
                 fin,conversions=resultat
                 estimation=evaluation(fin,pid)
@@ -695,7 +1157,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
                                             'extraMineUnlimited':coup['tuile']==12}))
     for phase,options in bonus:
-        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal)
+        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal, arreter_alliances)
         if resultat is None:
             return None
         suivant,placement=resultat
@@ -725,7 +1187,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     return suivant, chemin
 
 
-def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
+def resoudre_placement(position,pid,phase,options,limite=None,journal=None,arreter_alliances=None):
     board=position['board']
     temporaire=board
     perdue=phase=='statePlaceLost'
@@ -751,7 +1213,7 @@ def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
                 return (effet['pv']+effet['pv_fin']+effet.get('correction_distance',0)
                         -effet['cout'][3],contacts)
             choix=dict(sorted(choix.items(),key=priorite_pose,reverse=True)[:limite])
-        notes=noter_planete_perdue(etat,choix)['Planète perdue']
+        notes=noter_planete_perdue(etat,choix,arreter_alliances)['Planète perdue']
         if not notes:
             return None
         label=max(notes,key=lambda nom:notes[nom]['score'])
@@ -985,6 +1447,26 @@ def meilleure_suite(candidats, menaces):
     return max(plans,key=lambda plan:plan[0]) if plans else None
 
 
+class PlacementAnticipe:
+    """Réserver du temps aux autres transitions et à la suite du plan."""
+
+    def __init__(self, expire):
+        self.expire = expire
+        self.partiel = False
+
+    def jouer(self, etat, groupe, effet, indice=None):
+        echeance = monotonic() + ANTICIPATION_BUDGET / ANTICIPATION_SUITE_MAX
+
+        def arreter_alliances():
+            if self.expire() or monotonic() >= echeance:
+                self.partiel = True
+                return True
+            return False
+
+        return appliquer(etat, groupe, effet, indice_paiement=indice,
+                         arreter_alliances=arreter_alliances)
+
+
 def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return {'coups': [], 'limite': False, 'selection': 0}
@@ -992,8 +1474,6 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     debut = monotonic()
     def expire():
         return monotonic()-debut >= ANTICIPATION_BUDGET
-
-    estimation=estimation_anticipation
 
     def options(etat, alliances=False):
         effets = {}
@@ -1011,7 +1491,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
         if statut_adverse(joueur) != 'peut jouer':
             continue
         etat = {**position, 'gamestate': {**position['gamestate'], 'active_player': autre}}
-        candidats = [(estimation(e), e) for e in options(etat).values() if eligible(e)]
+        candidats = [(estimation_anticipation(e), e) for e in options(etat).values() if eligible(e)]
         meilleur = max((v for v,e in candidats), default=0)
         for v,e in candidats:
             risque = .30 if meilleur-v<=1 else .60 if meilleur-v<=3 else .85
@@ -1022,14 +1502,16 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     # référence et de premiers coups. Réutiliser exactement le même résultat,
     # sans partager de cache entre positions distinctes ni entre analyses.
     transitions_initiales = {}
+    placement = PlacementAnticipe(expire)
+
     def appliquer_local(etat,g,l,e):
         if etat is not position:
-            return appliquer(etat,g,e)
+            return placement.jouer(etat,g,e)
         cle=(g,l)
         if cle not in transitions_initiales:
             if diagnostic is not None:
                 diagnostic['transitions_nouvelles']=diagnostic.get('transitions_nouvelles',0)+1
-            transitions_initiales[cle]=appliquer(etat,g,e)
+            transitions_initiales[cle]=placement.jouer(etat,g,e)
         elif diagnostic is not None:
             diagnostic['transitions_reutilisees']=diagnostic.get('transitions_reutilisees',0)+1
         return transitions_initiales[cle]
@@ -1037,7 +1519,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     def suites(etat, effets):
         avant = sum(valeur(etat,pid))
         resultat = []
-        tries = sorted(effets.items(), key=lambda item: -estimation(item[1]))
+        tries = sorted(effets.items(), key=lambda item: -estimation_anticipation(item[1]))
         actions = ((g,l,e) for (g,l),e in tries if eligible(e))
         for g,l,e in diversifier_plans(actions, ANTICIPATION_SUITE_MAX):
             if expire():
@@ -1101,7 +1583,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                 for indice in range(len(paiements)):
                     if expire():
                         return
-                    variante=appliquer(position,g,e,indice_paiement=indice)
+                    variante=placement.jouer(position,g,e,indice)
                     if variante is not None and not any(variante[0]==v for v in vus):
                         vus.append(variante[0])
                         yield indice,variante
@@ -1171,4 +1653,4 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                 break
             resultats[g,l]=meilleur_resultat
     coups=list(resultats.values())
-    return {'coups':coups,'limite':expire(),'selection':len(selection)}
+    return {'coups':coups,'limite':placement.partiel or expire(),'selection':len(selection)}

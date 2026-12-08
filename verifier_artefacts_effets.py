@@ -138,3 +138,77 @@ for tuile, cible in ((12,20),(13,4)):
     assert suite['map'][str(cible)]['0']['buildings'][0]['buildingId']==4
     assert (j['ore'],j['gold'],j['artifacts'],j['fedTiles']) == (0,0,[11],p['fedTiles'])
 print('Mines virtuelles, conversion Gleens, et trois effets spéciaux de réactivation vérifiés.')
+
+# V132 — extension p.15, appendice VII et base p.24, appendice VI :
+# les artefacts 1/2 déclenchent une mine mais ni terraformation, ni Gaia,
+# ni colonisation d'un secteur. Une technologie recouverte est inactive.
+for art in (1,2):
+    for tuile,bonus in ((1,0),(3,2),(7,0),(11,0),(12,3)):
+        for couverte in (0,1):
+            d,p=position(art)
+            d['board']['roundBonus'][1]=tuile
+            p['techs']=[{'techId':i,'isCovered':couverte,'isActionUsed':0}
+                        for i in (4,23,34)]
+            avant=deepcopy(d)
+            e,=options(d,art)
+            attendu=7+bonus+3*(not couverte)
+            assert e['pv']==attendu and e['bonus_manche']==bonus, (art,tuile,couverte,e['detail_pv'])
+            assert e['detail_pv'].get('Technologie 23',0)==3*(not couverte)
+            assert not e['detail_pv'].get('Technologie 4',0)
+            assert not e['detail_pv'].get('Technologie 34',0)
+            resultat=appliquer(d,'Artefact',e,indice_paiement=0)
+            assert resultat is not None
+            suite,_=resultat
+            assert suite['players'][PID]['score']-p['score']==attendu
+            assert suite['map']==d['map'] and suite['players'][PID]['buildings']==p['buildings']
+            assert d==avant
+print('V132 : 20 acquisitions virtuelles, primes de manche, technologies actives/recouvertes et immutabilite.',flush=True)
+
+# V133 — une offre d'artefact de mine doit elle aussi suivre la technologie
+# réellement active et la tuile de la manche courante.
+for art in (1,2):
+    d,p=position(art)
+    d['board']['roundBonus'][1]=3
+    d['board']['roundBonus'][2]=1
+    p['techs']=[{'techId':23,'isCovered':0,'isActionUsed':0}]
+    e,=options(d,art)
+    assert e['pv']==12
+    for motif in ('manche','recouvrement','deux'):
+        courant=deepcopy(d)
+        if motif in ('manche','deux'):
+            courant['board']['roundNum']=2
+        if motif in ('recouvrement','deux'):
+            courant['players'][PID]['techs'][0]['isCovered']=1
+        fraiche,=options(courant,art)
+        attendu=7+2*int(motif=='recouvrement')+3*int(motif=='manche')
+        assert fraiche['pv']==attendu
+        avant=deepcopy(courant)
+        assert appliquer(courant,'Artefact',fraiche,indice_paiement=0) is not None
+        assert appliquer(courant,'Artefact',e,indice_paiement=0) is None
+        assert courant==avant
+print('V133 : six offres d artefacts perimees refusees, six offres actualisees legales.',flush=True)
+
+
+# V146 — extension p.9/15-16 : effets actuels, coût de six jetons et
+# absence d'effets parasites pour les onze autres artefacts.
+refus=[]
+for art in range(3,14):
+    d,p=position(art)
+    e,=options(d,art)
+    avant=deepcopy(d)
+    assert appliquer(d,'Artefact',e,indice_paiement=0) is not None
+    variantes={
+        'pv':{**e,'pv':e['pv']+1},
+        'gains':{**e,'gains':{**e['gains'],'credits':e['gains'].get('credits',0)+1}},
+        'cout':{**e,'cout':(0,0,0,0,0,5,0)},
+        'charge':{**e,'charge':e['charge']+1},
+        'jetons_i':{**e,'jetons_i':e['jetons_i']+1},
+        'jetons_iii':{**e,'jetons_iii':e['jetons_iii']+1},
+        'detail':{**e,'detail_pv':{**e['detail_pv'],'Action':e['pv']+1}},
+    }
+    for motif,faux in variantes.items():
+        if appliquer(d,'Artefact',faux,indice_paiement=0) is not None:
+            refus.append((art,motif))
+        assert d==avant
+print('V146 : 11 transitions nominales ; acceptations illicites :',refus,flush=True)
+assert not refus,refus

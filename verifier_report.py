@@ -15,6 +15,33 @@ d['income']={pid:[0,0,0,0,[],[],[],0]}
 d['board'].update(availBoosters=[13],roundNum=2,roundBonus=[0,1,3,2,4,5,6])
 d['board']['lostFleet']['ships']=[]
 original=deepcopy(d)
+
+# V143 : la prime de manche, sa ventilation et les effets doivent être
+# ceux de la nouvelle manche ; une offre ancienne modifiée en PV seuls est invalide.
+from actions import identifiant
+from report import rejouer_report
+from sequences import appliquer
+effets_avant={}
+analyze(d,effets_avant,ignorer_alliances=True)
+nouvelle=prochaine_manche(d,pid,13,ZERO)
+copie_nouvelle=deepcopy(nouvelle)
+effets_apres={}
+analyze(nouvelle,effets_apres,ignorer_alliances=True)
+comparaisons=0
+for (g,l),e in effets_avant.items():
+    if g!='Recherche' or e['bonus_suivant']<=e['bonus_manche']:
+        continue
+    actuel,=[offre for (famille,_),offre in effets_apres.items()
+             if famille==g and identifiant(g,offre)==identifiant(g,e)]
+    assert actuel['bonus_manche']==e['bonus_suivant']
+    ancien={**e,'pv':e['pv']+e['bonus_suivant']-e['bonus_manche']}
+    assert appliquer(nouvelle,g,ancien) is None
+    attendu=appliquer(nouvelle,g,actuel)
+    assert attendu is not None
+    assert rejouer_report(nouvelle,g,e)==attendu
+    comparaisons+=1
+assert comparaisons==6 and nouvelle==copie_nouvelle and d==original
+print('V143 : six progressions reportées, offres périmées rejetées, effets courants et immutabilité.')
 _,notes=noter(d,[])
 passage=next(iter(notes['Passer'].values()))
 assert any(n.get('report',{}).get('ecart')==2 for n in notes['Recherche'].values())

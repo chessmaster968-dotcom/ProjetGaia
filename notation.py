@@ -70,13 +70,17 @@ def preparer_academie(position, details):
     return resultat
 
 
-def noter_planete_perdue(position, details):
+def noter_planete_perdue(position, details, arreter_alliances=None):
     from sequences import appliquer
     from evaluation import evaluation
     from objectifs import objectifs_fin
 
     pid = str(position['gamestate']['active_player'])
     def meilleure_alliance(etat, valeur):
+        if arreter_alliances is not None and arreter_alliances():
+            return 0, None
+        # Hypothèse d'un prochain tour normal, pas d'une alliance durant le placement.
+        etat = {**etat,'gamestate':{**etat['gamestate'],'name':'statePlayerTurn'}}
         choix = {}
         analyze(etat, choix, alliances_seules=True)
         gain, suite = 0, None

@@ -16,6 +16,7 @@ lab = next(h for h in cases if h['planetType'] == 1 and not h['buildings'])
 lab['buildings'].append({'playerId':pid, 'buildingId':6, 'isPartOfFed':0})
 d['board']['availBoosters'] = list(range(1, 15))
 d['gamestate']['name'] = 'stateSetupChooseBooster'
+p['boosterId']=0  # État de choix initial, et non le booster du témoin de tour.
 choix = analyze(d)['Booster initial']
 assert len(choix) == 14 and all('revenu :' in label for label,_,_ in choix)
 d['gamestate']['name'] = 'statePlayerTurn'
@@ -273,3 +274,334 @@ for race,numero,action,famille in [
         assert source==avant
 print('Gleens et Géants : deux transitions et dix rejets de préconditions de faction.')
 print('10 actions personnelles : transitions, consommation, 60 rejets hors phase et immutabilité.')
+
+# V77 : choix obligatoire de la tuile au début de la manche (extension p.13),
+# distinct de l'action de l'institut et sans perdre un ordre légal de revenu.
+from sequences import appliquer
+from puissance import Bols, revenus
+for phase in ('stateIncome','stateIncomeChoice'):
+    etat=deepcopy(initial)
+    etat['gamestate'].update(name=phase,args=[[1],[1]])
+    joueur=etat['players'][jbr]
+    joueur.update(power=[0,0,1,0],race5brainstonePos=-1,hasUsedPiAction=0)
+    avant=deepcopy(etat)
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    offres=[e for (g,l),e in effets.items() if g=='Bricolage']
+    attendus={(t,b) for t in (1,2,3) for b in revenus(Bols.joueur(joueur),[1],[1])}
+    assert offres and all(e['action'] is None and e.get('tuile_bricolage') in (1,2,3)
+                          and len(e['bols'])==1 for e in offres), 'V77 identité choix bricolage'
+    assert {(e['tuile_bricolage'],e['bols'][0]) for e in offres}==attendus
+    from actions import identifiant
+    assert len({identifiant('Bricolage',e) for e in offres})==len(attendus), 'V77 identifiants bricolage confondus'
+    for e in offres:
+        resultat=appliquer(etat,'Bricolage',e)
+        assert resultat is not None, 'V77 choix bricolage non rejouable'
+        suite,_=resultat
+        apres=suite['players'][jbr]
+        assert apres['activeTinkerTokenId']==e['tuile_bricolage']
+        assert e['tuile_bricolage'] not in apres['remainingTinkerTokens']
+        assert Bols.joueur(apres)==e['bols'][0]
+        assert not apres['hasUsedPiAction'] and suite['board']==etat['board']
+        assert appliquer(suite,'Bricolage',e) is None
+        assert appliquer(etat,'Bricolage',{**e,'tuile_bricolage':6}) is None
+        assert etat==avant
+print('V77 : choix bricolage, ordres des revenus, consommation, refus et immutabilité.')
+
+# Sans données de revenus, aucune perception inventée ; choix seul et unique.
+etat=deepcopy(initial)
+etat.pop('income',None)
+etat['gamestate'].update(name='stateIncomeChoice',args=[])
+avant=deepcopy(etat)
+effets={}
+analyze(etat,effets,ignorer_alliances=True)
+offres=[e for (g,l),e in effets.items() if g=='Bricolage']
+assert len(offres)==3 and all(not e['bols'] for e in offres)
+e=offres[0]
+suite,_=appliquer(etat,'Bricolage',e)
+assert suite['players'][jbr]['activeTinkerTokenId']==e['tuile_bricolage']
+assert suite['players'][jbr]['power']==etat['players'][jbr]['power']
+assert suite['gamestate']==etat['gamestate']
+assert appliquer(suite,'Bricolage',e) is None and etat==avant
+print('V77 : choix seul si lots de revenus absents.')
+
+# V78 témoin : choix initial de booster, sans passage ni revenu immédiat (base p.7).
+setup=json.loads(Path(__file__).with_name('coup61.json').read_text())
+acteur=setup['gamestate']['active_player']
+setup['players'][acteur].update(boosterId=0,hasPassed=0)
+setup['board']['availBoosters']=[1,2,3]
+setup['gamestate'].update(name='stateSetupChooseBooster',args=[])
+offres={}
+analyze(setup,offres,ignorer_alliances=True)
+avant=deepcopy(setup)
+e=next(e for (g,_),e in offres.items() if g=='Booster initial')
+res=appliquer(setup,'Booster initial',e)
+assert res is not None, 'V78 booster initial non rejouable'
+suite,_=res
+assert suite['players'][acteur]['boosterId']==e['booster_suivant']
+assert e['booster_suivant'] not in suite['board']['availBoosters']
+assert suite['players'][acteur]['score']==setup['players'][acteur]['score']
+assert setup==avant
+
+# V78 complément : choix disponible, aucune perception avant le revenu.
+for e in offres.values():
+    avant=deepcopy(setup)
+    suite,_=appliquer(setup,'Booster initial',e)
+    j=suite['players'][acteur]; p=setup['players'][acteur]
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','power','score','hasPassed'))
+    assert suite.get('passOrder')==setup.get('passOrder') and suite.get('income')==setup.get('income')
+    assert appliquer(suite,'Booster initial',e) is None
+    assert appliquer(setup,'Booster initial',{**e,'booster_suivant':14}) is None
+    assert setup==avant
+    occupe=deepcopy(setup); occupe['players'][acteur]['boosterId']=2
+    assert not analyze(occupe).get('Booster initial') and appliquer(occupe,'Booster initial',e) is None
+print('V78 : boosters initiaux, stock, consommation, absence de revenu et immutabilité.')
+
+
+# V106 : base p. 16, actions 8/9. Passer termine le tour et n'est
+# pas un effet cumulable avec une progression principale.
+acceptes_v106=[]
+for manche_v106 in (3,6):
+    etat_v106=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v106=str(etat_v106['gamestate']['active_player'])
+    joueur_v106=etat_v106['players'][pid_v106]
+    etat_v106['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v106['board'].update(roundNum=manche_v106,availBoosters=[3,9,13])
+    joueur_v106.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                       gold=20,ore=10,knowledge=8,qic=8)
+    offres_v106={}
+    analyze(etat_v106,offres_v106,ignorer_alliances=True)
+    passer_v106=next(e for (g,_),e in offres_v106.items() if g=='Passer')
+    recherche_v106=next(e for (g,_),e in offres_v106.items() if g=='Recherche' and e['piste']==6)
+    avant_v106=deepcopy(etat_v106)
+    nominal_pass=appliquer(etat_v106,'Passer',passer_v106,indice_paiement=0)
+    nominal_rech=appliquer(etat_v106,'Recherche',recherche_v106,indice_paiement=0)
+    assert nominal_pass is not None and nominal_pass[0]['players'][pid_v106]['hasPassed'],manche_v106
+    assert nominal_rech is not None and not nominal_rech[0]['players'][pid_v106]['hasPassed'],manche_v106
+    assert nominal_rech[0]['players'][pid_v106]['research'][6]==1
+    falsifications_v106=(
+        ('Recherche',{**recherche_v106,'passe':True,'booster_suivant':passer_v106['booster_suivant']},'cumul recherche/passage'),
+        ('Passer',{**passer_v106,'passe':False},'passage absent'),
+        ('Passer',{**passer_v106,'piste':6},'recherche gratuite pendant passage'),
+    )
+    for groupe_v106,faux_v106,nom_v106 in falsifications_v106:
+        resultat_v106=appliquer(etat_v106,groupe_v106,faux_v106,indice_paiement=0)
+        if resultat_v106 is not None:
+            apres_v106=resultat_v106[0]['players'][pid_v106]
+            if nom_v106=='passage absent':
+                assert not apres_v106['hasPassed']
+            else:
+                assert apres_v106['hasPassed'] and apres_v106['research'][6]==1
+            acceptes_v106.append((manche_v106,nom_v106))
+        assert etat_v106==avant_v106
+assert not acceptes_v106,('V106 passage et progression non exclusifs',acceptes_v106)
+print('V106 : quatre transitions nominales, six refus passage/recherche, immutabilite.')
+
+# V108 : base p. 16, actions 8/9 ; extension p. 14, appendice III.
+# Les gains de passage sont des PV, pas des ressources gratuites ni une charge.
+acceptes_v108=[]
+for manche_v108 in (3,6):
+    etat_v108=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v108=str(etat_v108['gamestate']['active_player'])
+    j_v108=etat_v108['players'][pid_v108]
+    etat_v108['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v108['board'].update(roundNum=manche_v108,availBoosters=[3,9,13])
+    j_v108.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v108={}
+    analyze(etat_v108,effets_v108,ignorer_alliances=True)
+    passer_v108=next(e for (g,_),e in effets_v108.items() if g=='Passer')
+    avant_v108=deepcopy(etat_v108)
+    nominal_v108=appliquer(etat_v108,'Passer',passer_v108,indice_paiement=0)
+    assert nominal_v108 is not None
+    apres_v108=nominal_v108[0]['players'][pid_v108]
+    assert apres_v108['hasPassed'] and apres_v108['ore']==6 and apres_v108['power']==j_v108['power']
+    for nom_v108,modif_v108 in (
+        ('minerai gratuit',{'gains':{'minerai':2}}),
+        ('nouveau jeton gratuit',{'jetons_i':1}),
+        ('charge gratuite',{'charge':1}),
+    ):
+        res_v108=appliquer(etat_v108,'Passer',{**passer_v108,**modif_v108},indice_paiement=0)
+        if res_v108 is not None:
+            apres_v108=res_v108[0]['players'][pid_v108]
+            assert apres_v108['hasPassed']
+            if nom_v108=='minerai gratuit':
+                assert apres_v108['ore']==8
+            else:
+                assert apres_v108['power']!=j_v108['power']
+            acceptes_v108.append((manche_v108,nom_v108))
+        assert etat_v108==avant_v108
+assert not acceptes_v108,('V108 gains indus pendant passage',acceptes_v108)
+print('V108 : deux passages nominaux, six refus de gains indus, immutabilite.')
+
+# V110 : le passage est gratuit et exclusif (base p.16, actions 6-9).
+# Le paiement d'une autre action, son jeton et sa construction ne sont pas
+# des conversions libres. Les gains de puissance du passage sont nuls.
+acceptes_v110=[]
+for manche_v110 in (3,6):
+    etat_v110=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v110=str(etat_v110['gamestate']['active_player'])
+    j_v110=etat_v110['players'][pid_v110]
+    etat_v110['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v110['board'].update(roundNum=manche_v110,availBoosters=[3,9,13])
+    etat_v110['board']['usedActions'][1]=0
+    j_v110.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,techs=[],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v110={}
+    analyze(etat_v110,effets_v110,ignorer_alliances=True)
+    passer_v110=next(e for (g,_),e in effets_v110.items() if g=='Passer')
+    mine_v110=next(h for row in etat_v110['map'].values() for h in row.values()
+                   if any(str(b['playerId'])==pid_v110 and b['buildingId']==4 for b in h['buildings']))
+    avant_v110=deepcopy(etat_v110)
+    nominal_v110=appliquer(etat_v110,'Passer',passer_v110,indice_paiement=0)
+    assert nominal_v110 is not None
+    apres_v110=nominal_v110[0]['players'][pid_v110]
+    assert apres_v110['hasPassed'] and apres_v110['gold']==10 and apres_v110['power']==j_v110['power']
+    for nom_v110,modif_v110 in (
+        ('jeton gratuit bol III',{'jetons_iii':1}),
+        ('paiement indû',{'cout':(1,0,0,0,0,0,0)}),
+        ('consommation case commune',{'action':1}),
+        ('amélioration gratuite',{'construction':((mine_v110['q'],mine_v110['r']),5)}),
+    ):
+        res_v110=appliquer(etat_v110,'Passer',{**passer_v110,**modif_v110},indice_paiement=0)
+        if res_v110 is not None:
+            etat_apres_v110=res_v110[0]
+            apres_v110=etat_apres_v110['players'][pid_v110]
+            assert apres_v110['hasPassed']
+            if nom_v110=='jeton gratuit bol III':
+                assert apres_v110['power'][3]==j_v110['power'][3]+1
+            elif nom_v110=='paiement indû':
+                assert apres_v110['gold']==9
+            elif nom_v110=='consommation case commune':
+                assert etat_apres_v110['board']['usedActions'][1]==int(pid_v110)
+            else:
+                h=etat_apres_v110['map'][str(mine_v110['q'])][str(mine_v110['r'])]
+                assert any(str(b['playerId'])==pid_v110 and b['buildingId']==5 for b in h['buildings'])
+            acceptes_v110.append((manche_v110,nom_v110))
+        assert etat_v110==avant_v110
+assert not acceptes_v110,('V110 effets illégaux lors du passage',acceptes_v110)
+print('V110 : deux passages nominaux, huit refus de cumul, immutabilite.')
+
+# V112 : base p.16, actions 7/8. Seuls les PV du booster rendu et
+# des technologies de passage sont dus. Une technologie d'action ne
+# peut pas etre consommee en passant.
+acceptes_v112=[]
+for manche_v112 in (3,6):
+    etat_v112=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    pid_v112=str(etat_v112['gamestate']['active_player'])
+    j_v112=etat_v112['players'][pid_v112]
+    etat_v112['gamestate'].update(name='statePlayerTurn',args=[])
+    etat_v112['board'].update(roundNum=manche_v112,availBoosters=[3,9,13])
+    j_v112.update(raceId=1,boosterId=7,hasPassed=0,research=[0]*7,
+                  techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+                  gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+    effets_v112={}
+    analyze(etat_v112,effets_v112,ignorer_alliances=True)
+    passer_v112=next(e for (g,_),e in effets_v112.items() if g=='Passer')
+    avant_v112=deepcopy(etat_v112)
+    pv_v112=2*sum(b['buildingId']==5 and str(b['playerId'])==pid_v112
+                  for row in etat_v112['map'].values() for h in row.values()
+                  for b in h['buildings'])
+    assert passer_v112['pv']==pv_v112
+    nominal_v112=appliquer(etat_v112,'Passer',passer_v112,indice_paiement=0)
+    assert nominal_v112 is not None
+    apres_v112=nominal_v112[0]['players'][pid_v112]
+    assert apres_v112['hasPassed'] and apres_v112['score']==j_v112['score']+pv_v112
+    assert apres_v112['techs']==j_v112['techs']
+    for nom_v112,modif_v112 in (
+        ('PV gratuits',{'pv':pv_v112+7}),
+        ('PV dus supprimes',{'pv':pv_v112-1}),
+        ('action technologique consommee',{'tech_utilisee':9}),
+    ):
+        res_v112=appliquer(etat_v112,'Passer',{**passer_v112,**modif_v112},indice_paiement=0)
+        if res_v112 is not None:
+            apres_v112=res_v112[0]['players'][pid_v112]
+            assert apres_v112['hasPassed']
+            if 'pv' in modif_v112:
+                assert apres_v112['score']==j_v112['score']+modif_v112['pv']
+            else:
+                assert apres_v112['techs'][0]['isActionUsed']
+            acceptes_v112.append((manche_v112,nom_v112))
+        assert etat_v112==avant_v112
+assert not acceptes_v112,('V112 PV ou action technologique lors du passage',acceptes_v112)
+print('V112 : deux passages nominaux, six refus de PV/action technologique, immutabilite.')
+
+# V117 : fin de manche, base p.10, 16 et 17 (phases III / IV).
+# Isoler les marqueurs de nettoyage du calcul stratégique et des choix Gaia.
+from plans import nouvelle_manche
+def verifier_nettoyage_manche():
+    depart=json.loads(Path(__file__).with_name('coup61.json').read_text())
+    ordre=list(reversed(list(depart['players'])))
+    depart['board']['roundNum']=5
+    depart['board']['usedActions']=[1]*len(depart['board']['usedActions'])
+    depart['passOrder']=[int(j) for j in ordre]
+    depart['income']={j:[0,0,0,0,[],[],[],0] for j in ordre}
+    for j,boost in zip(ordre,(3,9,13)):
+        p=depart['players'][j]
+        p.update(hasPassed=1,hasUsedAcademyAction=1,hasUsedPiAction=1,
+                 boosterId=boost,power=[0,0,0,0],
+                 techs=[{'techId':9,'isActionUsed':1,'isCovered':0,'coveredTechId':0}])
+    avant=deepcopy(depart)
+    futur=nouvelle_manche(depart,ordre)
+    assert futur is not None
+    assert futur['board']['roundNum']==6
+    assert futur['board']['usedActions']==[0]*len(depart['board']['usedActions'])
+    assert futur['passOrder']==[] and futur['playerorder']==ordre
+    assert futur['gamestate']['active_player']==ordre[0]
+    for j in ordre:
+        p=futur['players'][j]
+        assert not any(p[k] for k in ('hasPassed','hasUsedAcademyAction','hasUsedPiAction'))
+        assert p['techs']==[{'techId':9,'isActionUsed':0,'isCovered':0,'coveredTechId':0}]
+    assert depart==avant
+    assert nouvelle_manche(futur,ordre) is None
+    assert futur['board']['roundNum']==6
+    print('V117 : nettoyage 46 cases, 3 joueurs, initiative transmise et absence de manche 7.')
+verifier_nettoyage_manche()
+
+# V161 : base p. 13,16 et extension p.14 : passer n'acquiert aucune
+# technologie, ne retourne pas de tuile Alliance et ne déclenche pas de mine bonus.
+def verifier_v161():
+    erreurs=[]
+    n=0
+    for extension in (False,True):
+        for manche in (3,6):
+            d=json.loads(Path(__file__).with_name('coup61.json').read_text())
+            pid=str(d['gamestate']['active_player'])
+            p=d['players'][pid]
+            d['gamestate'].update(name='statePlayerTurn',args=[])
+            d['board']['config']['lostFleet']=extension
+            d['board'].update(roundNum=manche,availBoosters=[3,9,13],
+                              techs=[1,2,3,6,7,8,4,5,9])
+            d['board']['advTechs'][0]=13
+            p.update(raceId=1,boosterId=7,hasPassed=0,research=[0,4,0,0,0,0,0],
+                     techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+                     fedTiles=[{'fedTokenId':4,'isGreen':1}],
+                     gold=10,ore=6,knowledge=4,qic=4,power=[0,2,2,0])
+            offres={}
+            analyze(d,offres,ignorer_alliances=True)
+            avant=deepcopy(d)
+            passages=[e for (g,l),e in offres.items() if g=='Passer']
+            assert len(passages)==(3 if manche!=6 else 1)
+            for e in passages:
+                fin=appliquer(d,'Passer',e,indice_paiement=0)
+                assert fin is not None
+                j=fin[0]['players'][pid]
+                assert j['hasPassed'] and j['techs']==p['techs'] and j['fedTiles']==p['fedTiles']
+                assert j['score']==p['score']+e['pv'] and d==avant
+                n+=1
+                for nom,modif in (
+                    ('technologie standard',{'tech':1}),
+                    ('technologie avancee',{'tech':13,'cover':9}),
+                    ('retournement sans technologie',{'cover':9}),
+                    ('tuile Alliance parasite',{'tuile':4}),
+                    ('transfert vers Gaia',{'vers_gaia':True}),
+                    ('cible parasite',{'cible':(0,0)}),
+                    ('vaisseau parasite',{'vaisseau':15}),
+                    ('prime de manche parasite',{'bonus_manche':99}),
+                ):
+                    if appliquer(d,'Passer',{**e,**modif},indice_paiement=0) is not None:
+                        erreurs.append((extension,manche,e['booster_suivant'],nom))
+                    assert d==avant
+    print('V161 :',n,'passages nominaux ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+verifier_v161()

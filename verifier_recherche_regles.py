@@ -265,3 +265,226 @@ for extension in (False,True):
     assert appliquer(suite,'Recherche offerte',e) is None
     assert d==avant
 print('V72 : recherche offerte gratuite, renoncement, phase, péremption, consommation unique.')
+
+
+# V142 : base p.15/20/22/24, extension p.14 : paiement et récompenses
+# des progressions ordinaires et de l'Éclipse, avec conversion Gleens.
+erreurs_v142=[]
+nominales_v142=0
+paliers_v142=((1,1),(1,4),(1,5),(2,1),(2,3),(2,5),
+              (3,1),(3,3),(3,5),(4,2),(4,5),(5,5),(6,3),(6,5))
+for groupe in ('Recherche','Recherche via Éclipse'):
+    for piste,niveau in paliers_v142:
+        d,p=position()
+        d['board']['roundBonus'][2]=3
+        p.update(knowledge=8,power=[0,0,0,6],fedTiles=[{'fedTokenId':4,'isGreen':1}])
+        if groupe=='Recherche via Éclipse':
+            d['board']['config']['lostFleet']=True
+            d['board']['usedActions'][41]=0
+            next(s for s in d['board']['lostFleet']['ships'] if s['type']==15)['playerIds']=[int(PID)]
+        p['research'][piste]=niveau-1
+        e,=choix(d,piste,groupe)
+        avant=deepcopy(d)
+        suite=appliquer(d,groupe,e,indice_paiement=0)
+        assert suite is not None and suite[0]['players'][PID]['research'][piste]==niveau,(groupe,piste,niveau)
+        nominales_v142+=1
+        variantes=[('gains',{**e['gains'],'credits':e['gains'].get('credits',0)+1}),
+                   ('jetons_i',e['jetons_i']+1),('jetons_iii',e['jetons_iii']+1),
+                   ('charge',e['charge']+1),('pv',e['pv']+100),
+                   ('bonus_manche',e['bonus_manche']+1),
+                   ('detail_pv',{**e['detail_pv'],'Falsification':100}),
+                   ('tuile',5 if e['tuile']!=5 else 4),('piste',0)]
+        if groupe=='Recherche via Éclipse':
+            variantes.append(('cout',(0,0,0,0,0,0,0)))
+        for champ,valeur in variantes:
+            if appliquer(d,groupe,{**e,champ:valeur},indice_paiement=0) is not None:
+                erreurs_v142.append((groupe,piste,niveau,champ))
+        assert d==avant
+    for academie in (0,1):
+        for piste in (2,3):
+            d,p=position()
+            p.update(raceId=4,knowledge=8,power=[0,0,0,6])
+            p['buildings']['8']=academie
+            if groupe=='Recherche via Éclipse':
+                d['board']['config']['lostFleet']=True
+                d['board']['usedActions'][41]=0
+                next(s for s in d['board']['lostFleet']['ships'] if s['type']==15)['playerIds']=[int(PID)]
+            e,=choix(d,piste,groupe)
+            assert e['gains']==({'minerai':1} if academie else {'qic':1})
+            avant=deepcopy(d)
+            suite=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite is not None,(groupe,piste,academie)
+            nominales_v142+=1
+            if appliquer(d,groupe,{**e,'gains':{'qic' if academie else 'minerai':1}},indice_paiement=0) is not None:
+                erreurs_v142.append((groupe,piste,'Gleens',academie))
+            assert d==avant
+assert not erreurs_v142, ('V142 progressions perimees/falsifiees',len(erreurs_v142),erreurs_v142)
+print(f'V142 : {nominales_v142} progressions nominales, 274 refus attendus, immutabilite.',flush=True)
+
+
+# V159 : Navigation 5 (base p.22,24) ; mine bonus (extension p.15).
+# Les gains de la pose sont ceux d'une colonisation, pas d'une autre action.
+def verifier_v159():
+    erreurs=[]
+    n=0
+    for extension,race,prime,tech,attendu in (
+            (False,1,3,23,5),(True,1,12,23,6),(True,9,3,23,5),
+            (True,16,11,23,6),(True,16,3,0,2)):
+        d,p=position()
+        d['board']['config']['lostFleet']=extension
+        d['board']['roundBonus']=list(d['board']['roundBonus'])
+        d['board']['roundBonus'][2]=prime
+        p.update(raceId=race,qic=4,knowledge=4)
+        p['research'][2]=5
+        p['buildings']['9']=0
+        p['techs']=[{'techId':tech,'isCovered':0,'isActionUsed':0}] if tech else []
+        d['map']['3']['0']['tileNum']=2
+        d['gamestate'].update(name='statePlaceLost',args=[])
+        offres={}
+        analyze(d,offres,ignorer_alliances=True)
+        e,= [e for (g,l),e in offres.items() if g=='Planète perdue' and e['construction'][0]==(3,0)]
+        avant=deepcopy(d)
+        assert e['pv']==attendu,(race,prime,e['detail_pv'])
+        gains={9:{'connaissance':3},16:{'credits':2,'connaissance':1}}.get(race,{})
+        assert e['gains']==gains,(race,e['gains'])
+        fin=appliquer(d,'Planète perdue',e,indice_paiement=0)
+        assert fin is not None and fin[0]['map']['3']['0']['planetType']==10
+        assert fin[0]['players'][PID]['score']==p['score']+attendu
+        assert fin[0]['players'][PID]['buildings']['4']==p['buildings']['4']
+        n+=1
+        for champ,val in [('pv',attendu+1),('detail_pv',{'Action':attendu}),('bonus_manche',99),
+                           ('gains',{**gains,'minerai':2}),('charge',1),('jetons_i',1),
+                           ('jetons_iii',1),('piste',3)]:
+            copie=deepcopy(e); copie[champ]=val
+            if appliquer(d,'Planète perdue',copie,indice_paiement=0) is not None:
+                erreurs.append((race,prime,champ))
+            assert d==avant
+    for steps,unlimited in ((2,False),(0,True),(3,False)):
+        d,p=position()
+        d['board']['config']['lostFleet']=True
+        d['board']['lostFleet'].update(extraMineFree=1,extraMineSteps=steps,
+                                      extraMineDist=0,extraMineUnlimited=unlimited)
+        d['gamestate'].update(name='stateExtraMineBuild',args=[])
+        offres={}
+        analyze(d,offres,ignorer_alliances=True)
+        e,=[e for (g,l),e in offres.items() if g=='Mine bonus' and l.startswith('Renoncer')]
+        avant=deepcopy(d)
+        fin=appliquer(d,'Mine bonus',e,indice_paiement=0)
+        assert fin is not None and fin[0]['map']==d['map'] and fin[0]['players'][PID]['score']==p['score']
+        assert fin[0]['gamestate']['name']=='stateConvert'
+        assert 'extraMineFree' not in fin[0]['board']['lostFleet']
+        n+=1
+        for champ,val in [('pv',1),('detail_pv',{'Action':1}),('bonus_manche',1),
+                           ('gains',{'credits':1}),('charge',1),('jetons_i',1),
+                           ('jetons_iii',1),('piste',3)]:
+            copie=deepcopy(e); copie[champ]=val
+            if appliquer(d,'Mine bonus',copie,indice_paiement=0) is not None:
+                erreurs.append(('renoncer',steps,champ))
+            assert d==avant
+    print('V159 :',n,'transitions nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+
+verifier_v159()
+
+
+# V163 — base p.13/15/23, extension p.13 : comparer deux identités
+# réellement retournées (ordre de paiement historique du moteur).
+# Cet oracle borné ne justifie aucune suppression de variante.
+def verifier_v163_retournements():
+    def offres(d):
+        o={}
+        analyze(d,o,ignorer_alliances=True)
+        return o
+
+    def normaliser(d):
+        d=deepcopy(d)
+        j=d['players'][PID]
+        tuiles=j.pop('fedTiles')
+        j['fedTiles']=(sorted(t['fedTokenId'] for t in tuiles),
+                       sum(bool(t['isGreen']) for t in tuiles))
+        return d
+
+    n=0
+    for extension in (False,True):
+        d,p=position()
+        d['board']['config']['lostFleet']=extension
+        p.update(knowledge=12,qic=8,gold=10,ore=6,boosterId=0,
+                 fedTiles=[{'fedTokenId':5,'isGreen':1},
+                           {'fedTokenId':6,'isGreen':1},
+                           {'fedTokenId':1,'isGreen':0}])
+        p['research'][3]=4
+        p['research'][6]=4
+        groupe='Alliance via Crépuscule' if extension else 'Alliance via QIC'
+        d['board']['usedActions'][30 if extension else 7]=0
+        if extension:
+            next(s for s in d['board']['lostFleet']['ships'] if s['type']==18)['playerIds']=[int(PID)]
+        inverse=deepcopy(d)
+        inverse['players'][PID]['fedTiles'][:2]=list(reversed(p['fedTiles'][:2]))
+        avant=deepcopy(d); avant_inverse=deepcopy(inverse)
+        e,=choix(d,3)
+        f,=choix(inverse,3)
+        assert e==f
+        a=appliquer(d,'Recherche',e,indice_paiement=0)[0]
+        b=appliquer(inverse,'Recherche',f,indice_paiement=0)[0]
+        assert [t['fedTokenId'] for t in a['players'][PID]['fedTiles'] if t['isGreen']]==[6]
+        assert [t['fedTokenId'] for t in b['players'][PID]['fedTiles'] if t['isGreen']]==[5]
+        assert normaliser(a)==normaliser(b)
+        oa,ob=offres(a),offres(b)
+        assert oa==ob,('offres apres paiement',extension,oa.keys()^ob.keys())
+        reactivations=[cle for cle in oa if cle[0]==groupe]
+        assert {oa[cle]['tuile'] for cle in reactivations}=={1,5,6}
+        suites=reactivations+[cle for cle in oa if cle[0]=='Recherche' and oa[cle]['piste']==6]
+        assert len(suites)==4
+        for cle in suites:
+            g,_=cle
+            sa=appliquer(a,g,oa[cle],indice_paiement=0)
+            sb=appliquer(b,g,ob[cle],indice_paiement=0)
+            assert sa is not None and sb is not None,cle
+            assert normaliser(sa[0])==normaliser(sb[0]),cle
+            assert sa[1]==sb[1]
+            n+=1
+        assert d==avant and inverse==avant_inverse
+    print('V163 retournements :',n,'suites appariées, identités distinctes préservées',flush=True)
+verifier_v163_retournements()
+
+
+# V165 : base p.15-16 et extension p.14. Une progression payée ne
+# confère pas d'artefact, même si le joueur dispose d'un accès au Crépuscule.
+def verifier_v165():
+    erreurs=[]
+    n=0
+    for groupe in ('Recherche','Recherche via Éclipse'):
+        for piste,niveau in ((1,1),(2,3),(3,5),(4,2),(5,5),(6,3)):
+            d,p=position()
+            d['board']['config']['lostFleet']=True
+            p.update(knowledge=8,power=[0,0,0,6],qic=8,
+                     fedTiles=[{'fedTokenId':4,'isGreen':1}])
+            d['board']['usedActions'][41]=0
+            for type_vaisseau in (15,18):
+                navire=next(s for s in d['board']['lostFleet']['ships'] if s['type']==type_vaisseau)
+                navire['playerIds']=[int(PID)]
+                if type_vaisseau==18:
+                    navire['availArtifacts']=[12,13]
+            p['research'][piste]=niveau-1
+            e,=choix(d,piste,groupe)
+            avant=deepcopy(d)
+            fin=appliquer(d,groupe,e,indice_paiement=0)
+            assert fin is not None and fin[0]['players'][PID]['research'][piste]==niveau
+            assert fin[0]['players'][PID]['artifacts']==[]
+            n+=1
+            for champ,val in [('artefact',12),('artefact',13),('vaisseau',18),
+                              ('booster_suivant',3),('amelioration',True),
+                              ('cible',(3,0)),('lieux',((3,0),)),
+                              ('satellites',((3,0),)),('cohabitation',True)]:
+                copie=deepcopy(e)
+                copie[champ]=val
+                suite=appliquer(d,groupe,copie,indice_paiement=0)
+                if suite is not None:
+                    erreurs.append((groupe,piste,niveau,champ,val))
+                    if champ=='artefact':
+                        assert val in suite[0]['players'][PID]['artifacts']
+                assert d==avant
+    print('V165 :',n,'progressions nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+
+verifier_v165()

@@ -20,6 +20,7 @@ def phase(d,name):
 for race in range(1,19):
     d,p=position(race)
     assert 'Passer' in analyze(d),race
+    p['buildings']['9']=1  # Le témoin de tour avait déjà construit son institut.
     setup=phase(d,'stateSetupPlaceMine')['Placement initial']
     assert all(label.startswith('Institut' if race in (8,15) else 'Mine') for label,*_ in setup)
     assert terraforming(p,HOME[race])==0 if race<=14 else True
@@ -617,3 +618,1257 @@ for race in (1,14):
             d=suite
         assert d['players']['1']['power'][0]==0
 print('V76 : Terraniens, retour Gaia, deux acquisitions Itars et immutabilité.')
+
+# V78 témoin : choix individuel d'installation, distinct du tour normal (base p.7, extension p.7-8).
+for race,phase_setup,piece in [(1,'stateSetupPlaceMine',4),(8,'stateSetupPlacePI',9),(15,'stateSetupPlacePI',9)]:
+    d,p=position(race)
+    p['buildings'][str(piece)]=max(1,p['buildings'][str(piece)])
+    p['hasPassed']=0
+    d['gamestate'].update(name=phase_setup,args=[])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    avant=deepcopy(d)
+    choix=[e for (g,_),e in offres.items() if g=='Placement initial']
+    assert choix, ('V78 choix initial absent',race)
+    assert all(e['construction'] is not None for e in choix), ('V78 cible initiale absente',race)
+    e=choix[0]
+    assert appliquer(d,'Placement initial',e) is not None, ('V78 placement initial non rejouable',race)
+    assert d==avant
+
+# V78 complément : 18 factions, pose individuelle gratuite et consommation unique.
+for race in range(1,19):
+    d,p=position(race)
+    piece=9 if race in (8,15) else 4
+    p['buildings'][str(piece)]=1 if piece==9 else 8
+    phase_setup='stateSetupPlacePI' if piece==9 else 'stateSetupPlaceMine'
+    d['gamestate'].update(name=phase_setup,args=[])
+    d['map']={'0':{'0':{'q':0,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[]}},
+              '1':{'0':{'q':1,'r':0,'planetType':1 if HOME[race]!=1 else 2,'tileNum':1,'buildings':[]}},
+              '2':{'0':{'q':2,'r':0,'planetType':HOME[race],'tileNum':1,'buildings':[
+                  {'playerId':2,'buildingId':4,'isPartOfFed':0}]}}}
+    d['income']={'1':[0,0,0,0,[],[],[],0]}
+    avant=deepcopy(d)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e,=offres.values()
+    assert e['construction']==((0,0),piece) and not any(e['cout']) and not e['offres']
+    suite,trace=appliquer(d,'Placement initial',e)
+    assert suite['map']['0']['0']['buildings']==[{'playerId':1,'buildingId':piece,'isPartOfFed':0}]
+    j=suite['players']['1']
+    assert j['buildings'][str(piece)]==p['buildings'][str(piece)]-1
+    assert all(j[k]==p[k] for k in ('gold','ore','knowledge','qic','score','power','techs','research'))
+    assert suite['players']['2']==d['players']['2'] and suite['board']==d['board']
+    assert suite['income']['1'][1]==int(piece==4)
+    assert appliquer(suite,'Placement initial',e) is None
+    for faux in ({**e,'cout':(1,0,0,0,0,0,0)},{**e,'construction':((1,0),piece)},{**e,'construction':((2,0),piece)}):
+        assert appliquer(d,'Placement initial',faux) is None
+    assert d==avant
+    p['buildings'][str(piece)]=0
+    assert not analyze(d).get('Placement initial') and appliquer(d,'Placement initial',e) is None
+print('V78 : 18 poses individuelles, stocks, revenus, gratuité, refus et immutabilité.')
+
+
+# V80 — base p. 10, 13, 14 et 16 : un tour normal est requis.
+# Réutiliser des offres nominales sur un état dont seule la phase change.
+phases_hors_tour=('stateChargePwr','stateGainTech','stateResearchAdv',
+                  'stateIncomeChoice','stateGaiaRace1','stateExtraMineBuild',
+                  'statePlaceLost','stateConvert')
+acceptes=[]
+def verifier_phase_principale(etat,groupe,offre):
+    avant=deepcopy(etat)
+    assert appliquer(etat,groupe,offre) is not None, ('V80 offre nominale',groupe)
+    assert etat==avant
+    for phase in phases_hors_tour:
+        autre={**etat,'gamestate':{**etat['gamestate'],'name':phase}}
+        copie=deepcopy(autre)
+        if appliquer(autre,groupe,offre) is not None:
+            acceptes.append((groupe,phase))
+        assert autre==copie, ('V80 mutation',groupe,phase)
+
+def carte_v80(batiments):
+    return {str(q):{'0':dict(q=q,r=0,tileNum=1,planetType=int(bool(b)),
+                buildings=[dict(playerId=1,buildingId=b,isPartOfFed=0)] if b else [])}
+            for q,b in enumerate(batiments)}
+
+etat,j=position(1)
+j.update(gold=30,ore=15,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+         research=[0]*7,buildings={'4':7,'5':3,'6':2,'7':1,'8':1,'9':1})
+etat['map']=carte_v80([4,5,6])
+etat['board']['lostFleet']['ships']=[]
+choix={}
+analyze(etat,choix,ignorer_alliances=True)
+for groupe in ('Amélioration','Laboratoire','Institut','Académie','Passer'):
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet']
+           and e['tech']!=40 and (g=='Passer' or e['construction']))
+    verifier_phase_principale(etat,groupe,e)
+
+j.update(power=[0,14,0,0],buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+etat['board']['availFedTokens']=[0,0,1,0,0,0,0]
+for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
+                         ('Alliance avec satellites',[9,7,0,4])]:
+    etat['map']=carte_v80(batiments)
+    choix={}
+    analyze(etat,choix,alliances_seules=True)
+    e=next(e for (g,_),e in choix.items() if g==groupe and not e['incomplet'])
+    verifier_phase_principale(etat,groupe,e)
+# Ivits : une extension d'alliance constitue également une action principale.
+j.update(raceId=8,qic=1,fedTiles=[{'fedTokenId':1,'isGreen':0}],
+         buildings={'4':8,'5':2,'6':3,'7':0,'8':0,'9':0})
+etat['map']=carte_v80([9,7,8,5,5,3])
+etat['map']['5']['0']['planetType']=0
+for colonne in etat['map'].values():
+    for piece in colonne['0']['buildings']:
+        piece['isPartOfFed']=1
+choix={}
+analyze(etat,choix,alliances_seules=True)
+e=next(e for (g,_),e in choix.items() if g=='Agrandir l’alliance Ivits' and not e['incomplet'])
+verifier_phase_principale(etat,'Agrandir l’alliance Ivits',e)
+assert not acceptes, ('V80 actions principales hors tour acceptées',acceptes)
+print('V80 : 8 actions principales nominales, 64 refus hors tour, immutabilité.')
+
+# V81 : pouvoirs gratuits des Ambas et Bescods (base, appendice I p. 20-21).
+# Les offres sont générées avec un tarif nul et ne doivent pas être payantes
+# lorsqu'elles sont rejouées sur un état qui dispose des ressources.
+erreurs_v81=[]
+for race,g in ((6,'Institut Ambas'),(12,'Bescods')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in offres.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(d,g,offre) is not None,g
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(d,g,{**offre,'cout':tuple(cout)}) is not None:
+            erreurs_v81.append((g,i))
+        assert d==avant,g
+assert not erreurs_v81,('V81 coûts illicites',erreurs_v81)
+print('V81 : deux transitions gratuites, huit rejets de coût et immutabilité.')
+
+# V82 : extension p.13, anneau et actions de gain de bricolage sans coût.
+indus=[]
+for race,g,tuile in [(17,'Institut Moweyds',0)]+[(15,'Bricolage',t) for t in (2,3,5,6)]:
+    etat,j=position(race)
+    j.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=10,ore=6,knowledge=4,qic=4,power=[4,4,0,0])
+    j['buildings']['9']=0
+    etat['board']['config']['lostFleet']=True
+    etat['board']['roundNum']=2 if tuile<=3 else 4
+    choix={}
+    analyze(etat,choix,ignorer_alliances=True)
+    offre=next(e for (famille,_),e in choix.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert tuple(offre['cout'])==(0,)*7 and appliquer(etat,g,offre) is not None,(g,tuile)
+    for i in range(4):
+        cout=[0]*7
+        cout[i]=1
+        if appliquer(etat,g,{**offre,'cout':tuple(cout)}) is not None:
+            indus.append((g,tuile,i))
+        assert etat==avant,(g,tuile,i)
+assert not indus,('V82 coûts indus',indus)
+print('V82 : cinq pouvoirs gratuits, vingt refus de coûts et immutabilité.')
+
+
+# V84 : échange Ambas (base p.20) et anneau Moweyds (extension p.13).
+# Les effets sur la carte ne sont ni une construction ni une récompense immédiate.
+falsifications = []
+for race, famille in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
+    etat,j = position(race)
+    etat['board']['config']['lostFleet']=True
+    j.update(gold=15,ore=6,knowledge=4,qic=4,power=[0,5,0,0],hasUsedPiAction=0)
+    offres = {}
+    analyze(etat,offres,ignorer_alliances=True)
+    offre = next(e for (g,_),e in offres.items() if g==famille and not e['incomplet'])
+    avant=deepcopy(etat)
+    suite,trace=appliquer(etat,famille,offre,indice_paiement=0)
+    assert not trace
+    assert suite['players']['1']['score']==j['score']
+    assert suite['players']['1']['power']==j['power']
+    assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
+    for champ, valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
+                          ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+        if appliquer(etat,famille,{**offre,champ:valeur},indice_paiement=0) is not None:
+            falsifications.append((famille,champ))
+        assert etat==avant
+assert not falsifications, ('V84 effets illicites', falsifications)
+print('V84 : deux pouvoirs sans gain direct, douze effets falsifiés rejetés, immutabilité.')
+
+
+# V86 : une station Ivits n'est pas une structure (base p.20).
+# Elle peut coûter des QIC de portée, mais ne déclenche pas de charge adverse.
+etat,j=position(8)
+etat['board']['config']['lostFleet']=True
+j.update(gold=15,ore=6,knowledge=4,qic=4,power=[0,5,0,0],techs=[],hasUsedPiAction=0)
+j['research'][2]=0
+offres={}
+analyze(etat,offres,ignorer_alliances=True)
+offre=next(e for (g,_),e in offres.items() if g=='Institut Ivits'
+           and e['cout']==(0,0,0,1,0,0,0) and not e['incomplet'])
+avant=deepcopy(etat)
+assert not offre['pv'] and not offre['gains'] and not offre['offres']
+suite,trace=appliquer(etat,'Institut Ivits',offre,indice_paiement=0)
+assert suite['players']['1']['qic']==j['qic']-1 and not trace
+assert suite['players']['1']['score']==j['score']
+assert suite['players']['1']['power']==j['power']
+assert all(suite['players'][k]==etat['players'][k] for k in etat['players'] if k!='1')
+indus_v86=[]
+for champ,valeur in (('pv',7),('gains',{'credits':4}),('charge',2),
+                     ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+    if appliquer(etat,'Institut Ivits',{**offre,champ:valeur},indice_paiement=0) is not None:
+        indus_v86.append(champ)
+    assert etat==avant
+assert not indus_v86,('V86 effets illicites station Ivits',indus_v86)
+print('V86 : station avec portée payante, six effets illicites refusés, immutabilité.')
+
+# V88 — base p. 21 : avancer en recherche n'est pas gagner une technologie.
+from objectifs import technologies
+for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+    d,p=position(race)
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8)
+    d['board']['config']['lostFleet']=True
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    tuiles=technologies(d,'1')[0]
+    offre,tuile=next((e,t) for (g,_),e in offres.items() if g==groupe and e['piste'] and not e['incomplet']
+                     for t,c,tracks in tuiles if c is None and e['piste'] in tracks and t!=40)
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players']['1']['techs']==[]
+    assert nominal[0]['players']['1']['research'][offre['piste']]==1
+    assert appliquer(d,groupe,{**offre,'tech':tuile},indice_paiement=0) is None, ('V88 technologie non autorisée',groupe,tuile)
+    assert d==avant
+print('V88 : deux progressions de faction sans acquisition de technologie, immutabilité.')
+
+# V90 — base p. 21 : Bescods, une progression sans construction ;
+# base p. 20 / extension p. 13 : échange et anneau sans progression scientifique.
+erreurs_v90=[]
+for race,groupe in ((12,'Bescods'),(6,'Institut Ambas'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8)
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None, ('V90 offre nominale',groupe)
+    if race==12:
+        mine=next(h for row in d['map'].values() for h in row.values()
+                  if h['planetType']!=10 and any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        modifie={**offre,'construction':((mine['q'],mine['r']),5)}
+    else:
+        modifie={**offre,'piste':1}
+    if appliquer(d,groupe,modifie,indice_paiement=0) is not None:
+        erreurs_v90.append(groupe)
+    assert d==avant,groupe
+assert not erreurs_v90,('V90 cumul interdit accepté',erreurs_v90)
+print('V90 : trois actions nominales, refus des cumuls interdits, immutabilité.')
+
+# V92 — extension p. 2/13 : une action de tuile de bricolage octroie uniquement
+# la récompense imprimée, sans gain ou charge supplémentaire.
+indus_v92=[]
+for tuile,charge,gains in ((2,4,{}),(3,0,{'qic':1}),(5,0,{'connaissance':3}),(6,0,{'qic':2})):
+    etat,j=position(15)
+    etat['board']['config']['lostFleet']=True
+    etat['board']['roundNum']=2 if tuile<=3 else 4
+    j.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=10,ore=6,knowledge=4,qic=4,power=[4,4,0,0])
+    j['buildings']['9']=0
+    offres={}
+    analyze(etat,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g=='Bricolage' and not e['incomplet'])
+    avant=deepcopy(etat)
+    assert offre['charge']==charge and offre['gains']==gains
+    suite,trace=appliquer(etat,'Bricolage',offre,indice_paiement=0)
+    assert not trace and suite['players']['1']['score']==j['score']
+    assert suite['players']['1']['qic']==j['qic']+gains.get('qic',0)
+    assert suite['players']['1']['knowledge']==j['knowledge']+gains.get('connaissance',0)
+    assert suite['players']['1']['power']==offre['bols'][0].appliquer(j)['power'] if charge else suite['players']['1']['power']==j['power']
+    for champ,valeur in (('charge',charge+1),('gains',{**gains,'credits':1}),('pv',7),
+                         ('jetons_i',1),('jetons_iii',1),('offres',{'2':3})):
+        if appliquer(etat,'Bricolage',{**offre,champ:valeur},indice_paiement=0) is not None:
+            indus_v92.append((tuile,champ))
+        assert etat==avant
+assert not indus_v92,('V92 effets de bricolage indus',indus_v92)
+print('V92 : quatre récompenses nominales de bricolage, 24 effets indus refusés, immutabilité.')
+
+# V94 — base p. 20 : une station spatiale est une action personnelle distincte.
+d,p=position(8)
+p['buildings']['9']=0
+p['buildings']['5']=max(1,p['buildings']['5'])
+p.update(hasUsedPiAction=0,hasPassed=0,research=[0,0,1,0,0,0,0],qic=8)
+d['gamestate'].update(name='statePlayerTurn',args=[])
+offres={}
+analyze(d,offres,ignorer_alliances=True)
+station=next(e for (g,_),e in offres.items() if g=='Institut Ivits')
+avant=deepcopy(d)
+nominal=appliquer(d,'Institut Ivits',station)
+assert nominal is not None and nominal[0]['players']['1']['research']==p['research']
+mine=next(h for row in d['map'].values() for h in row.values()
+          if h['planetType']!=10 and any(str(b['playerId'])=='1' and b['buildingId']==4 for b in h['buildings']))
+variantes={'recherche':{**station,'piste':1},
+           'construction':{**station,'construction':((mine['q'],mine['r']),5)}}
+acceptes=[nom for nom,coup in variantes.items() if appliquer(d,'Institut Ivits',coup) is not None]
+assert d==avant
+assert not acceptes, ('V94 station Ivits avec action supplémentaire',acceptes)
+print('V94 : station Ivits nominale, deux cumuls refusés et immutabilité.')
+
+
+# V96, extension p. 2 et 13 : une tuile de bricolage ne fournit
+# jamais de progression de recherche ni de technologie.
+from objectifs import technologies
+acceptes=[]
+for tuile in range(1,7):
+    d,p=position(15)
+    p.update(activeTinkerTokenId=tuile,hasUsedPiAction=0,gold=20,ore=10,knowledge=8,qic=8,power=[4,4,0,0])
+    d['board']['roundNum']=2 if tuile<=3 else 4
+    p['remainingTinkerTokens']=[t for t in range(1,7) if t!=tuile]
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Bricolage' and not e['incomplet'])
+    avant=deepcopy(d)
+    assert appliquer(d,'Bricolage',e) is not None,tuile
+    piste=next(i for i in range(1,7) if p['research'][i]<4)
+    t,c,tracks=next((t,c,tracks) for t,c,tracks in technologies(d,'1')[0] if not c and tracks)
+    mutations={'recherche':{'piste':piste},
+               'technologie':{'tech':t,'cover':c,'piste':next(iter(tracks))}}
+    for nom,modif in mutations.items():
+        if appliquer(d,'Bricolage',{**e,**modif}) is not None:
+            acceptes.append((tuile,nom))
+        assert d==avant,tuile
+assert not acceptes, ('V96 bricolage, effets cumules acceptes',acceptes)
+print('V96 : six offres nominales, douze cumuls recherche/technologie refuses, immutabilite.')
+
+# V98 — base p.20 / extension p.13 : les trois actions personnelles
+# n'autorisent aucune acquisition de technologie, même sans recherche.
+from objectifs import technologies
+acceptes_v98=[]
+for race,groupe in ((6,'Institut Ambas'),(8,'Institut Ivits'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,gold=20,ore=10,knowledge=8,qic=8)
+    p['buildings']['9']=0
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None and nominal[0]['players']['1']['techs']==[],groupe
+    tech=next(t for t,c,tracks in technologies(d,'1')[0] if not c and 0 in tracks and t!=40)
+    resultat=appliquer(d,groupe,{**offre,'tech':tech,'cover':None,'piste':0},indice_paiement=0)
+    if resultat is not None:
+        assert any(t['techId']==tech for t in resultat[0]['players']['1']['techs']),groupe
+        acceptes_v98.append(groupe)
+    assert d==avant,groupe
+assert not acceptes_v98,('V98 acquisitions indues sans recherche',acceptes_v98)
+print('V98 : trois actions nominales, trois acquisitions indues refusées, immutabilité.')
+
+
+# V104 — base p.20 / extension p.13 : l'échange et l'anneau
+# ne sont pas une amélioration gratuite sur un autre hexagone.
+acceptes_v104=[]
+for race,groupe in ((6,'Institut Ambas'),(17,'Institut Moweyds')):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',args=[])
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,gold=20,ore=10,knowledge=8,qic=8)
+    p['buildings']['9']=0
+    p['buildings']['6']=max(1,p['buildings']['6'])
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                  if h['planetType']!=10 and any(str(b['playerId'])=='1' and b['buildingId']==5 for b in h['buildings']))
+    coord=(comptoir['q'],comptoir['r'])
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    offre=next(e for (g,_),e in offres.items() if g==groupe and not e['incomplet']
+               and e.get('anneau')!=coord and coord not in e['lieux'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,groupe,offre,indice_paiement=0)
+    assert nominal is not None,('V104 action nominale',groupe)
+    assert nominal[0]['players']['1']['buildings']==p['buildings']
+    modifie={**offre,'construction':(coord,6)}
+    resultat=appliquer(d,groupe,modifie,indice_paiement=0)
+    if resultat is not None:
+        case=resultat[0]['map'][str(coord[0])][str(coord[1])]
+        assert any(str(b['playerId'])=='1' and b['buildingId']==6 for b in case['buildings']),groupe
+        acceptes_v104.append(groupe)
+    assert d==avant,groupe
+assert not acceptes_v104,('V104 ameliorations gratuites cumulees',acceptes_v104)
+print('V104 : deux pouvoirs nominaux, deux ameliorations gratuites refusees, immutabilite.')
+
+# V114 : extension p.13, Moweyds ; base p.16, action 7.
+# Un anneau ne peut être greffé sur une recherche ou un passage,
+# même si le joueur dispose de son pouvoir, ni par une autre faction.
+acceptes_v114=[]
+for race_v114 in (1,17):
+    d_v114,p_v114=position(race_v114)
+    d_v114['gamestate'].update(name='statePlayerTurn',args=[])
+    d_v114['board'].update(roundNum=3,availBoosters=[3,9,13])
+    p_v114.update(hasPassed=0,hasUsedPiAction=0,boosterId=7,knowledge=15)
+    p_v114['buildings']['9']=0
+    cible_v114=next(h for row in d_v114['map'].values() for h in row.values()
+                    if h['planetType'] and any(str(b['playerId'])=='1' and b['buildingId']>=4
+                       and not b.get('hasRing') for b in h['buildings']))
+    xy_v114=(cible_v114['q'],cible_v114['r'])
+    effets_v114={}
+    analyze(d_v114,effets_v114,ignorer_alliances=True)
+    avant_v114=deepcopy(d_v114)
+    for groupe_v114 in ('Passer','Recherche'):
+        e_v114=next(e for (g,_),e in effets_v114.items() if g==groupe_v114)
+        assert not e_v114['anneau']
+        assert appliquer(d_v114,groupe_v114,e_v114,indice_paiement=0) is not None, (race_v114,groupe_v114,'nominal')
+        res_v114=appliquer(d_v114,groupe_v114,{**e_v114,'anneau':xy_v114},indice_paiement=0)
+        if res_v114 is not None:
+            case_v114=res_v114[0]['map'][str(xy_v114[0])][str(xy_v114[1])]
+            assert any(b.get('hasRing') for b in case_v114['buildings'] if str(b['playerId'])=='1')
+            acceptes_v114.append((race_v114,groupe_v114))
+        assert d_v114==avant_v114
+assert not acceptes_v114, ('V114 anneaux hors action Moweyds',acceptes_v114)
+print('V114 : quatre actions nominales, quatre refus de pose parasite, immutabilite.')
+
+
+# V121 : diagnostic de l'assertion historique verifier_transitions.py:72.
+# Base p.10,21 : le choix Itars est facultatif, répétable pour 4 jetons.
+# Séparer les transitions légales de la sélection heuristique de report.py.
+from report import resoudre_gaia
+from evaluation import evaluation
+
+historique=deepcopy(sample)
+pid_h=str(historique['gamestate']['active_player'])
+joueur_h=historique['players'][pid_h]
+joueur_h.update(raceId=14,power=[8,0,0,0],knowledge=0,gold=0,qic=0,ore=0,
+                 techs=[],score=0,research=[0,3,3,3,3,3,3])
+joueur_h['buildings']['9']=0
+avant_h=deepcopy(historique)
+importe=deepcopy(historique)
+importe['gamestate'].update(name='stateGaiaRace14',args=[])
+for restant in (8,4):
+    choix={}
+    analyze(importe,choix,ignorer_alliances=True)
+    avant=deepcopy(importe)
+    fin_offre=next(e for (g,_),e in choix.items() if g=='Phase Gaia' and not e['tech'])
+    fin,_=appliquer(importe,'Phase Gaia',fin_offre)
+    assert fin['players'][pid_h]['power'][0]==0
+    assert fin['players'][pid_h]['power'][1]==importe['players'][pid_h]['power'][1]+restant
+    achats=[e for (g,_),e in choix.items() if g=='Phase Gaia' and e['tech'] and not e['incomplet']]
+    valides=[]
+    for e in achats:
+        resultat=appliquer(importe,'Phase Gaia',e)
+        if resultat is None:
+            continue
+        suite,_=resultat
+        assert suite['players'][pid_h]['power'][0]==restant-4
+        assert len(suite['players'][pid_h]['techs'])==len(importe['players'][pid_h]['techs'])+1
+        valides.append(suite)
+    assert valides, ('V121 aucune technologie légale',restant)
+    assert importe==avant
+    print('V121 Itars',restant,'jetons :',len(achats),'offres,',len(valides),'rejeux légaux ; arrêt facultatif légal.',flush=True)
+    # Comparer la même convention que report.py : rendre les jetons non dépensés.
+    from dataclasses import replace
+    from puissance import Bols
+    def valeur_retour(etat):
+        j=etat['players'][pid_h]
+        b=Bols.joueur(j)
+        rendu=replace(b,gaia=0,i=b.i+b.gaia).appliquer(j)
+        return evaluation({**etat,'players':{**etat['players'],pid_h:rendu}},pid_h)
+    stop=evaluation(fin,pid_h)
+    meilleur=max(valeur_retour(s) for s in valides)
+    print('V121 valeur',restant,'jetons : arrêt=',round(stop,6),
+          'meilleur achat=',round(meilleur,6),'delta=',round(meilleur-stop,6),flush=True)
+    importe=max(valides,key=valeur_retour)
+assert len(importe['players'][pid_h]['techs'])==2
+assert importe['players'][pid_h]['power'][0]==0
+assert historique==avant_h
+projection=resoudre_gaia(historique,pid_h)
+print('V121 report historique :',len(projection['players'][pid_h]['techs']),
+      'technologies retenues, power=',projection['players'][pid_h]['power'],
+      'note=',evaluation(projection,pid_h),' ; deux acquisitions manuelles légales.',
+      flush=True)
+assert historique==avant_h
+
+# V125 : base p. 21, institut des Géodens : +3 connaissances uniquement
+# au premier type colonisé, pas pour un type déjà acquis avant l'institut.
+d,p=position(9)
+d['board']['config']['lostFleet']=True
+d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+p.update(gold=30,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,0])
+p['buildings']['9']=0
+p['buildings']['4']=5
+p['research'][1]=3
+d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':1,'buildings':pieces}}
+          for x,pt,pieces in ((0,3,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                              (1,2,[]),(2,2,[]),(3,3,[]))}
+def mine_v125(etat,x):
+    effets={}
+    analyze(etat,effets,ignorer_alliances=True)
+    return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                and e['construction']==((x,0),4))
+avant=deepcopy(d)
+premiere=mine_v125(d,1)
+assert premiere['gains'].get('connaissance',0)==3
+assert mine_v125(d,3)['gains'].get('connaissance',0)==0
+ancienne=mine_v125(d,2)
+assert ancienne['gains'].get('connaissance',0)==3
+# Le coût de portée pourrait changer : rendre la portée suffisante avant
+# la génération, de sorte que le seul écart soit le gain conditionnel.
+p['research'][2]=4
+ancienne=mine_v125(d,2)
+premiere=mine_v125(d,1)
+avant=deepcopy(d)
+suite,_=appliquer(d,'Mine ordinaire',premiere,indice_paiement=0)
+assert suite['players']['1']['knowledge']==3 and d==avant
+fraiche=mine_v125(suite,2)
+assert fraiche['gains'].get('connaissance',0)==0 and ancienne['cout']==fraiche['cout']
+avant_suite=deepcopy(suite)
+nominal=appliquer(suite,'Mine ordinaire',fraiche,indice_paiement=0)
+assert nominal is not None and nominal[0]['players']['1']['knowledge']==3
+perime=appliquer(suite,'Mine ordinaire',ancienne,indice_paiement=0)
+assert perime is None or perime==nominal, ('V125 bonus Géodens répété',None if perime is None else perime[0]['players']['1']['knowledge'])
+assert suite==avant_suite
+print('V125 : premier type Géodens, type préexistant, offre périmée et immutabilité.',flush=True)
+
+# Un gain omis ou falsifié n'est pas non plus une offre valide.
+assert appliquer(d,'Mine ordinaire',{**premiere,'gains':{}},indice_paiement=0) is None
+sans=deepcopy(d)
+sans['players']['1']['buildings']['9']=1
+sans['map']['0']['0']['buildings'][0]['buildingId']=5
+sans_avant=deepcopy(sans)
+sans_gain=mine_v125(sans,1)
+assert sans_gain['gains'].get('connaissance',0)==0
+assert appliquer(sans,'Mine ordinaire',premiere,indice_paiement=0) is None
+assert appliquer(sans,'Mine ordinaire',sans_gain,indice_paiement=0) is not None
+assert sans==sans_avant and d==avant
+print('V125 : gain omis, institut absent, mine valide sans bonus.',flush=True)
+
+
+# V128 : extension p. 13, institut des Darkaniens, premier secteur uniquement.
+erreurs_v128=[]
+for secteur in (2,204,104):
+    d,p=position(16)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+    p.update(gold=20,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,0])
+    p['buildings']['9']=0
+    p['buildings']['4']=5
+    p['research'][1]=3
+    p['research'][2]=4
+    d['board']['roundBonus'][d['board']['roundNum']]=4
+    d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':sec,'buildings':pieces}}
+              for x,pt,sec,pieces in ((0,11,1,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                                      (1,2,secteur,[]),(2,2,secteur,[]))}
+    def mine_v128(etat,x):
+        effets={}
+        analyze(etat,effets,ignorer_alliances=True)
+        return next(e for (g,_),e in effets.items() if g=='Mine ordinaire'
+                    and e['construction']==((x,0),4))
+    attendu={'credits':2,'connaissance':1} if secteur!=104 else {}
+    premiere=mine_v128(d,1)
+    ancienne=mine_v128(d,2)
+    assert premiere['gains']==ancienne['gains']==attendu
+    avant=deepcopy(d)
+    nominal=appliquer(d,'Mine ordinaire',premiere,indice_paiement=0)
+    assert nominal is not None and d==avant
+    suite,_=nominal
+    fraiche=mine_v128(suite,2)
+    assert fraiche['gains']=={} and ancienne['cout']==fraiche['cout']
+    avant_suite=deepcopy(suite)
+    normal=appliquer(suite,'Mine ordinaire',fraiche,indice_paiement=0)
+    assert normal is not None
+    perime=appliquer(suite,'Mine ordinaire',ancienne,indice_paiement=0)
+    if secteur!=104 and perime is not None and perime!=normal:
+        erreurs_v128.append(('secteur déjà colonisé',secteur,perime[0]['players']['1']['knowledge']))
+    if secteur==104:
+        assert perime==normal
+    falsifie={**premiere,'gains':{} if attendu else {'credits':2,'connaissance':1}}
+    if appliquer(d,'Mine ordinaire',falsifie,indice_paiement=0) is not None:
+        erreurs_v128.append(('gain falsifié',secteur))
+    assert d==avant and suite==avant_suite
+assert not erreurs_v128, ('V128',erreurs_v128)
+print('V128 : six mines nominales, secteurs ordinaires/lointains/intercalaires, cinq contrôles de rejeu et immutabilité.',flush=True)
+
+
+# V129 : extension p. 15, appendice VII et base p. 21 : les artefacts
+# 1/2 comptent comme une mine, sans secteur ni prime proto de 6 PV.
+erreurs_v129=[]
+for art in (1,2):
+    for race in (9,16):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+        p.update(gold=20,ore=15,knowledge=0,qic=8,hasPassed=0,techs=[],artifacts=[],power=[0,0,0,10])
+        p['buildings']['9']=0
+        p['buildings']['4']=5
+        p['numAvailGaiaformers']=2
+        p['research'][1]=3
+        p['research'][2]=4
+        d['board']['roundBonus'][d['board']['roundNum']]=12
+        navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)
+        navire.update(playerIds=[1],availArtifacts=[art])
+        d['map']={str(x):{'0':{'q':x,'r':0,'planetType':pt,'tileNum':sec,'buildings':pieces}}
+                  for x,pt,sec,pieces in ((0,3,1,[{'playerId':1,'buildingId':9,'isPartOfFed':0}]),
+                                          (1,art+10,2,[]),(2,18,104,[]))}
+        def offres_v129(etat):
+            effets={}
+            analyze(etat,effets,ignorer_alliances=True)
+            return effets
+        effets=offres_v129(d)
+        artefact=next(e for (g,_),e in effets.items() if g=='Artefact' and e['artefact']==art)
+        mine=next(e for (g,_),e in effets.items() if g=='Mine ordinaire' and e['construction']==((1,0),4))
+        attendu={'connaissance':3} if race==9 else {}
+        assert artefact['gains']==attendu and artefact['pv']==10, (race,art,artefact['gains'],artefact['pv'])
+        avant=deepcopy(d)
+        resultat=appliquer(d,'Artefact',artefact,indice_paiement=0)
+        assert resultat is not None and d==avant
+        suite,_=resultat
+        assert art in suite['players']['1']['artifacts']
+        assert suite['map']==d['map']
+        assert suite['players']['1']['knowledge']==(3 if race==9 else 0)
+        assert suite['players']['1']['gold']==p['gold']
+        assert appliquer(suite,'Artefact',artefact,indice_paiement=0) is None
+        if race!=9:
+            continue
+        # Le choix artefact reste disponible après une mine du même type,
+        # mais la prime Géodens et la prime de manche ne sont plus dues.
+        apres_mine,_=appliquer(d,'Mine ordinaire',mine,indice_paiement=0)
+        fraiche=next(e for (g,_),e in offres_v129(apres_mine).items() if g=='Artefact' and e['artefact']==art)
+        assert fraiche['gains']=={} and fraiche['pv']==7
+        correct=appliquer(apres_mine,'Artefact',fraiche,indice_paiement=0)
+        assert correct is not None
+        ancien=appliquer(apres_mine,'Artefact',artefact,indice_paiement=0)
+        if ancien is not None and ancien!=correct:
+            erreurs_v129.append(('artefact après mine',art))
+        falsifie={**artefact,'gains':{}}
+        if appliquer(d,'Artefact',falsifie,indice_paiement=0) is not None:
+            erreurs_v129.append(('gain artefact omis',art))
+        assert d==avant
+assert not erreurs_v129, ('V129',erreurs_v129)
+print('V129 : artefacts astéroïde et proto, Géodens/Darkaniens, prime de type et absence de secteur.',flush=True)
+
+
+# V138 : base p. 21-24, points de comptoir et de recherche cumulables.
+# Les niveaux 5 de Terraforming/Navigation/Gaia ont des effets composites
+# distincts ; ce lot teste les niveaux 1-4 et les sommets IA/Économie/Science.
+erreurs_v138=[]
+nominales_v138=0
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,niveau,tuile_manche in ((3,0,2),(6,2,5),(3,4,6),(5,4,2),(6,4,5)):
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['roundBonus'][d['board']['roundNum']]=tuile_manche
+            p.update(research=[0]+[niveau]*6, fedTiles=[{'fedTokenId':4,'isGreen':1}],
+                     techs=[{'techId':22,'isCovered':0,'isActionUsed':0},
+                            {'techId':24,'isCovered':0,'isActionUsed':0}],
+                     hasUsedPiAction=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            if race==11:
+                case=next(h for row in d['map'].values() for h in row.values()
+                          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+                next(b for b in case['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            prime=(2 if tuile_manche==2 else (tuile_manche-2 if race==11 else 0))
+            detail={'Technologie 22':2}
+            if race==11:
+                detail['Technologie 24']=3
+            if prime:
+                detail['Manche']=prime
+            assert e['detail_pv']==detail and e['pv']==sum(detail.values())
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite['players']['1']['score']-p['score']==sum(detail.values())
+            assert suite['players']['1']['research'][piste]==niveau+1
+            nominales_v138+=1
+            variantes=[('PV',{**e,'pv':e['pv']+1}),
+                       ('detail',{**e,'detail_pv':{**detail,'Action':1}}),
+                       ('manche',{**e,'bonus_manche':prime+1}),
+                       ('total constant',{**e,'detail_pv':{'Action':e['pv']}})]
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v138.append((extension,race,piste,niveau,motif))
+            assert d==avant
+assert not erreurs_v138, ('V138',len(erreurs_v138),erreurs_v138)
+print(f'V138 : {nominales_v138} transitions nominales et {nominales_v138*4} refus PV Firaks/Bescods, immutabilite.',flush=True)
+
+# V139 : sommets Terraformation et Gaia des actions Firaks/Bescods.
+# Base p.22 et 24 : jeton de fédération / 4 PV + structures Gaia (pas de gaiaformeur).
+erreurs_v139=[]
+nominales_v139=0
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,tuile_manche,tuile in ((1,4,4),(1,2,6),(4,2,4),(4,5,4)):
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['bonusFedToken']=tuile
+            d['board']['roundBonus'][d['board']['roundNum']]=tuile_manche
+            p.update(research=[0]+[4]*6, fedTiles=[{'fedTokenId':5,'isGreen':1}],
+                     techs=[{'techId':22,'isCovered':0,'isActionUsed':0},
+                            {'techId':24,'isCovered':0,'isActionUsed':0}],
+                     hasUsedPiAction=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            cases=[h for row in d['map'].values() for h in row.values()]
+            mines=[h for h in cases if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings'])]
+            for h in cases:
+                if h['planetType']==8:
+                    h['planetType']=1
+            mines[0]['planetType']=8
+            vide=next(h for h in cases if h['planetType'] and not h['buildings'])
+            vide['planetType']=8
+            vide['buildings']=[{'playerId':1,'buildingId':2,'isPartOfFed':0}]
+            if race==11:
+                next(b for b in mines[0]['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            prime={4:5,2:2,5:3 if race==11 else 0}[tuile_manche]
+            detail={'Technologie 22':2,'Action':{4:7,6:6}[tuile] if piste==1 else 5}
+            if race==11:
+                detail['Technologie 24']=3
+            if prime:
+                detail['Manche']=prime
+            assert e['detail_pv']==detail and e['pv']==sum(detail.values()), (race,piste,e['detail_pv'],detail)
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            assert suite['players']['1']['score']-p['score']==sum(detail.values())
+            assert suite['players']['1']['research'][piste]==5
+            assert suite['players']['1']['fedTiles'][0]['isGreen']==0
+            nominales_v139+=1
+            variantes=[('PV',{**e,'pv':e['pv']+1}),
+                       ('detail',{**e,'detail_pv':{**detail,'Action':detail['Action']+1}}),
+                       ('manche',{**e,'bonus_manche':prime+1}),
+                       ('total constant',{**e,'detail_pv':{'Action':e['pv']}}),
+                       ('tuile',{**e,'tuile':None if piste==1 else 4})]
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v139.append((extension,race,piste,tuile_manche,motif))
+            assert d==avant
+assert not erreurs_v139, ('V139',len(erreurs_v139),erreurs_v139)
+print(f'V139 : {nominales_v139} transitions nominales et {nominales_v139*5} refus sommets Terraformation/Gaia, immutabilite.',flush=True)
+
+
+# V140 : base p.15,21,22 : gains uniques, charge et déblocages sur les six pistes.
+# Les oracles sont indépendants du barème de génération, les mutations
+# conservent le coût et la cible. La navigation 5 déclenche une mine distincte.
+erreurs_v140=[]
+nominales_v140=0
+cas_v140=[
+    (1,0,{'minerai':2},0,0,0),(1,1,{},0,0,0),
+    (1,2,{},3,0,0),(1,3,{'minerai':2},0,0,0),
+    (1,4,{'minerai':2},0,0,0),
+    (2,0,{'qic':1},0,0,0),(2,2,{'qic':1},3,0,0),(2,4,{},0,0,0),
+    (3,1,{'qic':1},0,0,0),(3,2,{'qic':2},3,0,0),(3,4,{'qic':4},0,0,0),
+    (4,0,{},0,0,1),(4,1,{},0,3,0),(4,2,{},3,0,1),(4,3,{},0,0,1),
+    (5,4,{'minerai':3,'credits':6},6,0,0),(6,4,{'connaissance':9},0,0,0)]
+for extension in (False,True):
+    for race,groupe in ((11,'Institut Firaks'),(12,'Bescods')):
+        for piste,niveau,gains,charge,jetons,formers in cas_v140:
+            d,p=position(race)
+            d['board']['config']['lostFleet']=extension
+            d['board']['bonusFedToken']=4
+            d['board']['roundBonus'][d['board']['roundNum']]=2
+            p.update(research=[0]+[niveau]*6, fedTiles=[{'fedTokenId':5,'isGreen':1}],
+                     techs=[], hasUsedPiAction=0, gold=2,ore=1,knowledge=1,qic=1,
+                     power=[0,8,0,0],numAvailGaiaformers=0)
+            for autre,j in d['players'].items():
+                if autre!='1':
+                    j['research']=[0]*7
+            if race==11:
+                case=next(h for row in d['map'].values() for h in row.values()
+                          if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+                next(b for b in case['buildings'] if b['playerId']==1)['buildingId']=6
+                p['buildings']['6']-=1
+                p['buildings']['4']+=1
+            choix={}
+            analyze(d,choix,ignorer_alliances=True)
+            e=next(e for (g,_),e in choix.items() if g==groupe and e['piste']==piste)
+            assert e['gains']==gains and e['charge']==charge and e['jetons_i']==jetons and e['jetons_iii']==0, (race,piste,niveau,e)
+            avant=deepcopy(d)
+            suite,_=appliquer(d,groupe,e,indice_paiement=0)
+            j=suite['players']['1']
+            for cle,champ in (('minerai','ore'),('credits','gold'),('connaissance','knowledge'),('qic','qic')):
+                assert j[champ]-p[champ]==gains.get(cle,0)
+            assert j['research'][piste]==niveau+1 and j['numAvailGaiaformers']==formers
+            assert j['power']==[0,8-charge+jetons,charge,0]
+            nominales_v140+=1
+            variantes=[('gains',{**e,'gains':{**gains,'credits':gains.get('credits',0)+1}}),
+                       ('charge',{**e,'charge':charge+1}),
+                       ('jetons I',{**e,'jetons_i':jetons+1}),
+                       ('jetons III',{**e,'jetons_iii':1})]
+            if piste==2 and niveau==4:
+                variantes.extend([('PV navigation',{**e,'pv':e['pv']+1}),
+                                  ('tuile navigation',{**e,'tuile':4})])
+            for motif,invalide in variantes:
+                if appliquer(d,groupe,invalide,indice_paiement=0) is not None:
+                    erreurs_v140.append((extension,race,piste,niveau,motif))
+            assert d==avant
+assert not erreurs_v140, ('V140',len(erreurs_v140),erreurs_v140)
+print(f'V140 : {nominales_v140} transitions nominales et rejets des gains, charges, jetons et PV Navigation, immutabilite.',flush=True)
+
+
+# V150 : récompense et paiement lors de la formation, hors géométrie.
+# Base p.14/20/24 ; extension p.15 (nouvelle tuile verte 12 PV).
+erreurs_v150=[]
+nominal_v150=0
+for extension in (False,True):
+    for race in (1,4):
+        for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
+                                 ('Alliance avec satellites',[9,7,0,4])]:
+            d,j=position(race)
+            d['gamestate']['name']='statePlayerTurn'
+            d['board']['config']['lostFleet']=extension
+            d['board']['lostFleet']['ships']=[]
+            d['board']['roundBonus'][d['board']['roundNum']]=4
+            d['board']['availFedTokens']=[0]*18
+            for t in (2,3,10 if extension else 1):
+                d['board']['availFedTokens'][t]=1
+            j.update(gold=15,ore=6,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+                     research=[0]*7,power=[0,14,0,0],
+                     buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+            d['map']=carte_v80(batiments)
+            choix={}
+            analyze(d,choix,alliances_seules=True)
+            avant=deepcopy(d)
+            for t in (2,3,10 if extension else 1):
+                e=next(e for (g,_),e in choix.items() if g==groupe and e['tuile']==t)
+                pv={2:8,3:8,1:12,10:12}[t]+5
+                gains=({'minerai' if race==4 else 'qic':1} if t==2 else {})
+                cout=(0,0,0,0,0,len(e['satellites']),0)
+                assert (e['pv'],e['gains'],e['cout'],e['jetons_i'],e['jetons_iii'])==(pv,gains,cout,2*int(t==3),0)
+                suite,_=appliquer(d,groupe,e,indice_paiement=0)
+                assert suite['players']['1']['score']==j['score']+pv
+                assert suite['players']['1']['fedTiles']==[{'fedTokenId':t,'isGreen':int(t!=1)}]
+                assert suite['board']['availFedTokens'][t]==0
+                nominal_v150+=1
+                mutations=[('PV',{'pv':pv+1}),('detail',{'detail_pv':{'Action':99}}),
+                           ('prime',{'bonus_manche':99}),('gains',{'credits':99}),
+                           ('charge',{'charge':1}),('jetons I',{'jetons_i':e['jetons_i']+1}),
+                           ('jetons III',{'jetons_iii':1}),('sans alliance',{'alliance':False}),
+                           ('tarif',{'cout':(1,*cout[1:])})]
+                mutations[3]=('gains',{'gains':{'credits':99}})
+                if cout[5]:
+                    mutations.append(('satellite gratuit',{'cout':(0,)*7}))
+                for motif,modif in mutations:
+                    if appliquer(d,groupe,{**e,**modif},indice_paiement=0) is not None:
+                        erreurs_v150.append((extension,race,groupe,t,motif))
+                assert d==avant
+print('V150 :',nominal_v150,'transitions nominales ;',len(erreurs_v150),'acceptations illicites',erreurs_v150)
+assert not erreurs_v150,'V150 effets et coût des alliances'
+
+# V151 : géométrie des offres périmées, indépendamment du prix (base p.14/20,
+# extension p.10). Ne pas confondre connexité et minimalité globale.
+def contexte_v151(race,batiments,ancien=False):
+    d,j=position(race)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['lostFleet']['ships']=[]
+    d['board']['roundBonus'][d['board']['roundNum']]=4
+    d['board']['availFedTokens']=[0,0,1]+[0]*15
+    j.update(gold=15,ore=6,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+             research=[0]*7,power=[0,14,0,0],
+             buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+    d['map']=carte_v80(batiments)
+    if ancien:
+        j['fedTiles']=[{'fedTokenId':1,'isGreen':0}]
+        for q in range(5):
+            d['map'][str(q)]['0']['buildings'][0]['isPartOfFed']=1
+    choix={}
+    analyze(d,choix,alliances_seules=True)
+    return d,next((g,e) for (g,_),e in choix.items() if e['alliance'] and e['satellites'])
+
+def piece_v151(joueur,bat,ancien=0):
+    return {'playerId':joueur,'buildingId':bat,'isPartOfFed':ancien}
+
+def replay_v151(d,g,e):
+    avant=deepcopy(d)
+    try:
+        resultat=appliquer(d,g,e,indice_paiement=0)
+        return 'accepte' if resultat is not None else 'refuse'
+    except (KeyError,IndexError):
+        return 'exception'
+    finally:
+        assert d==avant,'V151 immutabilite'
+
+d,(g,e)=contexte_v151(1,[9,7,0,4,0])
+assert e['satellites']==((2,0),) and e['lieux']==frozenset({(0,0),(1,0),(2,0),(3,0)})
+assert replay_v151(d,g,e)=='accepte'
+cas_v151=[]
+for terrain in (1,8,9,11,12,15,16,17,18):
+    variante=deepcopy(d)
+    variante['map']['2']['0']['planetType']=terrain
+    cas_v151.append((f'terrain {terrain}',variante,g,e))
+for nom,piece in (
+    ('satellite propre',piece_v151(1,1,1)),
+    ('structure adverse',piece_v151(2,4)),
+    ('station propre',piece_v151(1,3)),
+):
+    variante=deepcopy(d)
+    variante['map']['2']['0']['buildings']=[piece]
+    cas_v151.append((nom,variante,g,e))
+variante=deepcopy(d)
+variante['map']['3']['0']['buildings']=[]
+cas_v151.append(('structure disparue',variante,g,e))
+variante=deepcopy(d)
+variante['map']['1']['0']['buildings']=[piece_v151(1,4)]
+cas_v151.append(('puissance insuffisante',variante,g,e))
+for ancien in (0,1):
+    variante=deepcopy(d)
+    variante['map']['4']['0'].update(planetType=1,buildings=[piece_v151(1,4,ancien)])
+    cas_v151.append(('structure adjacente'+str(ancien),variante,g,e))
+cas_v151.extend([
+    ('structure manquante',d,g,{**e,'lieux':e['lieux']-{(1,0)}}),
+    ('satellite hors lieux',d,g,{**e,'lieux':e['lieux']-{(2,0)}}),
+    ('satellite double',d,g,{**e,'satellites':((2,0),(2,0)),'cout':(0,0,0,0,0,2,0)}),
+    ('coord hors carte',d,g,{**e,'lieux':e['lieux']|{(99,0)}}),
+    ('case vide non satellite',d,g,{**e,'lieux':e['lieux']|{(4,0)}}),
+])
+for bat in (1,3):
+    partage=deepcopy(d)
+    partage['map']['2']['0']['buildings']=[piece_v151(2,bat)]
+    assert replay_v151(partage,g,e)=='accepte',('V151 partage legal',bat)
+# Xenos avec institut : six suffisent. Ivits : réseau existant de 13
+# et une nouvelle mine, un QIC pour le nouveau satellite.
+x,(gx,ex)=contexte_v151(3,[9,0,7])
+assert replay_v151(x,gx,ex)=='accepte'
+iv,(gi,ei)=contexte_v151(8,[9,7,8,5,5,0,4],True)
+assert gi=='Agrandir l’alliance Ivits' and ei['satellites']==((5,0),)
+assert replay_v151(iv,gi,ei)=='accepte'
+invalide=deepcopy(iv)
+invalide['map']['6']['0']['buildings']=[]
+cas_v151.append(('Ivits extension insuffisante',invalide,gi,ei))
+invalide=deepcopy(iv)
+invalide['map']['5']['0']['planetType']=15
+cas_v151.append(('Ivits vaisseau obstacle',invalide,gi,ei))
+erreurs_v151=[(nom,statut) for nom,etat,famille,coup in cas_v151
+             if (statut:=replay_v151(etat,famille,coup))!='refuse']
+print('V151 : 5 transitions nominales ;',len(cas_v151),'mutations ;',len(erreurs_v151),
+      'acceptations illicites ou exceptions',erreurs_v151,flush=True)
+assert not erreurs_v151,'V151 geometrie et offres perimees'
+
+# V152 : preuve de non-minimalité sur le même groupe (base p.14/20).
+# Un trajet de même coût et une autre sélection de structures restent distincts.
+def offre_v152(e, satellites, structures=None, ivits=False):
+    sat=tuple(sorted(satellites))
+    bat=e['lieux']-set(e['satellites']) if structures is None else frozenset(structures)
+    cout=list(e['cout'])
+    cout[3 if ivits else 5]=len(sat)
+    return {**e,'satellites':sat,'lieux':frozenset(bat)|frozenset(sat),'cout':tuple(cout)}
+
+def vide_v152(d,q,r):
+    d['map'].setdefault(str(q),{})[str(r)]=dict(q=q,r=r,tileNum=1,planetType=0,buildings=[])
+
+d152,(g152,e152)=contexte_v151(1,[9,7,0,4,0])
+x152,(gx152,ex152)=contexte_v151(3,[9,0,7])
+iv152,(gi152,ei152)=contexte_v151(8,[9,7,8,5,5,0,4],True)
+vide_v152(x152,1,1)
+vide_v152(iv152,5,1)
+for q,r in ((1,1),(2,1)):
+    vide_v152(d152,q,r)
+negatifs152=[
+    ('satellite terminal',d152,g152,offre_v152(e152,[(2,0),(4,0)])),
+    ('triangle Xenos',x152,gx152,offre_v152(ex152,[(1,0),(1,1)])),
+    ('satellite Ivits',iv152,gi152,offre_v152(ei152,[(5,0),(5,1)],ivits=True)),
+    ('detour a deux groupes',d152,g152,offre_v152(e152,[(1,1),(2,1)])),
+]
+# Deux chemins d'un satellite vers la même mine, tous deux minimaux.
+egal152=deepcopy(d152)
+egal152['map']['2']['1']=deepcopy(egal152['map']['3']['0'])
+egal152['map']['2']['1'].update(q=2,r=1)
+vide_v152(egal152,3,0)
+bat152={(0,0),(1,0),(2,1)}
+positifs152=[
+    ('trajet direct',d152,g152,e152),('Xenos direct',x152,gx152,ex152),
+    ('Ivits direct',iv152,gi152,ei152),
+    ('egal A',egal152,g152,offre_v152(e152,[(2,0)],bat152)),
+    ('egal B',egal152,g152,offre_v152(e152,[(1,1)],bat152)),
+]
+# L'obstacle rend le détour à deux satellites minimal.
+obstacle152=deepcopy(d152)
+obstacle152['map']['2']['0']['planetType']=15
+positifs152.append(('detour obligatoire',obstacle152,g152,
+                    offre_v152(e152,[(1,1),(2,1)])))
+for nom,etat,groupe,offre in positifs152:
+    assert replay_v151(etat,groupe,offre)=='accepte',('V152 legal',nom)
+erreurs152=[(nom,statut) for nom,etat,groupe,offre in negatifs152
+            if (statut:=replay_v151(etat,groupe,offre))!='refuse']
+print('V152 :',len(positifs152),'transitions nominales ;',len(negatifs152),
+      'mutations ;',len(erreurs152),'acceptations illicites ou exceptions',erreurs152,flush=True)
+assert not erreurs152,'V152 minimalite prouvable du meme groupe'
+
+# V153 : base p.14/20 : une planète ET un satellite en moins.
+# La fermeture des structures voisines et le réseau Ivits sont obligatoires.
+from factions import geometrie_formation_valide
+from analyse import distance
+def verifier_geometrie_v153(d,structures,satellites):
+    avant=deepcopy(d)
+    s=tuple(satellites)
+    resultat=geometrie_formation_valide(d,'1',distance,frozenset(structures)|frozenset(s),s)
+    assert d==avant,'V153 immutabilite'
+    return resultat
+
+cas153=[]
+for ext in (False,True):
+    d,_=contexte_v151(1,[9,7,0,4,0,4])
+    d['board']['config']['lostFleet']=ext
+    # 7 points avec une mine et un satellite en moins ; le groupe complet
+    # est connecté et chaque satellite est indispensable pour CE groupe.
+    cas153.extend([
+        ('groupe excessif',d,[(0,0),(1,0),(3,0),(5,0)],[(2,0),(4,0)],False),
+        ('groupe suffisant',d,[(0,0),(1,0),(3,0)],[(2,0)],True),
+    ])
+    # Deux mines contiguës, toutes deux obligatoirement rattachées.
+    c=deepcopy(d)
+    c['map']['4']['0'].update(planetType=1,buildings=[piece_v151(1,4)])
+    c['map']['5']['0'].update(planetType=0,buildings=[])
+    cas153.append(('fermeture obligatoire',c,[(0,0),(1,0),(3,0),(4,0)],[(2,0)],True))
+    # Les Xenos avec institut ont un seuil de six.
+    x=deepcopy(d)
+    x['players']['1']['raceId']=3
+    # 9 et 7 sont académie et institut, chacun vaut trois.
+    cas153.extend([
+        ('Xenos groupe excessif',x,[(0,0),(1,0),(3,0)],[(2,0)],False),
+        ('Xenos groupe suffisant',x,[(0,0),(1,0)],[],True),
+    ])
+    # L'autre groupe comporte exactement sept points : le satellite est nécessaire.
+    n=deepcopy(d)
+    n['map']['5']['0'].update(planetType=0,buildings=[])
+    cas153.append(('pas de reduction possible',n,[(0,0),(1,0),(3,0)],[(2,0)],True))
+iv,_=contexte_v151(8,[9,7,8,5,5,0,4],True)
+vide_v152(iv,7,0)
+iv['map']['8']={'0':dict(q=8,r=0,tileNum=1,planetType=1,buildings=[piece_v151(1,4)])}
+cas153.extend([
+    ('Ivits surplus',iv,[(q,0) for q in (0,1,2,3,4,6,8)],[(5,0),(7,0)],False),
+    ('Ivits seuil cumulatif',iv,[(q,0) for q in (0,1,2,3,4,6)],[(5,0)],True),
+])
+erreurs153=[nom for nom,d,structures,satellites,attendu in cas153
+            if verifier_geometrie_v153(d,structures,satellites)!=attendu]
+print('V153 :',len(cas153),'oracles ;',len(erreurs153),'ecarts',erreurs153,flush=True)
+assert not erreurs153,'V153 reduction simultanee'
+
+# V154 : oracle indépendant par énumération de toutes les cases libres sur
+# une petite carte, trois groupes isolés, obstacles de La Flotte perdue.
+from itertools import combinations as combinaisons_v154
+
+def connexe_v154(cases):
+    cases=set(cases)
+    vues={next(iter(cases))}
+    while True:
+        suite=vues|{b for a in vues for b in cases
+                    if max(abs(a[0]-b[0]),abs(a[1]-b[1]),
+                           abs(a[0]+a[1]-b[0]-b[1]))==1}
+        if suite==vues:
+            return vues==cases
+        vues=suite
+
+def oracles_v154():
+    terminaux={(0,0),(0,2),(2,0)}
+    carte={(q,r) for q in range(4) for r in range(3)}
+    masques=(set(),{(0,1)},{(1,0)},{(1,1)},{(0,1),(1,0)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9,7 if race==1 else 5,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n154=0
+positifs154=0
+erreurs154=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v154():
+    n154+=1
+    positifs154+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs154.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V154 :',n154,'oracles exhaustifs locaux ;',positifs154,'trajets minimaux ;',
+      len(erreurs154),'ecarts',erreurs154[:8],flush=True)
+assert n154 and positifs154 and not erreurs154,'V154 minimalite trois composantes'
+
+
+# V155 : quatre composantes ; oracle indépendant, toutes les routes connexes.
+def oracles_v155():
+    terminaux={(0,0),(0,2),(3,0),(3,2)}
+    carte={(q,r) for q in range(4) for r in range(3)}
+    masques=(set(),{(1,1)},{(2,1)},{(1,0)},{(1,1),(2,1)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9,5 if race==1 else 4,4,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n155=positifs155=0
+erreurs155=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v155():
+    n155+=1
+    positifs155+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs155.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V155 :',n155,'oracles exhaustifs locaux ;',positifs155,'trajets minimaux ;',
+      len(erreurs155),'ecarts',erreurs155[:8],flush=True)
+assert n155 and positifs155 and not erreurs155,'V155 minimalite quatre composantes'
+
+
+# V156 : cinq composantes isolées, seuil exactement atteint, oracle exhaustif local.
+def oracles_v156():
+    terminaux={(0,0),(0,3),(2,0),(2,2),(3,3)}
+    carte={(q,r) for q in range(4) for r in range(4)}
+    masques=(set(),{(1,1)},{(2,1)},{(1,2)},{(1,1),(2,1)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9 if race==1 else 5,4,4,4,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n156=positifs156=0
+erreurs156=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v156():
+    n156+=1
+    positifs156+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs156.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V156 :',n156,'oracles exhaustifs locaux ;',positifs156,'trajets minimaux ;',
+      len(erreurs156),'ecarts',erreurs156[:8],flush=True)
+assert n156 and positifs156 and not erreurs156,'V156 minimalite cinq composantes'
+
+
+# V157 : six et sept composantes, oracle indépendant par énumération locale.
+# Tester tous les minimums et tous les détours irréductibles par suppression
+# d'une seule case (les détours avec feuille sont déjà couverts par V152).
+def oracles_v157():
+    carte={(q,r) for q in range(5) for r in range(4)}
+    configs=(
+        (1, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3)}, (5,4,4,4,4,4)),
+        (3, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3)}, (4,4,4,4,4,4)),
+        (1, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3),(4,1)}, (4,4,4,4,4,4,4)),
+    )
+    for race,terminaux,bats in configs:
+        for obstacles in (set(),{(2,1)},{(1,2),(3,1)}):
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),bats):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                if len(s)==minimum or all(not connexe_v154(terminaux|(set(s)-{x})) for x in s):
+                    yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n157=positifs157=0
+erreurs157=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v157():
+    n157+=1
+    positifs157+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs157.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V157 :',n157,'oracles locaux ;',positifs157,'trajets minimaux ;',
+      len(erreurs157),'ecarts',erreurs157[:8],flush=True)
+assert n157 and positifs157 and not erreurs157,'V157 minimalite six et sept composantes'
+
+
+# V164 : une action de faction ne peut pas contenir un second effet.
+# Base p.16,20-21 ; extension p.13. Un champ parasite est refusé même
+# lorsqu'il n'a pas d'effet matériel sur la réserve de cette fixture.
+erreurs164=[]
+n164=0
+for race,g in ((6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
+               (12,'Bescods'),(17,'Institut Moweyds'),(15,'Bricolage')):
+    d,p=position(race)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    p.update(gold=20,ore=10,knowledge=8,qic=8,hasUsedPiAction=0,
+             techs=[dict(techId=9,isCovered=0,isActionUsed=0)])
+    p['buildings']['9']=0
+    if race==11:
+        case=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        next(b for b in case['buildings'] if b['playerId']==1 and b['buildingId']==4)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    coup=next(e for (famille,_),e in offres.items() if famille==g and not e['incomplet'])
+    avant=deepcopy(d)
+    nominal=appliquer(d,g,coup,indice_paiement=0)
+    assert nominal is not None,(g,'nominal')
+    assert d==avant and nominal[0]['players']['1']['techs']==p['techs']
+    n164+=1
+    mutations={'tech_utilisee':9,'vaisseau':18,'cible':(0,0),'booster_suivant':1,
+               'pierre_gaia':True,'vers_gaia':True}
+    if race in (6,8,17,15):
+        mutations['tuile']=2
+    for champ,val in mutations.items():
+        resultat=appliquer(d,g,{**coup,champ:val},indice_paiement=0)
+        if resultat is not None:
+            erreurs164.append((g,champ))
+        assert d==avant,(g,champ,'mutation source')
+print('V164 :',n164,'transitions nominales ;',len(erreurs164),'acceptations illicites :',erreurs164,flush=True)
+assert not erreurs164,'V164 exclusivite des pouvoirs'
