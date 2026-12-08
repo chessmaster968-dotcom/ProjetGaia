@@ -1788,3 +1788,48 @@ for race,obstacles,d,structures,satellites,attendu in oracles_v156():
 print('V156 :',n156,'oracles exhaustifs locaux ;',positifs156,'trajets minimaux ;',
       len(erreurs156),'ecarts',erreurs156[:8],flush=True)
 assert n156 and positifs156 and not erreurs156,'V156 minimalite cinq composantes'
+
+
+# V157 : six et sept composantes, oracle indépendant par énumération locale.
+# Tester tous les minimums et tous les détours irréductibles par suppression
+# d'une seule case (les détours avec feuille sont déjà couverts par V152).
+def oracles_v157():
+    carte={(q,r) for q in range(5) for r in range(4)}
+    configs=(
+        (1, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3)}, (5,4,4,4,4,4)),
+        (3, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3)}, (4,4,4,4,4,4)),
+        (1, {(0,0),(0,3),(1,1),(2,2),(3,0),(3,3),(4,1)}, (4,4,4,4,4,4,4)),
+    )
+    for race,terminaux,bats in configs:
+        for obstacles in (set(),{(2,1)},{(1,2),(3,1)}):
+            d,_=contexte_v151(1,[9,7,0,4,0])
+            d['players']['1']['raceId']=race
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),bats):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                if len(s)==minimum or all(not connexe_v154(terminaux|(set(s)-{x})) for x in s):
+                    yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n157=positifs157=0
+erreurs157=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v157():
+    n157+=1
+    positifs157+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs157.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V157 :',n157,'oracles locaux ;',positifs157,'trajets minimaux ;',
+      len(erreurs157),'ecarts',erreurs157[:8],flush=True)
+assert n157 and positifs157 and not erreurs157,'V157 minimalite six et sept composantes'
