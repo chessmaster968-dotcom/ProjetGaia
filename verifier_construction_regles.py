@@ -1121,3 +1121,54 @@ for groupe,action,race,terrain,booster,navire,extension,partage,ip,attendu,charg
     assert d==avant
 print('V160 :',nominales_v160,'mines nominales ;',len(erreurs_v160),'acceptations illicites :',erreurs_v160,flush=True)
 assert not erreurs_v160, ('V160 effets bruts des mines',erreurs_v160)
+
+# V162 — base p.13,20,24 ; extension p.13 : le comptoir n'accorde
+# pas de technologie, de progression ou de ressources gratuites.
+# Une construction d'institut ne peut omettre la construction elle-même.
+def verifier_v162():
+    erreurs=[]
+    n=0
+    for extension,groupe,race,depart,arrivee in (
+            (False,'Amélioration',1,4,5),(True,'Amélioration',1,4,5),
+            (True,'Comptoir via Rébellion',1,4,5),
+            (True,'Amélioration',4,4,5),(True,'Amélioration',12,4,5),
+            (False,'Institut',1,5,9),(True,'Institut',4,5,9),
+            (True,'Institut',12,6,9)):
+        d,p=position(depart)
+        d['board']['config']['lostFleet']=extension
+        d['board']['roundNum']=2
+        d['board']['roundBonus'][2]=5 if arrivee==5 else 9
+        d['board']['techs']=[1,2,3,6,7,8,4,5,9]
+        p.update(raceId=race,gold=25,ore=10,knowledge=4,qic=3,power=[0,0,0,8],
+                 techs=[{'techId':9,'isCovered':0,'isActionUsed':0}],
+                 fedTiles=[],artifacts=[],hasPassed=0)
+        if groupe=='Comptoir via Rébellion':
+            d['board']['usedActions'][40]=0
+            next(v for v in d['board']['lostFleet']['ships'] if v['type']==17)['playerIds']=[int(PID)]
+        e,=choix(d,groupe,(0,0),arrivee)
+        avant=deepcopy(d)
+        suite=appliquer(d,groupe,e,indice_paiement=0)
+        assert suite is not None,(groupe,race)
+        assert suite[0]['map']['0']['0']['buildings'][0]['buildingId']==arrivee
+        j=suite[0]['players'][PID]
+        assert j['score']==p['score']+e['pv'] and j['research']==p['research']
+        assert j['techs']==p['techs'] and d==avant
+        n+=1
+        mutations=[('construction omise',{'construction':None,'amelioration':None,'lieux':frozenset()}),
+                   ('tech utilisee',{'tech_utilisee':9}),('transfert Gaia',{'vers_gaia':True})]
+        if arrivee==5:
+            mutations.extend([
+                ('credit gratuit',{'gains':{'credits':1}}),
+                ('minerai gratuit',{'gains':{'minerai':1}}),
+                ('jeton I',{'jetons_i':1}),('jeton III',{'jetons_iii':1}),
+                ('charge gratuite',{'charge':1}),
+                ('technologie gratuite',{'tech':1}),
+                ('recherche gratuite',{'piste':6}),
+                ('tuile Alliance parasite',{'tuile':4})])
+        for nom,modif in mutations:
+            if appliquer(d,groupe,{**e,**modif},indice_paiement=0) is not None:
+                erreurs.append((extension,groupe,race,nom))
+            assert d==avant
+    print('V162 :',n,'ameliorations nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+verifier_v162()
