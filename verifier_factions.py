@@ -1657,3 +1657,55 @@ erreurs153=[nom for nom,d,structures,satellites,attendu in cas153
             if verifier_geometrie_v153(d,structures,satellites)!=attendu]
 print('V153 :',len(cas153),'oracles ;',len(erreurs153),'ecarts',erreurs153,flush=True)
 assert not erreurs153,'V153 reduction simultanee'
+
+# V154 : oracle indépendant par énumération de toutes les cases libres sur
+# une petite carte, trois groupes isolés, obstacles de La Flotte perdue.
+from itertools import combinations as combinaisons_v154
+
+def connexe_v154(cases):
+    cases=set(cases)
+    vues={next(iter(cases))}
+    while True:
+        suite=vues|{b for a in vues for b in cases
+                    if max(abs(a[0]-b[0]),abs(a[1]-b[1]),
+                           abs(a[0]+a[1]-b[0]-b[1]))==1}
+        if suite==vues:
+            return vues==cases
+        vues=suite
+
+def oracles_v154():
+    terminaux={(0,0),(0,2),(2,0)}
+    carte={(q,r) for q in range(4) for r in range(3)}
+    masques=(set(),{(0,1)},{(1,0)},{(1,1)},{(0,1),(1,0)})
+    for race in (1,3):
+        for obstacles in masques:
+            d,_=contexte_v151(race,[9,7,0,4,0])
+            d['map']={}
+            for q,r in carte:
+                vide_v152(d,q,r)
+            for q,r in obstacles:
+                d['map'][str(q)][str(r)]['planetType']=15
+            for (q,r),bat in zip(sorted(terminaux),(9,7 if race==1 else 5,4)):
+                d['map'][str(q)][str(r)].update(planetType=1,buildings=[piece_v151(1,bat)])
+            libres=carte-terminaux-obstacles
+            routes=[s for n in range(len(libres)+1)
+                    for s in combinaisons_v154(sorted(libres),n)
+                    if connexe_v154(terminaux|set(s))]
+            if not routes:
+                continue
+            minimum=min(map(len,routes))
+            for s in routes:
+                yield race,obstacles,d,terminaux,s,len(s)==minimum
+
+n154=0
+positifs154=0
+erreurs154=[]
+for race,obstacles,d,structures,satellites,attendu in oracles_v154():
+    n154+=1
+    positifs154+=attendu
+    obtenu=verifier_geometrie_v153(d,structures,satellites)
+    if obtenu!=attendu:
+        erreurs154.append((race,sorted(obstacles),satellites,attendu,obtenu))
+print('V154 :',n154,'oracles exhaustifs locaux ;',positifs154,'trajets minimaux ;',
+      len(erreurs154),'ecarts',erreurs154[:8],flush=True)
+assert n154 and positifs154 and not erreurs154,'V154 minimalite trois composantes'
