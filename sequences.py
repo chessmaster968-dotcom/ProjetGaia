@@ -234,8 +234,19 @@ def effets_formation_alliance_valides(position,pid,coup):
             and pv_construction_simple_valides(position,pid,coup,{'alliance':1},ALLIANCE_REWARDS[tuile][0]))
 
 
+def effets_projet_gaia_valides(position,pid,coup):
+    """Base p.12, extension p.14 : projet sans colonisation ni récompense."""
+    return (not any(coup.get(k) for k in ('gains','charge','jetons_i','jetons_iii',
+                'construction','amelioration','piste','tech','cover','tech_utilisee',
+                'tuile','artefact','anneau','vaisseau','alliance','passe','lieux',
+                'satellites','booster_suivant','pierre_gaia','offres'))
+            and pv_construction_simple_valides(position,pid,coup,{}))
+
+
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
+        return effets_projet_gaia_valides(position,pid,coup)
     if groupe in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'):
         return effets_formation_alliance_valides(position,pid,coup)
     if coup['alliance']:
