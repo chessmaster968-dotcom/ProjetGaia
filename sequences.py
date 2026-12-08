@@ -189,7 +189,7 @@ def pv_recherche_faction_valides(position,pid,groupe,coup):
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
     if groupe in ('Technologie QIC','Technologie via Rébellion','Alliance via QIC','Alliance via Crépuscule'):
-        return acquisition_qic_valide(position,groupe,coup)
+        return offre_composite_valide(position,groupe,coup)
     if groupe not in ('Action QIC','Action QIC via T. F. Mars','Échange via Rébellion'):
         return True
     if position['gamestate'].get('name')!='statePlayerTurn':
@@ -208,8 +208,8 @@ def recompense_qic_directe_valide(position,pid,groupe,coup):
 
 
 
-def acquisition_qic_valide(position,groupe,coup):
-    """Base p.13/23, extension p.13/15 : offre composite courante.
+def offre_composite_valide(position,groupe,coup):
+    """Base p.13/23, extension p.9/13/15 : offre composite courante.
     La génération contrôle l'identité, le coût, la possession de la tuile,
     l'accès et les effets immédiats. Exclure les métriques de notation.
     """
@@ -427,20 +427,12 @@ def gain_darkaniens_valide(position, pid, groupe, coup):
 
 
 def effets_artefact_colonisation_valides(position, groupe, coup):
-    """Extension p. 15 : un artefact 1/2 est une mine sans secteur.
-    Réutiliser les effets réglementaires de génération, notamment le gain
-    Géodens et les primes de manche/technologie, sans score stratégique.
+    """Extension p.9/15 : coût et effets courants de chaque artefact.
+    Comparer aussi les acquisitions composites et les réactivations.
     """
-    if groupe!='Artefact' or coup.get('artefact') not in (1,2):
+    if groupe!='Artefact':
         return True
-    offres={}
-    analyze(position,offres,ignorer_alliances=True)
-    champs=('gains','pv','bonus_manche','detail_pv','cout','construction',
-            'piste','tech','cover','charge','jetons_i','jetons_iii','action',
-            'alliance','passe','tuile')
-    return any(g==groupe and e['artefact']==coup['artefact']
-               and all(e.get(k)==coup.get(k) for k in champs)
-               for (g,_),e in offres.items())
+    return offre_composite_valide(position,groupe,coup)
 
 
 def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
