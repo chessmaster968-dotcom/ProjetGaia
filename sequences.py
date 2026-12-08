@@ -188,6 +188,8 @@ def pv_recherche_faction_valides(position,pid,groupe,coup):
 
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe in ('Technologie QIC','Technologie via Rébellion','Alliance via QIC','Alliance via Crépuscule'):
+        return acquisition_qic_valide(position,groupe,coup)
     if groupe not in ('Action QIC','Action QIC via T. F. Mars','Échange via Rébellion'):
         return True
     if position['gamestate'].get('name')!='statePlayerTurn':
@@ -203,6 +205,25 @@ def recompense_qic_directe_valide(position,pid,groupe,coup):
                      'satellites','cible','booster_suivant','pierre_gaia','vers_gaia','charge','bols',
                      'jetons_i','jetons_iii'))
             and pv_construction_simple_valides(position,pid,coup,events,pv))
+
+
+
+def acquisition_qic_valide(position,groupe,coup):
+    """Base p.13/23, extension p.13/15 : offre composite courante.
+    La génération contrôle l'identité, le coût, la possession de la tuile,
+    l'accès et les effets immédiats. Exclure les métriques de notation.
+    """
+    if position['gamestate'].get('name')!='statePlayerTurn':
+        return False
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    champs=('action','cout','gains','pv','bonus_manche','detail_pv','charge',
+            'jetons_i','jetons_iii','tech','cover','piste','tuile','construction',
+            'amelioration','tech_utilisee','artefact','anneau','vaisseau',
+            'alliance','passe','lieux','satellites','cible','booster_suivant',
+            'pierre_gaia','vers_gaia','offres')
+    return any(g==groupe and all(e.get(k)==coup.get(k) for k in champs)
+               for (g,_),e in offres.items())
 
 
 def pv_construction_simple_valides(position,pid,coup,events,action=0):

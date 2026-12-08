@@ -57,8 +57,8 @@ estimation=Evaluation.position(phase,pid)
 for tid in (6,7,8):
     assert estimation.revenu_technologie(tid)>0
     assert not choix(tid)['gains']
-# Simuler une acquisition en action QIC sans imposer un coup futur à la mine bonus.
-mine,_=appliquer(phase,'Technologie QIC',choix(40))
+# Rejouer le sous-choix gratuit importé (stateGainTech), pas une action QIC.
+mine,_=appliquer(phase,'Technologie',choix(40))
 assert mine['players'][pid]['buildings']['4']==p['buildings']['4']-1
 assert any(t['techId']==40 for t in mine['players'][pid]['techs'])
 print('Acquisition, conversion Gleens, disponibilité individuelle et dépenses suivantes vérifiées.')
@@ -70,7 +70,7 @@ ship=next(s for s in phase['board']['lostFleet']['ships'] if 'availTech' in s)
 ship.update(availTech=42,playerIds=list(map(int,phase['players'])))
 effets={}
 analyze(phase,effets)
-suivant,_=appliquer(phase,'Technologie QIC',choix(42))
+suivant,_=appliquer(phase,'Technologie',choix(42))
 from objectifs import technologies
 assert all(t!=42 for t,_,_ in technologies(suivant,pid)[0])
 autre=next(j for j in phase['players'] if j!=pid)

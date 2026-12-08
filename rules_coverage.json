@@ -1,5 +1,5 @@
 {
-  "version": 144,
+  "version": 145,
   "date": "2026-12-08",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1353,7 +1353,8 @@
       "source": "extension",
       "code": "analyse.py;sequences.py",
       "test": "",
-      "status": "code_identifie"
+      "status": "code_identifie",
+      "evidence": "undefined\nV145 (8 décembre) : base p.13/23, extension p.13/15. Rejeu des acquisitions et réactivations QIC comparé aux offres réglementaires courantes (coût, identité, possession, gains, PV et jetons), oracle synthétique sur technologies et tuiles possédées ; témoin 5969b98d, campagne 47959298275, preuve avant/après à relever. Aucun changement de statut."
     },
     {
       "id": "R-125",
