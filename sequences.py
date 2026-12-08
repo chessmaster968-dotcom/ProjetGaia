@@ -243,8 +243,38 @@ def effets_projet_gaia_valides(position,pid,coup):
             and pv_construction_simple_valides(position,pid,coup,{}))
 
 
+def effets_placement_immediat_valides(position,pid,groupe,coup):
+    """Base p.22/24, extension p.15 : pose perdue ou abandon de mine bonus."""
+    if any(coup.get(k) for k in ('action','charge','jetons_i','jetons_iii',
+            'amelioration','piste','tech','cover','tech_utilisee','tuile','artefact',
+            'anneau','vaisseau','alliance','passe','satellites','cible',
+            'booster_suivant','pierre_gaia','vers_gaia','cohabitation')):
+        return False
+    if groupe=='Mine bonus':
+        return (not any(coup.get(k) for k in ('gains','lieux','offres'))
+                and pv_construction_simple_valides(position,pid,coup,{}))
+    if not coup['construction'] or coup['construction'][1]!=10:
+        return False
+    q,r=map(str,coup['construction'][0])
+    case=position['map'].get(q,{}).get(r)
+    if not case:
+        return False
+    joueur=position['players'][pid]
+    secteurs={h['tileNum'] for row in position['map'].values() for h in row.values()
+              if any(str(b['playerId'])==pid and b['buildingId']>=4 for b in h['buildings'])}
+    nouveau=secteur_nouveau(case['tileNum'],secteurs)
+    gains=bonus_darkaniens(joueur,nouveau)
+    if connaissance:=bonus_geodens(joueur,True):
+        gains['connaissance']=connaissance
+    events={'mine':1,'nouveau type':1,'nouveau secteur':int(nouveau)}
+    return (coup['gains']==gains
+            and pv_construction_simple_valides(position,pid,coup,events))
+
+
 def recompense_qic_directe_valide(position,pid,groupe,coup):
     """Rejouer les effets bruts exacts de la case commune, sans autre action."""
+    if groupe=='Planète perdue' or (groupe=='Mine bonus' and not coup['construction']):
+        return effets_placement_immediat_valides(position,pid,groupe,coup)
     if groupe in ('Projet Gaia','Projet Gaia via T. F. Mars','Booster Projet Gaia'):
         return effets_projet_gaia_valides(position,pid,coup)
     if groupe in ('Alliance sans satellite','Alliance avec satellites','Agrandir l’alliance Ivits'):
