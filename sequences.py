@@ -4,7 +4,7 @@ from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
 from analyse import analyze, distance, ACTIONS_VAISSEAUX, ACTIONS_QIC_BASE, GAIA_COST, NAVIGATION_RANGE, TERRAFORM_COST, AMELIORATIONS_VAISSEAUX, points_passage, GLEENS_FED_TOKEN, ALLIANCE_RESOURCES, ALLIANCE_REWARDS, gains_recherche_immediats, jetons_alliance, recompense_qic_directe, recompense_action_simple
-from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income
+from factions import secteur_nouveau, bonus_darkaniens, RECOMPENSES_BRICOLAGE, cohabitation_possible, poser_anneau, etendre_alliance, terraforming, choisir_bricolage, offres_charge_passive, bonus_geodens, qic_income, structure_power, voisinage_alliances
 from evaluation import Evaluation, valeur, evaluation, estimation_recherche_adverse, estimation_anticipation
 from conversions import Conversions, Reserve
 from puissance import reactions, charge_recherche
@@ -209,9 +209,59 @@ def effets_action_simple_valides(position,pid,groupe,coup):
             and pv_construction_simple_valides(position,pid,coup,{}))
 
 
+def geometrie_formation_valide(position,pid,coup):
+    """Base p.14/20, extension p.10 : contrôle topologique du tracé proposé.
+    Ne tranche pas la minimalité globale ; aucun recours au faisceau borné.
+    """
+    joueur=position['players'][pid]
+    cases={(h['q'],h['r']):h for row in position['map'].values() for h in row.values()}
+    lieux=frozenset(coup['lieux'])
+    satellites=frozenset(coup['satellites'])
+    if (not lieux or len(satellites)!=len(coup['satellites'])
+            or not satellites<=lieux or not lieux<=cases.keys()):
+        return False
+    propres={c:tuple(b for b in h['buildings'] if str(b['playerId'])==pid)
+             for c,h in cases.items()}
+    anciens=frozenset(c for c,bs in propres.items() if any(b.get('isPartOfFed') for b in bs))
+    ivits=joueur['raceId']==8
+    reseau=anciens if ivits else frozenset()
+    if any(cases[c]['planetType'] or any(str(b['playerId'])==pid or b['buildingId'] not in (1,3)
+                                        for b in cases[c]['buildings']) for c in satellites):
+        return False
+    if sum(b['buildingId']==1 for bs in propres.values() for b in bs)+len(satellites)>25:
+        return False
+    puissances={c:sum(structure_power(joueur,cases[c],b) for b in bs if b['buildingId']>=3)
+                for c,bs in propres.items()}
+    batiments=frozenset(c for c,v in puissances.items() if v>0)
+    if not lieux-satellites<=batiments:
+        return False
+    groupe=lieux | reseau
+    voisins=voisinage_alliances(groupe | batiments | anciens)
+    bord=set().union(*(voisins[c] for c in groupe))
+    if not ivits and (groupe | bord) & anciens:
+        return False
+    if (bord & batiments)-groupe:
+        return False
+    seuil=6 if joueur['raceId']==3 and not int(joueur['buildings']['9']) else 7
+    if reseau:
+        bonus=int(position['board'].get('bonusFedToken') or 0)
+        tuiles=joueur['fedTiles']
+        terra=joueur['research'][1]==5 and any(int(t.get('fedTokenId') or 0)==bonus for t in tuiles)
+        seuil=7*(len(tuiles)+1-int(terra))
+    if sum(puissances[c] for c in groupe)<seuil:
+        return False
+    visites={next(iter(groupe))}
+    attente=list(visites)
+    while attente:
+        nouveaux=(voisins[attente.pop()] & groupe)-visites
+        visites.update(nouveaux)
+        attente.extend(nouveaux)
+    return visites==groupe
+
+
 def effets_formation_alliance_valides(position,pid,coup):
     """Base p.14/20/24, extension p.15 : paiement et récompense de formation.
-    La géométrie des tracés reste un contrôle distinct.
+    Le contrôle topologique est distinct de la minimalité globale.
     """
     joueur=position['players'][pid]
     tuile=coup['tuile']
@@ -225,7 +275,7 @@ def effets_formation_alliance_valides(position,pid,coup):
     if 'qic' in gains and not qic_income(joueur):
         gains['minerai']=gains.get('minerai',0)+gains.pop('qic')
     i,iii=jetons_alliance(tuile)
-    return (coup['alliance'] and tuple(coup['cout'])==cout
+    return (coup['alliance'] and geometrie_formation_valide(position,pid,coup) and tuple(coup['cout'])==cout
             and coup['gains']==gains and coup['jetons_i']==i and coup['jetons_iii']==iii
             and not any(coup.get(k) for k in ('action','charge','construction','amelioration',
                     'piste','tech','cover','tech_utilisee','artefact','anneau','vaisseau',
