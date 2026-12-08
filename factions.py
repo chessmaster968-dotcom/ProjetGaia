@@ -213,7 +213,7 @@ def donnees_alliance(d,pid,distance):
 
 def geometrie_formation_valide(d,pid,distance,lieux,satellites):
     """Contrôles nécessaires sans utiliser une recherche sélective comme oracle.
-    La minimalité à trois composantes ou plus reste partielle.
+    La minimalité à quatre composantes ou plus reste partielle.
     """
     pieces,space,reseau,seuil,maximum=donnees_alliance(d,pid,distance)
     sat=frozenset(satellites)
@@ -277,16 +277,16 @@ def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
     noeuds=terminaux|sat
     if any(composante_alliance(noeuds-{s},voisins)==noeuds-{s} for s in sat):
         return True
-    # Pour exactement deux composantes, la distance minimale est un oracle
-    # exact ; pour davantage, ne pas utiliser la recherche bornée comme preuve.
     depart=composante_alliance(terminaux,voisins)
     arrivee=terminaux-depart
-    if not arrivee or composante_alliance(arrivee,voisins)!=arrivee:
+    if not arrivee:
         return False
     exclus=pieces-terminaux
     interdits={(q+dq,r+dr) for q,r in exclus for dq,dr in VOISINS}
     libres=space-interdits
     adj=voisinage_alliances(frozenset(libres|terminaux))
+    if composante_alliance(arrivee,voisins)!=arrivee:
+        return jonction_trois_alliance(depart,arrivee,libres,voisins,adj,len(sat))
     front=set(depart)
     visites=set(depart)
     for _ in range(len(sat)):
@@ -298,6 +298,38 @@ def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
             return False
         visites.update(front)
     return False
+
+
+
+def distances_jonction_alliance(groupe,libres,adj):
+    """Distance 0/1 incluant le coût de la case d'arrivée."""
+    couts=dict.fromkeys(groupe,0)
+    file=deque(groupe)
+    while file:
+        noeud=file.popleft()
+        for suivant in adj[noeud]:
+            poids=int(suivant in libres)
+            cout=couts[noeud]+poids
+            if cout<couts.get(suivant,float('inf')):
+                couts[suivant]=cout
+                (file.append if poids else file.appendleft)(suivant)
+    return couts
+
+
+def jonction_trois_alliance(depart,arrivee,libres,voisins,adj,budget):
+    """Base p.14 : trois composantes, même groupe, preuve de coût inférieur.
+    L'union de trois chemins vers un centre est connexe. Le centre libre
+    est payé une fois, non trois ; tout autre recouvrement ne fait que
+    diminuer le coût de l'union. Aucune hypothèse de recherche sélective.
+    """
+    second=composante_alliance(arrivee,voisins)
+    troisieme=arrivee-second
+    if not troisieme or composante_alliance(troisieme,voisins)!=troisieme:
+        return False
+    a,b,c=(distances_jonction_alliance(g,libres,adj)
+           for g in (depart,second,troisieme))
+    return any(a[x]+b[x]+c[x]-2*int(x in libres)<budget
+               for x in a.keys() & b.keys() & c.keys())
 
 
 def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
