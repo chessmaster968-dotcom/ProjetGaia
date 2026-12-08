@@ -446,3 +446,45 @@ def verifier_v163_retournements():
         assert d==avant and inverse==avant_inverse
     print('V163 retournements :',n,'suites appariées, identités distinctes préservées',flush=True)
 verifier_v163_retournements()
+
+
+# V165 : base p.15-16 et extension p.14. Une progression payée ne
+# confère pas d'artefact, même si le joueur dispose d'un accès au Crépuscule.
+def verifier_v165():
+    erreurs=[]
+    n=0
+    for groupe in ('Recherche','Recherche via Éclipse'):
+        for piste,niveau in ((1,1),(2,3),(3,5),(4,2),(5,5),(6,3)):
+            d,p=position()
+            d['board']['config']['lostFleet']=True
+            p.update(knowledge=8,power=[0,0,0,6],qic=8,
+                     fedTiles=[{'fedTokenId':4,'isGreen':1}])
+            d['board']['usedActions'][41]=0
+            for type_vaisseau in (15,18):
+                navire=next(s for s in d['board']['lostFleet']['ships'] if s['type']==type_vaisseau)
+                navire['playerIds']=[int(PID)]
+                if type_vaisseau==18:
+                    navire['availArtifacts']=[12,13]
+            p['research'][piste]=niveau-1
+            e,=choix(d,piste,groupe)
+            avant=deepcopy(d)
+            fin=appliquer(d,groupe,e,indice_paiement=0)
+            assert fin is not None and fin[0]['players'][PID]['research'][piste]==niveau
+            assert fin[0]['players'][PID]['artifacts']==[]
+            n+=1
+            for champ,val in [('artefact',12),('artefact',13),('vaisseau',18),
+                              ('booster_suivant',3),('amelioration',True),
+                              ('cible',(3,0)),('lieux',((3,0),)),
+                              ('satellites',((3,0),)),('cohabitation',True)]:
+                copie=deepcopy(e)
+                copie[champ]=val
+                suite=appliquer(d,groupe,copie,indice_paiement=0)
+                if suite is not None:
+                    erreurs.append((groupe,piste,niveau,champ,val))
+                    if champ=='artefact':
+                        assert val in suite[0]['players'][PID]['artifacts']
+                assert d==avant
+    print('V165 :',n,'progressions nominales ;',len(erreurs),'acceptations illicites :',erreurs,flush=True)
+    assert not erreurs,erreurs
+
+verifier_v165()
