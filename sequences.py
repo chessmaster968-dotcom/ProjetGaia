@@ -455,6 +455,16 @@ def effets_artefact_colonisation_valides(position, groupe, coup):
     """Extension p.9/15 : coût et effets courants de chaque artefact.
     Comparer aussi les acquisitions composites et les réactivations.
     """
+    if groupe=='Explorer':
+        # Extension p.9 : seule la charge du rang courant est recalculée
+        # dans appliquer, y compris si un adversaire a exploré entre-temps.
+        pid=str(position['gamestate']['active_player'])
+        prix=7 if position['players'][pid]['raceId']==10 else 5
+        return (not any(coup.get(k) for k in ('gains','jetons_i','jetons_iii','construction',
+                    'amelioration','piste','tech','cover','tech_utilisee','tuile','artefact',
+                    'anneau','alliance','passe','lieux','satellites','cible','booster_suivant',
+                    'vers_gaia','offres'))
+                and pv_construction_simple_valides(position,pid,coup,{},-prix))
     if groupe!='Artefact':
         return True
     return offre_composite_valide(position,groupe,coup)
