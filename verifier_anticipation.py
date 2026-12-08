@@ -86,7 +86,8 @@ if '--profil' in sys.argv:
     pstats.Stats(profil).strip_dirs().sort_stats('cumulative').print_stats(30)
 else:
     plan=anticiper(position,{g:{label:{'score':0}}},diagnostic=diagnostic)
-print('Diagnostic Planète perdue :',round(monotonic()-debut,3),'s ;',
+duree=monotonic()-debut
+print('Diagnostic Planète perdue :',round(duree,3),'s ;',
       'limite',plan['limite'],'sélection',plan['selection'],'coups',len(plan['coups']),flush=True)
 print('Transitions initiales',diagnostic,flush=True)
 cache_apres=routes_alliances.cache_info()
@@ -131,6 +132,8 @@ if '--cache' in sys.argv:
         sequences.monotonic=horloge
         factions.routes_alliances=original
     sys.exit(0)
+if '--profil' not in sys.argv:
+    assert duree < 12, ('Budget Planète perdue dépassé', duree)
 assert any(c['coup']==label and c.get('suite') for c in plan['coups'])
 reponses=[]
 meilleure_action(position,pid,alternatives=reponses)

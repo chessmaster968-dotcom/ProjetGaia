@@ -590,7 +590,7 @@ def effets_artefact_colonisation_valides(position, groupe, coup):
     return offre_composite_valide(position,groupe,coup)
 
 
-def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None):
+def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None, *, arreter_alliances=None):
     if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
@@ -1131,7 +1131,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         reactions_retenues=[]
         for (famille,label),tech in choix.items():
             sous_journal={} if journal is not None else None
-            resultat=appliquer(phase,famille,tech,limite_placement,sous_journal)
+            resultat=appliquer(phase,famille,tech,limite_placement,sous_journal, arreter_alliances=arreter_alliances)
             if resultat:
                 fin,conversions=resultat
                 estimation=evaluation(fin,pid)
@@ -1157,7 +1157,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
                                             'extraMineUnlimited':coup['tuile']==12}))
     for phase,options in bonus:
-        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal)
+        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal, arreter_alliances)
         if resultat is None:
             return None
         suivant,placement=resultat
@@ -1187,7 +1187,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     return suivant, chemin
 
 
-def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
+def resoudre_placement(position,pid,phase,options,limite=None,journal=None,arreter_alliances=None):
     board=position['board']
     temporaire=board
     perdue=phase=='statePlaceLost'
@@ -1213,7 +1213,7 @@ def resoudre_placement(position,pid,phase,options,limite=None,journal=None):
                 return (effet['pv']+effet['pv_fin']+effet.get('correction_distance',0)
                         -effet['cout'][3],contacts)
             choix=dict(sorted(choix.items(),key=priorite_pose,reverse=True)[:limite])
-        notes=noter_planete_perdue(etat,choix)['Planète perdue']
+        notes=noter_planete_perdue(etat,choix,arreter_alliances)['Planète perdue']
         if not notes:
             return None
         label=max(notes,key=lambda nom:notes[nom]['score'])
@@ -1447,6 +1447,26 @@ def meilleure_suite(candidats, menaces):
     return max(plans,key=lambda plan:plan[0]) if plans else None
 
 
+class PlacementAnticipe:
+    """Réserver du temps aux autres transitions et à la suite du plan."""
+
+    def __init__(self, expire):
+        self.expire = expire
+        self.partiel = False
+
+    def jouer(self, etat, groupe, effet, indice=None):
+        echeance = monotonic() + ANTICIPATION_BUDGET / ANTICIPATION_SUITE_MAX
+
+        def arreter_alliances():
+            if self.expire() or monotonic() >= echeance:
+                self.partiel = True
+                return True
+            return False
+
+        return appliquer(etat, groupe, effet, indice_paiement=indice,
+                         arreter_alliances=arreter_alliances)
+
+
 def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     if position['gamestate']['name'] != 'statePlayerTurn':
         return {'coups': [], 'limite': False, 'selection': 0}
@@ -1454,8 +1474,6 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     debut = monotonic()
     def expire():
         return monotonic()-debut >= ANTICIPATION_BUDGET
-
-    estimation=estimation_anticipation
 
     def options(etat, alliances=False):
         effets = {}
@@ -1473,7 +1491,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
         if statut_adverse(joueur) != 'peut jouer':
             continue
         etat = {**position, 'gamestate': {**position['gamestate'], 'active_player': autre}}
-        candidats = [(estimation(e), e) for e in options(etat).values() if eligible(e)]
+        candidats = [(estimation_anticipation(e), e) for e in options(etat).values() if eligible(e)]
         meilleur = max((v for v,e in candidats), default=0)
         for v,e in candidats:
             risque = .30 if meilleur-v<=1 else .60 if meilleur-v<=3 else .85
@@ -1484,14 +1502,16 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     # référence et de premiers coups. Réutiliser exactement le même résultat,
     # sans partager de cache entre positions distinctes ni entre analyses.
     transitions_initiales = {}
+    placement = PlacementAnticipe(expire)
+
     def appliquer_local(etat,g,l,e):
         if etat is not position:
-            return appliquer(etat,g,e)
+            return placement.jouer(etat,g,e)
         cle=(g,l)
         if cle not in transitions_initiales:
             if diagnostic is not None:
                 diagnostic['transitions_nouvelles']=diagnostic.get('transitions_nouvelles',0)+1
-            transitions_initiales[cle]=appliquer(etat,g,e)
+            transitions_initiales[cle]=placement.jouer(etat,g,e)
         elif diagnostic is not None:
             diagnostic['transitions_reutilisees']=diagnostic.get('transitions_reutilisees',0)+1
         return transitions_initiales[cle]
@@ -1499,7 +1519,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
     def suites(etat, effets):
         avant = sum(valeur(etat,pid))
         resultat = []
-        tries = sorted(effets.items(), key=lambda item: -estimation(item[1]))
+        tries = sorted(effets.items(), key=lambda item: -estimation_anticipation(item[1]))
         actions = ((g,l,e) for (g,l),e in tries if eligible(e))
         for g,l,e in diversifier_plans(actions, ANTICIPATION_SUITE_MAX):
             if expire():
@@ -1563,7 +1583,7 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                 for indice in range(len(paiements)):
                     if expire():
                         return
-                    variante=appliquer(position,g,e,indice_paiement=indice)
+                    variante=placement.jouer(position,g,e,indice)
                     if variante is not None and not any(variante[0]==v for v in vus):
                         vus.append(variante[0])
                         yield indice,variante
@@ -1633,4 +1653,4 @@ def anticiper(position, notes, diagnostic=None, comparer_paiements=False):
                 break
             resultats[g,l]=meilleur_resultat
     coups=list(resultats.values())
-    return {'coups':coups,'limite':expire(),'selection':len(selection)}
+    return {'coups':coups,'limite':placement.partiel or expire(),'selection':len(selection)}
