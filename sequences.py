@@ -82,7 +82,7 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return tuple(coup['cout'])==(0,)*7
     if groupe=='Institut Firaks':
         return tuple(coup['cout'])==(0,)*7 and coup['piste'] in (pistes(position,pid) or [0]) and pv_recherche_faction_valides(position,pid,groupe,coup)
-    if groupe in ('Amélioration','Comptoir via Rébellion') and not pv_construction_simple_valides(position,pid,coup,{'comptoir':1}):
+    if groupe in ('Amélioration','Comptoir via Rébellion') and not effets_comptoir_valides(position,pid,coup):
         return False
     # Base p.13, 20, 24 : institut ordinaire, dont la tuile Alliance Gleens.
     race=position['players'][pid]['raceId']
@@ -136,11 +136,24 @@ def acquisition_construction_valide(position,pid,groupe,coup,race):
     return not (coup['piste'] or coup['cover'] or technologies(position,pid)[0])
 
 
+def effets_comptoir_valides(position,pid,coup):
+    """Base p.13/24, extension p.13 : construction effective, seules primes dues."""
+    return (coup['construction'] and coup['construction'][1]==5
+            and not any(coup.get(k) for k in ('gains','charge','jetons_i','jetons_iii',
+                'piste','tech','cover','tech_utilisee','tuile','artefact','anneau',
+                'vaisseau','cible','booster_suivant','satellites','pierre_gaia','vers_gaia',
+                'cohabitation'))
+            and pv_construction_simple_valides(position,pid,coup,{'comptoir':1}))
+
+
 def effets_institut_ordinaire_valides(position,pid,coup,race):
     """Base p.20 : tuile Gleens réservée, récompense immédiate, sans autre gain."""
     tuile=GLEENS_FED_TOKEN if race==4 else None
-    return (coup['tuile']==tuile and coup['gains']==ALLIANCE_RESOURCES.get(tuile,{})
-            and not any(coup.get(k) for k in ('charge','jetons_i','jetons_iii','tech','cover','piste'))
+    return (coup['construction'] and coup['construction'][1]==9
+            and coup['tuile']==tuile and coup['gains']==ALLIANCE_RESOURCES.get(tuile,{})
+            and not any(coup.get(k) for k in ('charge','jetons_i','jetons_iii','tech','cover','piste',
+                         'tech_utilisee','artefact','anneau','vaisseau','pierre_gaia','vers_gaia',
+                         'cible','booster_suivant','satellites','cohabitation'))
             and pv_construction_simple_valides(position,pid,coup,{'académie ou institut':1,'alliance':int(race==4)}))
 
 
