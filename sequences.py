@@ -36,6 +36,19 @@ def effets_passage_valides(position,pid,coup):
                 'bonus_manche','cohabitation')))
 
 
+def exclusivite_pouvoir_faction_valide(groupe,coup):
+    """Base p.16,20-21 ; extension p.13 : une seule action de faction."""
+    if groupe not in ('Institut Ambas','Institut Ivits','Institut Firaks','Bescods',
+                      'Institut Moweyds','Bricolage'):
+        return True
+    if any(coup.get(k) for k in ('artefact','vaisseau','booster_suivant',
+                                 'tech_utilisee','pierre_gaia','vers_gaia')):
+        return False
+    if groupe in ('Institut Ambas','Institut Ivits','Institut Moweyds','Bricolage'):
+        return not coup['tuile'] and (bool(coup['construction']) or not coup['cible'])
+    return not coup['cible']
+
+
 def tarif_amelioration_valide(position, pid, groupe, coup):
     """Contrôler le coût et l'identité de l'offre avant paiement."""
     action=coup['action']
@@ -44,7 +57,7 @@ def tarif_amelioration_valide(position, pid, groupe, coup):
         return False
     if groupe=='Passer':
         return effets_passage_valides(position,pid,coup)
-    if coup['passe']:
+    if coup['passe'] or not exclusivite_pouvoir_faction_valide(groupe,coup):
         return False
     # Base p.20 / extension p.13 : ni échange ni anneau n'améliore une autre structure.
     if groupe in ('Institut Ambas','Institut Moweyds') and coup['construction']:
