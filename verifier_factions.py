@@ -1417,3 +1417,53 @@ for extension in (False,True):
             assert d==avant
 assert not erreurs_v140, ('V140',len(erreurs_v140),erreurs_v140)
 print(f'V140 : {nominales_v140} transitions nominales et rejets des gains, charges, jetons et PV Navigation, immutabilite.',flush=True)
+
+
+# V150 : récompense et paiement lors de la formation, hors géométrie.
+# Base p.14/20/24 ; extension p.15 (nouvelle tuile verte 12 PV).
+erreurs_v150=[]
+nominal_v150=0
+for extension in (False,True):
+    for race in (1,4):
+        for groupe,batiments in [('Alliance sans satellite',[9,7,4]),
+                                 ('Alliance avec satellites',[9,7,0,4])]:
+            d,j=position(race)
+            d['gamestate']['name']='statePlayerTurn'
+            d['board']['config']['lostFleet']=extension
+            d['board']['lostFleet']['ships']=[]
+            d['board']['roundBonus'][d['board']['roundNum']]=4
+            d['board']['availFedTokens']=[0]*18
+            for t in (2,3,10 if extension else 1):
+                d['board']['availFedTokens'][t]=1
+            j.update(gold=15,ore=6,knowledge=4,qic=4,hasPassed=0,techs=[],fedTiles=[],
+                     research=[0]*7,power=[0,14,0,0],
+                     buildings={'4':7,'5':4,'6':3,'7':0,'8':1,'9':0})
+            d['map']=carte_v80(batiments)
+            choix={}
+            analyze(d,choix,alliances_seules=True)
+            avant=deepcopy(d)
+            for t in (2,3,10 if extension else 1):
+                e=next(e for (g,_),e in choix.items() if g==groupe and e['tuile']==t)
+                pv={2:8,3:8,1:12,10:12}[t]+5
+                gains=({'minerai' if race==4 else 'qic':1} if t==2 else {})
+                cout=(0,0,0,0,0,len(e['satellites']),0)
+                assert (e['pv'],e['gains'],e['cout'],e['jetons_i'],e['jetons_iii'])==(pv,gains,cout,2*int(t==3),0)
+                suite,_=appliquer(d,groupe,e,indice_paiement=0)
+                assert suite['players']['1']['score']==j['score']+pv
+                assert suite['players']['1']['fedTiles']==[{'fedTokenId':t,'isGreen':int(t!=1)}]
+                assert suite['board']['availFedTokens'][t]==0
+                nominal_v150+=1
+                mutations=[('PV',{'pv':pv+1}),('detail',{'detail_pv':{'Action':99}}),
+                           ('prime',{'bonus_manche':99}),('gains',{'credits':99}),
+                           ('charge',{'charge':1}),('jetons I',{'jetons_i':e['jetons_i']+1}),
+                           ('jetons III',{'jetons_iii':1}),('sans alliance',{'alliance':False}),
+                           ('tarif',{'cout':(1,*cout[1:])})]
+                mutations[3]=('gains',{'gains':{'credits':99}})
+                if cout[5]:
+                    mutations.append(('satellite gratuit',{'cout':(0,)*7}))
+                for motif,modif in mutations:
+                    if appliquer(d,groupe,{**e,**modif},indice_paiement=0) is not None:
+                        erreurs_v150.append((extension,race,groupe,t,motif))
+                assert d==avant
+print('V150 :',nominal_v150,'transitions nominales ;',len(erreurs_v150),'acceptations illicites',erreurs_v150)
+assert not erreurs_v150,'V150 effets et coût des alliances'
