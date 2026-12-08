@@ -1,5 +1,5 @@
 {
-  "version": 149,
+  "version": 150,
   "date": "2026-12-08",
   "base_commit": "2dc71f5138185b97a388986ee3220abe89a03eb6",
   "scope": "Parties humaines, jeu de base et La Flotte perdue ; génération des coups et transitions. Automa hors périmètre.",
@@ -1073,7 +1073,7 @@
       "test": "verifier.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un institut et deux comptoirs adjacents ont une puissance de 7 et ouvrent une alliance sans satellite avec choix de tuile.\nV80, base p. 10, 13, 14 et 16 : action principale interdite hors tour. Témoin e10a61d, CI 47585905688 : 56 acceptations illicites sur sept familles et huit phases. Correctif 3fb8bbf : 8 transitions nominales, 64 refus et immutabilité (Architecture 47586114970, job 145881409171). Recette privée 47586142664 : 1 041 transitions identiques, 7 232 refus hors phase sur offres réelles. Recette publique 47586114992 : 6/6. Candidat non fusionné, régressions historiques ouvertes."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un institut et deux comptoirs adjacents ont une puissance de 7 et ouvrent une alliance sans satellite avec choix de tuile.\nV80, base p. 10, 13, 14 et 16 : action principale interdite hors tour. Témoin e10a61d, CI 47585905688 : 56 acceptations illicites sur sept familles et huit phases. Correctif 3fb8bbf : 8 transitions nominales, 64 refus et immutabilité (Architecture 47586114970, job 145881409171). Recette privée 47586142664 : 1 041 transitions identiques, 7 232 refus hors phase sur offres réelles. Recette publique 47586114992 : 6/6. Candidat non fusionné, régressions historiques ouvertes.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts."
     },
     {
       "id": "R-099",
@@ -1084,7 +1084,7 @@
       "test": "verifier.py;verifier_alliances.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Deux groupes séparés sont reliés par une case de satellite ; une seconde position vérifie le placement de sept satellites et le stock de tuiles au rejeu.\nV80, base p. 10, 13, 14 et 16 : action principale interdite hors tour. Témoin e10a61d, CI 47585905688 : 56 acceptations illicites sur sept familles et huit phases. Correctif 3fb8bbf : 8 transitions nominales, 64 refus et immutabilité (Architecture 47586114970, job 145881409171). Recette privée 47586142664 : 1 041 transitions identiques, 7 232 refus hors phase sur offres réelles. Recette publique 47586114992 : 6/6. Candidat non fusionné, régressions historiques ouvertes."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Deux groupes séparés sont reliés par une case de satellite ; une seconde position vérifie le placement de sept satellites et le stock de tuiles au rejeu.\nV80, base p. 10, 13, 14 et 16 : action principale interdite hors tour. Témoin e10a61d, CI 47585905688 : 56 acceptations illicites sur sept familles et huit phases. Correctif 3fb8bbf : 8 transitions nominales, 64 refus et immutabilité (Architecture 47586114970, job 145881409171). Recette privée 47586142664 : 1 041 transitions identiques, 7 232 refus hors phase sur offres réelles. Recette publique 47586114992 : 6/6. Candidat non fusionné, régressions historiques ouvertes.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts."
     },
     {
       "id": "R-100",
@@ -1095,7 +1095,7 @@
       "test": "verifier.py;verifier_alliances.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un jeton par satellite dans une alliance standard ; les cas à cinq et sept satellites vérifient le coût, le refus sous le seuil et la réserve. Le paiement Ivits est séparé."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un jeton par satellite dans une alliance standard ; les cas à cinq et sept satellites vérifient le coût, le refus sous le seuil et la réserve. Le paiement Ivits est séparé.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts."
     },
     {
       "id": "R-101",
@@ -1128,7 +1128,7 @@
       "test": "verifier.py;verifier_alliances.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 20 (Ivits, alliance unique et extensions).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un satellite Ivits coûte un QIC plutôt qu’un jeton. L’alliance initiale et une extension sont contrôlées avec paiement suffisant ou insuffisant."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py et python verifier_alliances.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Un satellite Ivits coûte un QIC plutôt qu’un jeton. L’alliance initiale et une extension sont contrôlées avec paiement suffisant ou insuffisant.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts."
     },
     {
       "id": "R-104",
@@ -1183,7 +1183,7 @@
       "test": "verifier.py",
       "status": "valide",
       "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance). Livret de base, p. 24 (bonus de manche pour une alliance).",
-      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Dans la manche concernée, la tuile Alliance choisie et son bonus de manche sont cumulés, pour chaque option du catalogue. Ce contrôle ne recertifie pas à lui seul chaque valeur imprimée."
+      "evidence": "Audit du 4 décembre 2026 : python verifier.py réussi(s). Scénarios exécutés sur le moteur e45c2d9. Dans la manche concernée, la tuile Alliance choisie et son bonus de manche sont cumulés, pour chaque option du catalogue. Ce contrôle ne recertifie pas à lui seul chaque valeur imprimée.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts."
     },
     {
       "id": "R-109",
@@ -1255,7 +1255,7 @@
       "code": "analyse.py;sequences.py",
       "test": "verifier_alliances.py",
       "status": "valide",
-      "evidence": "Deux tuiles en réserve et une épuisée. La pose débite uniquement le stock choisi ; la tuile d’un vaisseau est accessible après exploration et retirée de ce vaisseau après usage.\nAudit du 4 décembre 2026 : python verifier_alliances.py réussi sur 71a2b7e. Deux tuiles en réserve et une épuisée ; seul le stock choisi est débité. La tuile du vaisseau est inaccessible sans navette, consommée après acquisition, et indisponible une fois épuisée.",
+      "evidence": "Deux tuiles en réserve et une épuisée. La pose débite uniquement le stock choisi ; la tuile d’un vaisseau est accessible après exploration et retirée de ce vaisseau après usage.\nAudit du 4 décembre 2026 : python verifier_alliances.py réussi sur 71a2b7e. Deux tuiles en réserve et une épuisée ; seul le stock choisi est débité. La tuile du vaisseau est inaccessible sans navette, consommée après acquisition, et indisponible une fois épuisée.\nV150, 8 décembre 2026 : base p.14/20/24, extension p.15. Témoin b80766d863f75fca33eb882406b69597be683797, CI 47998372118 job 147247207266 : 24 transitions nominales et 228 acceptations illicites effectivement recensées (paiement, PV, détail, prime, ressources, charge, jetons et absence de formation). Correctif 9b490e3876c25ac696d1d5e3b9e26fe7e4830fab, CI 47998472290 job 147247541182 : 24 transitions, zéro acceptation illicite, immutabilité. Deux factions, deux tracés et trois tuiles dans chaque mode ; test de formation Ivits nominal existant conservé, pas de nouveau témoin Ivits avec satellite ni de validation géométrique supplémentaire. Statuts inchangés, pas de fusion ; recette exacte consolidée et R-219/R-220 ouverts.",
       "reference_precise": "Livret de base, p. 14, action 4 (Former une alliance) (choix en réserve) ; La Flotte perdue, p. 10, action 4 (tuile du vaisseau)."
     },
     {
