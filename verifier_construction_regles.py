@@ -1021,3 +1021,37 @@ for extension,race,depart,arrivee,groupe in (
     assert d==avant
 print(f'V148 : {nominales_v148} transitions nominales ; {len(erreurs_v148)} acceptations illicites : {erreurs_v148}',flush=True)
 assert not erreurs_v148, ('V148 effets acquisition construction',erreurs_v148)
+
+
+# V158 — Base p.12, extension p.14 : démarrer un projet ne colonise
+# pas de planète et n'octroie ni PV, ni ressources, ni charge/jetons.
+d,p=position()
+d['map']={'0':{'0':case(0,batiment=4)},'4':{'0':case(4,9)}}
+p.update(boosterId=14,numAvailGaiaformers=1,power=[0,6,0,2],qic=3,
+         techs=[{'techId':41,'isCovered':0,'isActionUsed':0}])
+p['research'][4]=1
+d['board']['config']['lostFleet']=True
+d['board']['roundBonus'][d['board']['roundNum']]=3
+for action in (15,38):
+    d['board']['usedActions'][action]=0
+next(v for v in d['board']['lostFleet']['ships'] if v['type']==16)['playerIds']=[int(PID)]
+offres=projets_cibles(d)
+erreurs_v158=[]
+avant=deepcopy(d)
+for famille in familles:
+    g,a=famille
+    e=offres[famille]
+    assert (e['pv'],e['bonus_manche'],e['gains'],e['charge'],e['jetons_i'],e['jetons_iii'])==(0,0,{},0,0,0)
+    suite,_=appliquer(d,g,e,indice_paiement=0)
+    j=suite['players'][PID]
+    assert j['score']==p['score'] and j['numAvailGaiaformers']==0
+    assert j['research']==p['research'] and j['buildings']==p['buildings']
+    assert suite['map']['4']['0']['planetType']==(9 if a is None else 8)
+    for champ,valeur in (('pv',100),('detail_pv',{'Action':100}),('bonus_manche',3),
+                         ('gains',{'credits':1}),('charge',1),('jetons_i',1),
+                         ('jetons_iii',1),('piste',3)):
+        if appliquer(d,g,{**e,champ:valeur},indice_paiement=0) is not None:
+            erreurs_v158.append((g,champ))
+    assert d==avant
+print('V158 : trois projets nominaux ; acceptations illicites :',len(erreurs_v158),erreurs_v158,flush=True)
+assert not erreurs_v158
