@@ -143,3 +143,63 @@ site['buildings']=[]
 assert appliquer(d,'Mine ordinaire',partage) is None
 site['buildings']=[dict(playerId=2,buildingId=2,isPartOfFed=0)]
 assert appliquer(d,'Mine ordinaire',partage) is None
+
+
+# V175 : revenu avant Gaia, restitution et nettoyage sur chaque faction.
+# Base p.10,12,17,21 ; extension p.10,13.
+# Le plateau réduit contient un projet, une transdimensionnelle libre et
+# un projet déjà achevé. Il ne prétend pas simuler les choix BGA simultanés.
+from report import prochaine_manche
+from actions import ZERO
+def fixture_v175(race):
+    d=deepcopy(source)
+    p=d['players'][pid]
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    d['board']['usedActions']=[1]*len(d['board']['usedActions'])
+    d['gamestate']['name']='statePlayerTurn'
+    p.update(raceId=race,score=17,hasPassed=1,gold=29,ore=14,knowledge=14,
+             qic=1,power=[3,0,0,0],race5brainstonePos=0 if race==5 else -1,
+             numAvailGaiaformers=0,numGaiaformersInGaiaArea=int(race==10),
+             hasUsedPiAction=1,hasUsedAcademyAction=1,boosterId=3,
+             techs=[dict(techId=9,isCovered=0,isActionUsed=1)],
+             activeTinkerTokenId=2,remainingTinkerTokens=[1,2,3,4,5,6])
+    p['buildings']['9']=1  # Aucun choix facultatif d'institut Terraniens/Itars.
+    p['research'][3]=4 if race==10 else 3
+    d['income']={pid:[5,2,2,0,[4],[],[],0]}
+    d['map']={str(x):{'0':dict(q=x,r=0,tileNum=1,planetType=t,buildings=b)}
+              for x,t,b in ((0,9,[dict(playerId=int(pid),buildingId=2,isPartOfFed=0)]),
+                            (1,9,[]),
+                            (2,8,[dict(playerId=int(pid),buildingId=2,isPartOfFed=0)]))}
+    return d,p
+
+for race in range(1,19):
+    d,p=fixture_v175(race)
+    avant=deepcopy(d)
+    f=prochaine_manche(d,pid,3,ZERO)
+    j=f['players'][pid]
+    assert (j['gold'],j['ore'],j['knowledge'],j['qic'],j['score'])==(30,15,15,1,17),race
+    # Aucun jeton dans le cycle avant Gaia : le revenu de charge est perdu.
+    # Les Terraniens récupèrent en II, les autres en I.
+    assert j['power']==([0,0,3,0] if race==1 else [0,3,0,0]),(race,j['power'])
+    assert j['race5brainstonePos']==(1 if race==5 else -1),race
+    assert (j['numAvailGaiaformers'],j['numGaiaformersInGaiaArea'])==(int(race==10),0),race
+    assert [f['map'][str(x)]['0']['planetType'] for x in range(3)]==[8,9,8],race
+    assert [f['map'][str(x)]['0']['buildings'] for x in range(3)]==[
+        d['map'][str(x)]['0']['buildings'] for x in range(3)],race
+    assert f['board']['roundNum']==3 and not any(f['board']['usedActions']),race
+    assert not (j['hasPassed'] or j['hasUsedPiAction'] or j['hasUsedAcademyAction']),race
+    assert j['techs']==[dict(techId=9,isCovered=0,isActionUsed=0)],race
+    if race==15:
+        assert j['activeTinkerTokenId']==0 and j['remainingTinkerTokens']==[1,3,4,5,6]
+    assert d==avant,race
+
+# Deux manches finales : retour du gaiaformeur converti, jamais de retour
+# de ceux sur la carte, et aucune manche 7 (projet non achevé).
+d,p=fixture_v175(10)
+d['board']['roundNum']=5
+avant=deepcopy(d)
+f=prochaine_manche(d,pid,3,ZERO)
+assert f['board']['roundNum']==6 and f['players'][pid]['numAvailGaiaformers']==1
+assert nouvelle_manche(f,[pid]) is None and d==avant
+print('V175 : 18 projections revenu/Gaia/nettoyage et une limite manche 6.',flush=True)
