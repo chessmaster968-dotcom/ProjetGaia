@@ -119,7 +119,7 @@ const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
 let notes={}, modePlans=false, protectionBricolage=0;
 function gainBricolageExport(d){const p=d.players?.[String(d.gamestate?.active_player)];if(!p||Number(p.raceId)!==15||Number(p.hasPassed)||Number(p.buildings?.['9'])!==0||Number(p.hasUsedPiAction)||Number(d.board?.usedActions?.[45])!==0)return 0;return Number(p.activeTinkerTokenId)===5?Math.max(0,Math.min(3,15-Number(p.knowledge))):0;}
-let selected='', highlighted='', zoom=1;
+let selected='', highlighted='', allianceCible=null, zoom=1;
 function svgElement(tag,attrs){
  const el=document.createElementNS(svgNS,tag);
  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
@@ -189,12 +189,25 @@ function presenterCoup(label){
  }
  return {titre:parties.slice(0,fin).join(' · '),effets:parties.slice(fin)};
 }
+function lireTrajetAlliance(group,label,decision){
+ if(decision){
+  const [,type,sites,satellites]=decision.signature??[];
+  return type==='tracé'&&sites?.length&&Array.isArray(satellites)?{sites,satellites}:null;
+ }
+ // Les tableaux statiques contiennent seulement le libellé de la proposition.
+ if(!['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(group))return null;
+ const coord=texte=>Array.from(texte.matchAll(/\((-?\d+),\s*(-?\d+)\)/g),m=>[Number(m[1]),Number(m[2])]);
+ const [batiments,satellites='']=label.split(' · tuile')[0].split(' · satellites ');
+ const sites=coord(batiments);
+ return sites.length?{sites,satellites:coord(satellites)}:null;
+}
 function appendMove(group,label,cost,prep,number,balances,decision){
  const match=label.match(/\((-?\d+),\s*(-?\d+)\)/);
  const ancien=match?match[1]+','+match[2]:'';
  const cases=decision?decision.cases.map(x=>x.join(',')):(ancien?[ancien]:[]);
  const key=cases.includes(ancien)?ancien:(cases[0]||'');
- rows.push({group,label,cost,prep,number,balances,panneaux:new Map(),key,cases,decision});
+ rows.push({group,label,cost,prep,number,balances,panneaux:new Map(),key,cases,decision,
+            trajet:lireTrajetAlliance(group,label,decision)});
 }
 function afficherCoups(d,moves,decisions={}){
  rows.length=0;
@@ -283,7 +296,7 @@ function drawMap(data){
   if(targets.has(key)){
    const ring=svgElement('circle',{r:9,fill:'none','stroke-width':1.5,class:'ring'});g.append(ring);rings.set(key,ring);
    g.setAttribute('class','cell');g.setAttribute('tabindex',0);g.setAttribute('role','button');g.setAttribute('aria-label','Filtrer la case '+key);
-   const select=()=>{highlighted='';selected=selected===key?'':key;render();};
+   const select=()=>{highlighted='';effacerAllianceCible();selected=selected===key?'':key;render();};
    g.onclick=select;g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();select()}};
   }
   el.append(g);
@@ -294,8 +307,13 @@ function showMapTarget(key){
  const map=byId('map'), info=byId('map-target-info');
  byId('map-marker')?.remove();
  const cell=rings.get(key)?.parentElement;
- map.classList.toggle('has-target',Boolean(cell));
- info.hidden=!cell;
+ map.classList.toggle('has-target',Boolean(cell||allianceCible));
+ info.hidden=!cell&&!allianceCible;
+ if(allianceCible){
+  info.textContent='Alliance repérée · anneaux dorés pour les bâtiments · '+(allianceCible.trajet.satellites.length
+   ?'losanges turquoise pour les satellites à poser':'aucun satellite à poser');
+  return;
+ }
  info.textContent=cell?'Case repérée · '+cell.querySelector('title').textContent:'';
  if(!cell)return;
  const marker=svgElement('g',{id:'map-marker',transform:cell.getAttribute('transform'),'aria-hidden':'true'});
@@ -304,6 +322,41 @@ function showMapTarget(key){
  const arrows='M-3 -16 L0 -12 L3 -16 Z M3 16 L0 12 L-3 16 Z M-16 3 L-12 0 L-16 -3 Z M16 -3 L12 0 L16 3 Z';
  marker.append(svgElement('path',{d:arrows,fill:'white',stroke:'#0a2430','stroke-width':.8}));
  map.append(marker);
+}
+function centrerCarte(elements){
+ const viewport=byId('map-scroll'), frame=viewport.getBoundingClientRect();
+ const zones=Array.from(elements,element=>element.getBoundingClientRect());
+ if(zones.length){
+  const x=(Math.min(...zones.map(z=>z.left))+Math.max(...zones.map(z=>z.right)))/2;
+  const y=(Math.min(...zones.map(z=>z.top))+Math.max(...zones.map(z=>z.bottom)))/2;
+  viewport.scrollLeft+=x-(frame.left+frame.width/2);
+  viewport.scrollTop+=y-(frame.top+frame.height/2);
+ }
+ byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
+}
+function marquerBoutonCarte(actif){
+ for(const bouton of byId('moves').querySelectorAll('button.target[aria-pressed]'))
+  bouton.setAttribute('aria-pressed',String(bouton===actif));
+}
+function estAllianceCible(r){
+ return allianceCible?.group===r.group && allianceCible?.label===r.label;
+}
+function localiserAlliance(r,bouton){
+ allianceCible=estAllianceCible(r)?null:r;
+ highlighted='';
+ arreterAlliance();
+ showMapTarget('');
+ marquerBoutonCarte(allianceCible?bouton:null);
+ if(!allianceCible)return;
+ setZoom(1);
+ centrerCarte(byId('map').querySelectorAll('.liaison'));
+}
+function effacerAllianceCible(){
+ if(!allianceCible)return;
+ allianceCible=null;
+ peindreTrajet();
+ showMapTarget(highlighted);
+ marquerBoutonCarte(null);
 }
 const actionsMenacees={
  1:'gagner deux jetons',2:'prendre deux minerais',3:'prendre sept crédits',
@@ -473,6 +526,13 @@ function render(){
   const premier=plans && classement[0]===r && evaluation?.transition && !passageProtege(r);
   contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
                  el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(r.trajet){
+   const bouton=el('button','Localiser l’alliance','target alliance-map-target');
+   bouton.type='button';
+   bouton.setAttribute('aria-pressed',String(estAllianceCible(r)));
+   bouton.onclick=()=>localiserAlliance(r,bouton);
+   contenu.append(bouton);
+  }
   {
    const g=guideExecution(r,evaluation);
    const guide=el('div',undefined,'execution-guide');
@@ -493,7 +553,7 @@ function render(){
     futur.append(el('small','Ne pas exécuter maintenant : réévaluer après les réponses adverses.'));
     guide.append(futur);
    }
-   if(r.key&&rings.has(r.key)&&g.cible){
+   if(!r.trajet&&r.key&&rings.has(r.key)&&g.cible){
     const bouton=el('button','Localiser la cible sur la carte','target');bouton.type='button';
     bouton.onclick=()=>{const cible=contenu.querySelector('button.execution-map-target');if(cible)cible.click()};
     guide.append(bouton);
@@ -763,32 +823,27 @@ function render(){
    bouton.onclick=()=>basculerDuel(r);
    contenu.append(bouton);
   }
-  if(positionAlliance && ['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(r.group)){
+  if(positionAlliance && r.trajet){
    const bouton=el('button','Comparer les tracés','target');
    bouton.onclick=()=>{
-    const coord=texte=>Array.from(texte.matchAll(/\((-?\d+),\s*(-?\d+)\)/g),m=>m[1]+','+m[2]);
-    const [batiments,satellites='']=r.label.split(' · tuile')[0].split(' · satellites ');
-    const sites=new Set(coord(batiments));
+    const sites=new Set(r.trajet.sites.map(xy=>xy.join(',')));
     for(const c of byId('alliance-sites').querySelectorAll('input'))c.checked=sites.has(c.value);
     byId('alliance-outil').open=true;
     byId('alliance-outil').scrollIntoView({block:'center'});
-    chercherAlliance(coord(satellites).length);
+    chercherAlliance(r.trajet.satellites.length);
    };
    contenu.append(bouton);
   }
-  if(r.key&&rings.has(r.key)){
+  if(!r.trajet&&r.key&&rings.has(r.key)){
    const target=el('button','Voir sur la carte','target execution-map-target');target.type='button';
    target.setAttribute('aria-pressed',String(highlighted===r.key));
    target.onclick=()=>{
+    effacerAllianceCible();
     highlighted=r.key;
-    for(const button of list.querySelectorAll('.target'))button.setAttribute('aria-pressed',String(button===target));
+    marquerBoutonCarte(target);
     setZoom(Math.max(zoom,2));
     showMapTarget(r.key);
-    const viewport=byId('map-scroll'), cell=rings.get(r.key).getBoundingClientRect();
-    const frame=viewport.getBoundingClientRect();
-    viewport.scrollLeft+=cell.left+cell.width/2-frame.left-frame.width/2;
-    viewport.scrollTop+=cell.top+cell.height/2-frame.top-frame.height/2;
-    byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
+    centrerCarte([rings.get(r.key)]);
    };contenu.append(target);
   }
   item.append(rang,contenu,score);list.append(item);
@@ -877,15 +932,21 @@ function basculerDuel(r){
 }
 function peindreTrajet(){
  for(const n of byId('map').querySelectorAll('.liaison'))n.remove();
- if(!trajetAlliance)return;
- for(const [cases,couleur] of [[trajetAlliance.sites,'#ffd77a'],[trajetAlliance.satellites,'#63fff1']])for(const xy of cases){
+ const trajet=allianceCible?.trajet??trajetAlliance;
+ if(!trajet)return;
+ for(const [cases,couleur,type] of [[trajet.sites,'#ffd77a','batiment'],[trajet.satellites,'#63fff1','satellite']])for(const xy of cases){
   const cellule=byId('map').querySelector('[data-case="'+xy.join(',')+'"]');
-  cellule?.append(svgElement('circle',{r:9,fill:'none',stroke:couleur,'stroke-width':2,class:'liaison'}));
+  const attrs={class:'liaison','data-liaison':type,'aria-hidden':'true'};
+  if(allianceCible&&type==='satellite'){
+   cellule?.append(svgElement('path',{...attrs,d:'M0 -7 L7 0 L0 7 L-7 0 Z',fill:couleur,stroke:'#10212d','stroke-width':1.5}));
+  }else{
+   cellule?.append(svgElement('circle',{...attrs,r:9,fill:'none',stroke:couleur,'stroke-width':2}));
+  }
  }
 }
 function effacerTrajet(){
  trajetAlliance=null;
- for(const n of byId('map').querySelectorAll('.liaison'))n.remove();
+ peindreTrajet();
  byId('alliance-trajet').textContent='';
 }
 function arreterAlliance(message=''){
@@ -895,6 +956,7 @@ function arreterAlliance(message=''){
  effacerTrajet();
 }
 function preparerAlliance(data){
+ allianceCible=null;
  arreterAlliance();
  positionAlliance=data?.gamestate?.name==='statePlayerTurn'?data:null;
  const outil=byId('alliance-outil'),liste=byId('alliance-sites');
@@ -911,6 +973,7 @@ function preparerAlliance(data){
  }
 }
 function chercherAlliance(borne=null){
+ effacerAllianceCible();
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
@@ -1243,8 +1306,11 @@ async function afficherVersion(){
 }
 function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
 byId('classement-complet').onchange=render;
-for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
-byId('clear').onclick=()=>{selected='';highlighted='';render()};
+for(const id of ['family','prep','clear']){
+ const effacer=()=>{selected='';highlighted='';effacerAllianceCible();render()};
+ if(id==='clear')byId(id).onclick=effacer;
+ else byId(id).onchange=effacer;
+}
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
 byId('zoom-in').onclick=()=>setZoom(zoom+0.5);
 byId('zoom-reset').onclick=()=>setZoom(1);
