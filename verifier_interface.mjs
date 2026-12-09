@@ -5,9 +5,17 @@ const h=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const w=readFileSync(new URL('./lecteur.js',import.meta.url),'utf8');
 new Function(h.split('<script>').pop().split('</script>')[0]);
 new Function(w);
+const atlasCarte=['carte-planetes.webp','carte-batiments.webp'].map(nom=>
+ readFileSync(new URL('./assets/'+nom,import.meta.url)));
+for(const atlas of atlasCarte){
+ assert.equal(atlas.toString('ascii',0,4),'RIFF');
+ assert.equal(atlas.toString('ascii',8,12),'WEBP');
+}
+assert.ok(atlasCarte.reduce((octets,atlas)=>octets+atlas.length,0)<=200*1024,
+          'Budget des illustrations de la carte dépassé');
 const extract=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
 const harness=['const rows=[],notes={}; const status={}; const byId=()=>status; const render=()=>{};',
- extract(h,'function appendMove(','function afficherCoups('),
+ extract(h,'function lireTrajetAlliance(','function afficherCoups('),
  extract(h,'function signatureDecision(','function render('),
  extract(h,'function afficherSequences(','function showExampleError('),
  'return {rows,notes,appendMove,signatureDecision,variantesAffichables,afficherSequences};'].join('\n');
@@ -38,6 +46,18 @@ assert.equal(api.notes.Alliance.B.plan,undefined);
 api.afficherSequences({coups:[{groupe:'Alliance',coup:'B',plan:11}],traites:2,total:2});
 assert.equal(api.notes.Alliance.B.raison_plan,undefined);
 console.log('Interface : syntaxe et 11 assertions isolées OK.');
+
+assert.deepEqual(api.rows[0].trajet,{sites:d1.signature[2],satellites:d1.signature[3]});
+assert.deepEqual(api.rows[2].trajet,{sites:d2.signature[2],satellites:d2.signature[3]});
+assert.equal(api.rows[3].trajet,null);
+api.appendMove('Alliance sans satellite','(-2, 0) + (-1, 0) + (0, 0) · tuile 1','0','direct');
+assert.deepEqual(api.rows.at(-1).trajet,{sites:[[-2,0],[-1,0],[0,0]],satellites:[]});
+api.appendMove('Alliance avec satellites','(-2, 0) + (0, 0) · satellites (-1, 0) · tuile 2','1 jeton','direct');
+assert.deepEqual(api.rows.at(-1).trajet,{sites:[[-2,0],[0,0]],satellites:[[-1,0]]});
+api.appendMove('Alliance via QIC','Réactiver la tuile 2','3 QIC','direct',null,null,
+ {signature:['Alliance via QIC','choix','tuile 2'],cases:[],satellites:[]});
+assert.equal(api.rows.at(-1).trajet,null);
+console.log('Localisation des alliances : tracé exact, différenciation des variantes, ancien tableau et réactivation vérifiés.');
 
 const guide=new Function([
  'const decrireTuiles=x=>x;',

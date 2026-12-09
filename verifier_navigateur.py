@@ -1,5 +1,6 @@
 """Import JSON et classement dans Chromium réel, avec moteur Pyodide."""
 import json
+import re
 import sys
 import threading
 from functools import partial
@@ -21,24 +22,53 @@ def main():
             erreurs=[]
             page.on('pageerror',lambda e: erreurs.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+            expect(page.locator('#count-total')).to_contain_text('Exemple sans estimation')
+            expect(page.locator('#position')).to_contain_text('Position d’exemple')
+            expect(page.locator('#import')).to_be_hidden()
+            page.locator('#position-import-button').click()
+            expect(page.locator('#import')).to_be_visible()
             page.locator('#import').set_input_files(str(export))
-            expect(page.locator('#decision')).to_contain_text('choix calculés.',timeout=180000)
+            expect(page.locator('#sequences-status')).to_be_visible(timeout=180000)
+            expect(page.locator('#position')).to_contain_text('Position importée')
+            expect(page.locator('#import')).to_be_hidden()
+            carte = page.locator('#map')
+            for atlas in ('atlas-planetes', 'atlas-batiments'):
+                expect(carte).to_have_class(re.compile(r'\b'+atlas+r'-pret\b'))
+            assert carte.locator('.planet-art').count() > 0
+            # BGA place le voisin +q en bas à droite et le voisin +r droit en bas.
+            centres = carte.locator('g[data-case]').evaluate_all("""cells => cells.map(cell => {
+                const {e, f} = cell.transform.baseVal.getItem(0).matrix;
+                return [cell.dataset.case, e, f];
+            })""")
+            centres = {tuple(map(int, cle.split(','))): (x, y) for cle, x, y in centres}
+            q, r = next((q, r) for q, r in centres if (q+1, r) in centres and (q, r+1) in centres)
+            x, y = centres[q, r]
+            xq, yq = centres[q+1, r]
+            xr, yr = centres[q, r+1]
+            assert xq > x and yq > y and xr == x and yr > y, 'Orientation de la carte différente de BGA'
             # Le statut de fin actuel annonce explicitement la couverture
             # bornée ; un simple arrêt ou un message d'erreur ne suffit pas.
-            import re
             expect(page.locator('#sequences-status')).to_have_text(
-                re.compile(r'^Anticipation bornée terminée · [1-9]\d* coups examinés · [1-9]\d* plans classés · Comparaisons approfondies soumises au budget de calcul ; résultat non exhaustif\.\s*$'),
+                re.compile(r'^Anticipation terminée · [1-9]\d* coups? examinés? · Recherche partielle$'),
                 timeout=900000)
+            expect(page.locator('#count-total')).to_contain_text(re.compile(r'· [1-9]\d* plans? classés?$'))
             expect(page.locator('#stop-plans')).to_be_hidden()
             expect(page.locator('#moves tr').first).to_be_visible()
+            detail=page.locator('#moves .move-disclosure').first
+            expect(detail.locator('.execution-guide')).to_be_hidden()
+            detail.locator('summary').first.click()
+            expect(detail.locator('.execution-guide')).to_be_visible()
+            page.evaluate('render()')
+            expect(detail.locator('.execution-guide')).to_be_visible()
             # Vérifier le nombre de candidats et la conservation des variantes,
             # indépendamment des éventuelles lignes de détail dans le tableau.
             def compte():
-                import re
-                texte=page.locator('#count').inner_text()
-                m=re.search(r'(\d+) (?:décisions|variantes) affichées / (\d+) variantes',texte)
-                assert m, texte
-                return tuple(map(int,m.groups()))
+                texte=page.locator('#count-total').inner_text()
+                total=re.match(r'(\d+) variantes? légales? · (\d+) plans? classés?',texte)
+                visibles=page.locator('#count-filtre').inner_text()
+                affichees=re.match(r'(\d+) (?:décisions?|variantes?) affichées?',visibles)
+                assert total and affichees, (texte,visibles)
+                return int(affichees[1]),int(total[1])
             synthese,total=compte()
             assert 0<synthese<=min(10,total)
             page.locator('#classement-complet').check()
@@ -63,6 +93,23 @@ def main():
             assert compte()==(generes,generes)
             expect(page.locator('#moves .score-unit',has_text='Non classé').first).to_be_visible()
             assert not page.locator('#moves .move-score',has_text='NaN').count()
+            # Une décision légale sans plan doit rester accessible avec les mêmes filtres.
+            famille=page.evaluate("""() => {
+                const r=rows.find(c=>c.group!=='Académie'&&c.group!=='Bricolage');
+                for(const n of Object.values(notes[r.group]||{})){
+                    delete n.plan;
+                    delete n.gain_irrevocable;
+                }
+                return r.group;
+            }""")
+            page.locator('#classement-complet').uncheck()
+            page.locator('#family').select_option(famille)
+            expect(page.locator('#moves-empty-text')).to_have_text('Aucune décision classée pour ces filtres.')
+            page.locator('#voir-variantes').click()
+            expect(page.locator('#family')).to_have_value(famille)
+            expect(page.locator('#classement-complet')).to_be_checked()
+            expect(page.locator('#moves tr').first).to_be_visible()
+            expect(page.locator('#count-filtre')).to_contain_text('avec ces filtres')
             assert not erreurs, erreurs
             print(json.dumps(dict(decisions=synthese,variantes=total,chromium='OK')))
             browser.close()
