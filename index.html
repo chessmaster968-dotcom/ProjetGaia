@@ -33,17 +33,38 @@
 .move-details dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:.83rem}
 .move-details dt{color:#c6d9e4}.move-details dd{margin:0;font-variant-numeric:tabular-nums}
 .move-details .loss{color:#f6b7a5}.move-details .gain{color:#a6e6ba}.move-details .original{border-top:1px solid var(--line);padding-top:7px}
+.rank-table .move td{padding-top:8px;padding-bottom:8px}
+.rank-table #moves tr:not(.move-best):first-child{box-shadow:none;background:transparent}
+.rank-table .move-best{background:#223848;box-shadow:inset 3px 0 var(--gold)}
+.move-brief .move-cost{margin-top:2px}
+.rank-table td:last-child .target{min-height:32px;margin:6px 0 0;padding:4px 8px;font-size:.81rem}
+.move-disclosure{margin-top:4px;font-size:.83rem}
+.move-detail-body{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+.move-detail-body>button{margin:6px 8px 0 0}
+.move-alert{display:block;color:#ffdb9e;margin-top:3px;font-size:.8rem}
 @media(max-width:760px){.layout{grid-template-columns:1fr}.rank-table th:first-child{width:33px}.rank-table th:last-child{width:78px}.rank-table td{padding:10px 5px}}
 .urgency{display:block;color:#ffdb9e;font-size:.74rem;margin-top:4px}
 
 #map.has-target .ring{opacity:.2}
 #map-marker{pointer-events:none;color:#63fff1}
 #map-target-info{border-left:4px solid #63fff1;padding:5px 10px;color:#e3fffc;margin:4px 0 8px}
-.anticipation-status{font-size:.82rem;color:#c3d9e8;border-left:3px solid #6dcab8;padding:8px 10px;background:#10232f;border-radius:4px;margin:12px 0}
+.ranking-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin:8px 0}
+.ranking-controls p,.ranking-controls label{margin:0}
+.ranking-controls label{font-size:.84rem;white-space:nowrap}
+#count{font-size:.89rem}
+#count-total{display:block;font-weight:650}#count-filtre{display:block;color:#c5d4dc}
+.ranking-status{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;margin:4px 0 8px}
+.anticipation-status{font-size:.8rem;color:#c3d9e8;margin:0}
+.ranking-help{font-size:.8rem;color:#bfdfdf}
+.ranking-help[open]{flex-basis:100%}
+.ranking-help summary{cursor:pointer}
+.ranking-help p{margin:5px 0}
+.moves-empty{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#10232f}
+.moves-empty p{margin:0}.moves-empty button:not([hidden]){margin-top:8px}
 .anticipation-value{display:block;color:#a7e9da;font-size:.74rem;margin-top:5px;font-weight:650}
 .rank-table thead th{position:sticky;top:0;z-index:1}
 .rank-table tbody tr:hover{background:#203746}
-.rank-table th:last-child{width:120px}
+.rank-table th:last-child{width:100px}
 @media(max-width:760px){.rank-table th:last-child{width:91px}.anticipation-value{font-size:.68rem}}
 #alliance-sites{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}#alliance-sites label{white-space:nowrap}#alliance-sites input{width:auto}#alliance-numero{width:7em}.liaison{pointer-events:none}
 #duel{background:#10232f;border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0}
@@ -52,33 +73,79 @@
 #duel-colonnes article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
 #duel-colonnes details{margin:8px 0}#duel-colonnes ul{max-height:14rem;overflow:auto;padding-left:1.2rem}
 @media(max-width:600px){#duel-colonnes{grid-template-columns:1fr}}
-.execution-guide{margin:12px 0;padding:12px;border:1px solid #6dcab8;border-radius:8px;background:#10232f;text-align:left}.execution-guide ol.execution-steps{list-style:none;padding:0;margin:8px 0}.execution-steps li{display:flex;align-items:flex-start;gap:10px}.execution-numero{display:inline-flex;flex:0 0 25px;height:25px;align-items:center;justify-content:center;border-radius:50%;background:#315c67;color:white;font-weight:700;font-variant-numeric:tabular-nums}.execution-guide li{margin:6px 0;color:#edf5f5}.execution-guide p{margin:6px 0;color:#d4e5e9;font-size:.88rem}.execution-cible{color:#ffd77a;font-size:1.05rem;margin:6px 0}.execution-futur{border-top:1px solid #395364;margin-top:12px;padding-top:10px}.execution-futur>strong:first-child{color:#a7e9da}
-.plan-suite{display:block;color:#a7e9da;font-weight:650;margin-top:8px}.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
+.execution-guide{margin:12px 0;padding:12px;border:1px solid #6dcab8;border-radius:8px;background:#10232f;text-align:left}.execution-guide ol.execution-steps{list-style:none;padding:0;margin:8px 0}.execution-steps li{display:flex;align-items:flex-start;gap:10px}.execution-numero{display:inline-flex;flex:0 0 25px;height:25px;align-items:center;justify-content:center;border-radius:50%;background:#315c67;color:white;font-weight:700;font-variant-numeric:tabular-nums}.execution-guide li{margin:6px 0;color:#edf5f5}.execution-guide p{margin:6px 0;color:#d4e5e9;font-size:.88rem}.execution-futur{border-top:1px solid #395364;margin-top:12px;padding-top:10px}.execution-futur>strong:first-child{color:#a7e9da}
+.plan-raison{margin:8px 0;font-size:.94rem;color:#eef3ed}
+.simulator-header,.simulator-brand,.simulator-header nav,.position-toolbar,.position-actions{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;
+}
+.simulator-header{justify-content:space-between;margin-bottom:12px;padding-bottom:10px}
+.simulator-header h1{font-size:clamp(26px,2.4vw,36px)}
+#release-version{color:var(--gold);font-size:.84rem}
+#interface-version{color:var(--muted);font-size:.76rem}
+.simulator-header nav a,.position-panel a{color:#a7e9da}
+.simulator-header nav a{font-size:.9rem;text-underline-offset:4px}
+.simulator-header nav a[aria-current]{color:var(--gold);font-weight:650}
+.position-panel{margin-bottom:14px;padding:10px 14px}
+.position-toolbar{justify-content:space-between}
+#position{margin:0;color:#e3edf3;font-size:.94rem}
+.position-actions{gap:8px}
+.position-actions button{font-size:.88rem}
+#position-import-button{background:#ecc77e;border-color:#ecc77e;color:#132330;font-weight:650}
+.position-actions button[aria-expanded=true]{outline:1px solid #e8c987;outline-offset:2px}
+.position-options{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+.import-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+.import-sources label{margin-top:0}
+.import-sources input{max-width:100%}
+#bga-form{margin:0}
+.bga-import-field{display:flex;flex-wrap:wrap;gap:8px}
+.bga-import-field input{flex:1;min-width:12ch}
+.position-panel input[type=url],.position-panel input[type=password]{
+ padding:7px 10px;border:1px solid #68818d;border-radius:6px;background:#10232f;color:#f4f0e6;font:inherit;
+}
+.position-options details{margin:10px 0}
+.position-options summary{cursor:pointer;color:#d4e4ee}
+#mode-suites{width:auto}
+.position-test{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.position-panel [role=status]{margin:6px 0 0;font-size:.86rem}
+.position-panel [role=status]:empty{display:none}
+@media(max-width:760px){.import-sources{grid-template-columns:1fr}}
 </style><link rel="stylesheet" href="assets/interface.css">
 <main>
-<header class="game-banner"><img src="assets/plateau.webp" alt="" width="960" height="616"><div class="banner-copy"><nav aria-label="Navigation du projet"><a href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a href="factions.html">Choix des factions</a></nav><h1>Projet Gaia</h1><strong id="release-version" style="color:#ffd77a" hidden></strong> <small id="interface-version" style="color:#ffd77a">Interface · Guide BGA V3</small><p id="position">Chargement de la position…</p></div><a class="credit" href="https://capstone-games.com/products/gaia-project">Photo · Capstone Games</a></header>
-<section class="import-panel" style="margin-bottom:18px"><label for="import">Analyser mon export BGA (.json)</label>
-<input id="import" type="file" accept=".json,application/json">
+<header class="simulator-header">
+<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="release-version" hidden></strong><small id="interface-version">Interface · Guide BGA V3</small></div>
+<nav aria-label="Navigation du projet"><a href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a href="factions.html">Choix des factions</a></nav>
+</header>
+<section class="position-panel" aria-label="Position de la partie">
+<div class="position-toolbar">
+<p id="position">Chargement de la position d’exemple…</p>
+<div class="position-actions">
+<button id="position-import-button" type="button" aria-expanded="false" aria-controls="import-position">Importer une position</button>
+<button id="position-options-button" type="button" aria-expanded="false" aria-controls="simulation-options">Options avancées</button>
+</div></div>
+<div id="import-position" class="position-options" hidden>
+<div class="import-sources">
+<div><label for="import">Fichier exporté depuis BGA (.json)</label><input id="import" type="file" accept=".json,application/json"></div>
 <form id="bga-form">
-<label for="bga-url">Lien de la partie BGA</label>
-<input id="bga-url" type="url" required placeholder="https://boardgamearena.com/…">
-<button id="bga-submit">Importer depuis BGA</button>
-<a href="https://github.com/chessmaster968-dotcom/ProjetGaia/tree/feat/import-bga/extension-bga">Installer l’extension Chrome ou Edge</a>
+<label for="bga-url">Adresse de la partie BGA</label>
+<div class="bga-import-field"><input id="bga-url" type="url" required placeholder="https://boardgamearena.com/…"><button id="bga-submit" type="submit">Importer depuis BGA</button></div>
 <p id="bga-status" role="status"></p>
-</form>
-<label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
-<details style="grid-column:1/-1"><summary>Importer depuis l’adresse de ma partie BGA (Chrome ou Edge)</summary>
-<p>Une seule installation sur ton PC : <a style="color:#a7e9da" href="assets/import-bga.zip" download>télécharger l’extension</a>, décompresser le ZIP, puis ouvrir <code>chrome://extensions</code> ou <code>edge://extensions</code>. Active le mode développeur et clique sur « Charger l’extension non empaquetée » pour sélectionner le dossier décompressé.</p>
+</form></div>
+<details id="bga-installation"><summary>Installer l’extension Chrome ou Edge</summary>
+<p><a href="assets/import-bga.zip" download>Télécharge l’extension</a> et décompresse le ZIP. Dans <code>chrome://extensions</code> ou <code>edge://extensions</code>, active le mode développeur puis clique sur « Charger l’extension non empaquetée » et sélectionne le dossier décompressé.</p>
 <p>Depuis le plateau BGA, ouvre l’extension « Projet Gaia – Importer ma table » et clique sur « Analyser cette partie ». Tu peux aussi y coller l’adresse du plateau. Chaque clic importe une nouvelle position depuis ta session.</p></details>
-<div style="grid-column:1/-1">
+</div>
+<div id="simulation-options" class="position-options" hidden>
+<label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
+<p id="simulation-diagnostics" role="status"></p>
+<div class="position-test">
 <button type="button" id="save-test-position" disabled>Enregistrer la position de test</button>
 <details id="save-test-settings"><summary>Authentification GitHub (envoi privé)</summary>
 <label for="save-test-token">Jeton GitHub limité au dépôt ProjetGaia-positions (Contents: lecture et écriture)</label>
 <input id="save-test-token" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton temporaire">
 <label style="display:block"><input id="remember-test-token" type="checkbox"> Mémoriser mon jeton sur cet appareil</label><p>Sans cette option, le jeton reste limité à cet onglet. Avec cette option, il est conservé dans le navigateur entre les onglets et redémarrages, accessible aux scripts de même origine. À utiliser uniquement sur un appareil de confiance avec un jeton limité au dépôt de positions. « Oublier le jeton GitHub » supprime les deux mémorisations. Aucun envoi vers un dépôt public n’est autorisé. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Créer un jeton limité</a>.</p></details>
 <button type="button" id="forget-test-token" hidden>Oublier le jeton GitHub</button>
-<p id="save-test-status" role="status" aria-live="polite" style="font-weight:600;overflow-wrap:anywhere;margin:8px 0"></p>
-</div>
+<p id="save-test-status" role="status" aria-live="polite" style="font-weight:600;overflow-wrap:anywhere"></p>
+</div></div>
 <p id="decision" role="status"></p><p id="brico-protection" role="status" hidden style="font-weight:bold;color:#d49b32"></p>
 </section>
 <section id="faction-comparison-panel" hidden style="margin-top:18px"><h2>Choix des factions</h2><p id="faction-comparison-status" role="status"></p><p>Notes indicatives sur 10, sans simulation de partie. L’enchère est un budget stratégique, pas une prévision de PV.</p><div style="overflow:auto"><table id="faction-comparison-table" style="width:100%;min-width:560px"></table></div></section>
@@ -106,18 +173,45 @@
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
-<p id="urgence-info" class="key" hidden></p><p id="sequences-status" class="anticipation-status" role="status" hidden></p><button id="stop-plans" type="button" hidden>Interrompre l’anticipation</button><section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
+<div class="ranking-controls"><p id="count" aria-live="polite" hidden><span id="count-total"></span><small id="count-filtre"></small></p><label><input type="checkbox" id="classement-complet"> Toutes les variantes</label></div>
+<div class="ranking-status">
+<p id="sequences-status" class="anticipation-status" role="status" hidden></p><button id="stop-plans" type="button" hidden>Interrompre l’anticipation</button>
+<details class="ranking-help"><summary>Lire le classement</summary>
+<p>Les PV immédiats sont gagnés maintenant. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs. Le budget de calcul limite le nombre de plans et de réponses adverses examinés.</p>
+<p id="urgence-info" hidden></p>
+</details></div>
+<section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
 <p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
-<button id="duel-effacer" type="button">Effacer la comparaison</button></section><p class="key">Les PV immédiats sont gagnés sur la piste de score. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs.</p><label><input type="checkbox" id="classement-complet"> Afficher toutes les variantes</label><p id="count" aria-live="polite"></p><button id="clear" hidden>Effacer la sélection de case</button><table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
+<button id="duel-effacer" type="button">Effacer la comparaison</button></section><button id="clear" hidden>Effacer la sélection de case</button>
+<div id="moves-empty" class="moves-empty" hidden><p id="moves-empty-text" role="status"></p><button id="voir-variantes" type="button" hidden>Voir les variantes légales</button><button id="reset-filtres" type="button" hidden>Réinitialiser les filtres</button></div>
+<table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
 </section></div>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
+const commandesPosition=['position-import-button','position-options-button'].map(byId);
+function afficherVoletPosition(bouton,ouvert){
+ const volet=byId(bouton.getAttribute('aria-controls'));
+ if(!ouvert&&volet.contains(document.activeElement))bouton.focus();
+ volet.hidden=!ouvert;
+ bouton.setAttribute('aria-expanded',String(ouvert));
+}
+for(const bouton of commandesPosition){
+ bouton.onclick=()=>{
+  const ouvrir=bouton.getAttribute('aria-expanded')==='false';
+  for(const commande of commandesPosition)afficherVoletPosition(commande,commande===bouton&&ouvrir);
+ };
+}
+function afficherPosition(d,provenance,faction,phase){
+ byId('position').textContent=[provenance,faction,'Manche '+d.board.roundNum,
+  'Coup '+(d.notifications?.move_nbr??'?'),phase,d.board.config?.lostFleet?'La Flotte perdue':'']
+  .filter(Boolean).join(' · ');
+}
 const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e9eef1','#64b68a','#a07cc0','#c7ad78','#a59286','#c59fa6'];
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
-let notes={}, modePlans=false, protectionBricolage=0;
+let notes={}, modePlans=false, protectionBricolage=0, etatCoups='attente';
 function gainBricolageExport(d){const p=d.players?.[String(d.gamestate?.active_player)];if(!p||Number(p.raceId)!==15||Number(p.hasPassed)||Number(p.buildings?.['9'])!==0||Number(p.hasUsedPiAction)||Number(d.board?.usedActions?.[45])!==0)return 0;return Number(p.activeTinkerTokenId)===5?Math.max(0,Math.min(3,15-Number(p.knowledge))):0;}
 let selected='', highlighted='', zoom=1;
 function svgElement(tag,attrs){
@@ -138,7 +232,7 @@ function parseMoves(source){
 function resetBoard(){
  viderDuel();
  preparerAlliance(null);
- rows.length=0;rings.clear();notes={};
+ rows.length=0;rings.clear();notes={};etatCoups='attente';
  showMapTarget('');
  byId('urgence-info').hidden=true;
  byId('sequences-status').hidden=true;
@@ -198,6 +292,7 @@ function appendMove(group,label,cost,prep,number,balances,decision){
 }
 function afficherCoups(d,moves,decisions={}){
  rows.length=0;
+ etatCoups='disponibles';
  const filtre=byId('family'), famille=filtre.value;
  filtre.options.length=1;
  for(const [group,choices] of Object.entries(moves)){
@@ -399,6 +494,41 @@ function variantesAffichables(rows,noteFor,plans,complet){
  // Une absence de plan est un résultat du calcul, pas une preuve d'illégalité.
  return plans&&!complet?rows.filter(r=>noteFor(r)?.plan!==undefined||noteFor(r)?.gain_irrevocable):rows;
 }
+function notesCalculees(){return Object.values(notes).flatMap(Object.values)}
+function quantite(n,singulier,pluriel=singulier+'s'){return n+' '+(n>1?pluriel:singulier)}
+function afficherResumeCoups({visibles,legales,filtre,complet,plans}){
+ const connus=etatCoups==='exemple'||etatCoups==='disponibles';
+ byId('count').hidden=!connus;
+ if(connus){
+  const evaluations=notesCalculees();
+  const evaluation=etatCoups==='exemple'?'Exemple sans estimation':plans
+   ?quantite(evaluations.filter(n=>n.plan!==undefined).length,'plan classé','plans classés')
+   :quantite(evaluations.filter(n=>(n.priorite??n.score)!==undefined).length,'choix évalué','choix évalués');
+  const total=quantite(rows.length,'variante légale','variantes légales')+' · '+evaluation;
+  const affiches=complet?quantite(visibles,'variante affichée','variantes affichées')
+                        :quantite(visibles,'décision affichée','décisions affichées');
+  const selection=affiches+(filtre?' · '+quantite(legales,'variante légale','variantes légales')+' avec ces filtres':'')
+                           +(selected?' · Case ('+selected+')':'');
+  if(byId('count-total').textContent!==total)byId('count-total').textContent=total;
+  if(byId('count-filtre').textContent!==selection)byId('count-filtre').textContent=selection;
+ }
+ let message='';
+ if(etatCoups==='attente')message='Recherche des coups légaux…';
+ else if(etatCoups==='interrompus')message='Les coups légaux n’ont pas pu être calculés.';
+ else if(!rows.length)message='Aucune variante légale trouvée pour cette position.';
+ else if(!legales)message='Aucune variante légale avec ces filtres.';
+ else if(!visibles)message=filtre?'Aucune décision classée pour ces filtres.':'Aucune décision classée pour le moment.';
+ const avis=byId('moves-empty-text');
+ if(avis.textContent!==message)avis.textContent=message;
+ byId('moves-empty').hidden=!message;
+ byId('voir-variantes').hidden=!connus||!legales||Boolean(visibles)||complet;
+ byId('reset-filtres').hidden=!connus||!filtre||Boolean(legales);
+}
+function signalerEchecGeneration(){
+ if(etatCoups!=='attente')return;
+ etatCoups='interrompus';
+ render();
+}
 function render(){
  showMapTarget(highlighted);
  const group=byId('family').value,prep=byId('prep').value;
@@ -412,10 +542,12 @@ function render(){
  const ordre=(a,b)=>Number(passageProtege(a))-Number(passageProtege(b))
                     ||(valeurAffichee(noteFor(b))??-Infinity)-(valeurAffichee(noteFor(a))??-Infinity)
                     ||(noteFor(a)?.charge_adverse??0)-(noteFor(b)?.charge_adverse??0);
- const filtered=compares.filter(r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct')));
+ const correspondAuxFiltres=r=>(!group||r.group===group)&&(!prep||(prep==='direct')===(plans&&noteFor(r)?.transition?noteFor(r).transition.paiement.length===0:r.prep==='direct'));
+ const correspondALaCase=r=>!selected||r.cases.includes(selected);
+ const filtered=compares.filter(correspondAuxFiltres);
  const keys=new Set(filtered.flatMap(r=>r.cases));
  for(const [key,ring] of rings)ring.setAttribute('stroke',key===selected||key===highlighted?'white':keys.has(key)?'#ffd77a':'none');
- const candidats=filtered.filter(r=>!selected||r.cases.includes(selected)).sort(ordre);
+ const candidats=filtered.filter(correspondALaCase).sort(ordre);
  const groupes=new Map();
  for(const r of candidats){
   const cle=signatureDecision(r);
@@ -441,9 +573,12 @@ function render(){
  }
  const visible=(complet?candidats:group==='Académie'?representants:retenus).filter(r=>complet||group==='Passer'||!passageProtege(r));
  if(protectionBricolage>0&&!group&&!selected){const brico=representants.find(r=>r.group==='Bricolage');if(brico&&!visible.includes(brico))visible.unshift(brico);}
- byId('count').textContent=visible.length+(complet?' variantes affichées / ':' décisions affichées / ')+candidats.length+' variantes ('+groupes.size+' décisions distinctes)'+(selected?' · case ('+selected+')':'');
+ const filtre=Boolean(group||prep||selected);
+ const legales=filtre?rows.filter(r=>correspondAuxFiltres(r)&&correspondALaCase(r)).length:rows.length;
+ afficherResumeCoups({visibles:visible.length,legales,filtre,complet,plans});
  byId('clear').hidden=!selected;
  const list=byId('moves');list.replaceChildren();
+ list.closest('table').hidden=!visible.length;
  const nombre=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
  function el(tag,texte,classe){
   const node=document.createElement(tag);
@@ -470,15 +605,41 @@ function render(){
   const rang=el('td',classe&&!passageProtege(r)?String(rangs.get(r)??'—'):'—');
   const contenu=el('td'),score=el('td');
   const {titre,effets}=presenterCoup(r.label);
-  const premier=plans && classement[0]===r && evaluation?.transition && !passageProtege(r);
-  contenu.append(el('span',premier?'À jouer maintenant':r.group,'move-family'),el('strong',premier?actionLisible(r):titre,'move-title'),
-                 el('span','Coût : '+r.cost+(evaluation?.pv?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  const premier=plans && !group && !prep && !selected && classement[0]===r && evaluation?.transition && !passageProtege(r);
+  const alliance=['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(r.group);
+  const [batiments,satellites='']=alliance?r.label.split(' · tuile')[0].split(' · satellites '):[];
+  const coord=texte=>Array.from(texte.matchAll(/\((-?\d+),\s*(-?\d+)\)/g),m=>m[1]+','+m[2]);
+  const nbSatellites=coord(satellites).length;
+  const tuile=alliance?titre.match(/(?:^| · )(tuile \d+(?: \([^)]*\))?)/i)?.[1]:null;
+  const intitule=alliance
+   ? [r.group==='Agrandir l’alliance Ivits'?'Agrandir l’alliance':'Former une alliance',tuile].filter(Boolean).join(' · ')
+   : r.group==='Puissance'||titre.startsWith(r.group)?titre:r.group+' · '+titre;
+  const resume=el('div');
+  const bref=el('div',undefined,'move-brief');
+  const volet=panneau('coup','move-details move-disclosure');
+  const detailCoup=el('div',undefined,'move-detail-body');
+  if(premier){
+   item.classList.add('move-best');
+   resume.append(el('span','Meilleur plan analysé','move-family'));
+  }
+  resume.append(el('strong',intitule,'move-title'),el('span','Coût · '+r.cost+
+   (Number.isFinite(evaluation?.pv)?' · '+nombre.format(evaluation.pv)+' PV immédiats':''),'move-cost'));
+  if(alliance){
+   const nbBatiments=coord(batiments).length;
+   resume.append(el('span',nbBatiments+' bâtiment'+(nbBatiments===1?'':'s')+' à relier · '+
+    nbSatellites+' satellite'+(nbSatellites===1?'':'s'),'move-cost'));
+  }
+  if(passageProtege(r))resume.append(el('strong','Passage déconseillé · gain de faction perdu','move-alert'));
+  if(evaluation?.gain_irrevocable)resume.append(el('strong','Gain de faction gratuit à ne pas laisser expirer','move-alert'));
+  bref.append(resume);
+  volet.append(el('summary','Détails du coup'),detailCoup);
+  contenu.append(bref,volet);
   {
    const g=guideExecution(r,evaluation);
    const guide=el('div',undefined,'execution-guide');
-   guide.append(el('strong',premier?'À faire sur BGA — maintenant':'Mode opératoire de ce coup'));
-   if(g.cible)guide.append(el('strong','Cible : '+g.cible,'execution-cible'));
-   if(g.rechercheEclipse&&!g.complement)guide.append(el('p','Ce coup est une progression de recherche, pas une construction de mine.'));
+   const mine=evaluation?.mine;
+   guide.append(el('strong','À faire sur BGA maintenant'));
+   if(mine?.acces.length)guide.append(el('p','Tu disposes de '+mine.qic_depart+' QIC. '+mine.acces.join(' ')));
    const liste=el('ol',undefined,'execution-steps');
    for(const [i,instruction] of g.etapes.entries()){
     const ligne=el('li');
@@ -486,27 +647,15 @@ function render(){
     liste.append(ligne);
    }
    guide.append(liste);
+   if(mine&&!evaluation.transition)guide.append(el('p','Après paiement · '+mine.solde));
    if(g.suite){
     const futur=el('div',undefined,'execution-futur');
-    futur.append(el('strong','Plus tard — après les autres joueurs'),el('p',g.suite));
-    if(g.suiteCible)futur.append(el('strong','Cible envisagée : '+g.suiteCible,'execution-cible'));
-    futur.append(el('small','Ne pas exécuter maintenant : réévaluer après les réponses adverses.'));
+    futur.append(el('strong','Suite envisagée'),el('p',suiteLisible(evaluation)),
+     el('small','Réévalue cette suite après les réponses adverses.'));
     guide.append(futur);
    }
-   if(r.key&&rings.has(r.key)&&g.cible){
-    const bouton=el('button','Localiser la cible sur la carte','target');bouton.type='button';
-    bouton.onclick=()=>{const cible=contenu.querySelector('button.execution-map-target');if(cible)cible.click()};
-    guide.append(bouton);
-   }
-   if(premier||r===visible[0])contenu.append(guide);
-   else{
-    const volet=panneau('execution');
-    volet.append(el('summary','Comment jouer ce coup ?'),guide);
-    contenu.append(volet);
-   }
+   detailCoup.append(guide);
   }
-  if(passageProtege(r))contenu.append(el('strong','Passage déconseillé : gain de faction définitivement perdu.','loss'));
-  if(evaluation?.gain_irrevocable)contenu.append(el('strong','Gain de faction gratuit à ne pas laisser expirer.','gain'));
   const variantes=groupes.get(signatureDecision(r))||[];
   if(!complet && variantes.length>1){
    const detail=panneau('variantes');
@@ -515,19 +664,18 @@ function render(){
     const ligne=el('p',decrireTuiles(v.label)+' · '+v.cost+' · '+(valeurAffichee(noteFor(v))===undefined?'non classé':nombre.format(valeurAffichee(noteFor(v)))));
     detail.append(ligne);
    }
-   contenu.append(detail);
+   detailCoup.append(detail);
   }
   if(evaluation?.plan!==undefined){
    if(premier){
-    contenu.append(el('span','Suite envisagée · '+suiteLisible(evaluation),'plan-suite'));
     const facteurs=Object.entries(evaluation.composantes||{}).filter(([k])=>facteursPlan[k]).sort((a,b)=>b[1]-a[1]);
     const haut=facteurs[0],bas=facteurs.at(-1);
-    if(haut?.[1]>0)contenu.append(el('p','Principal avantage du plan : '+facteursPlan[haut[0]]+' ('+nombre.format(haut[1])+' PV équiv.).'+(bas[1]<0?' Le principal recul concerne '+facteursPlan[bas[0]]+' ('+nombre.format(bas[1])+' PV équiv.).':''),'plan-raison'));
+    if(haut?.[1]>0)detailCoup.append(el('p','Principal avantage du plan : '+facteursPlan[haut[0]]+' ('+nombre.format(haut[1])+' PV équiv.).'+(bas[1]<0?' Le principal recul concerne '+facteursPlan[bas[0]]+' ('+nombre.format(bas[1])+' PV équiv.).':''),'plan-raison'));
    }
-   const reactions=(premier&&evaluation.reponses.length>0)||evaluation.reponses.length>3?panneau('reactions'):contenu;
-   if(reactions!==contenu){
+   const reactions=(premier&&evaluation.reponses.length>0)||evaluation.reponses.length>3?panneau('reactions'):detailCoup;
+   if(reactions!==detailCoup){
     reactions.append(el('summary',evaluation.reponses.length+' réponses adverses simulées'));
-    contenu.append(reactions);
+    detailCoup.append(reactions);
    }
    const passage=evaluation.passage_intermediaire;
    const preparation=evaluation.action_intermediaire;
@@ -540,43 +688,31 @@ function render(){
    }
    if(preparation?.index===evaluation.reponses.length)afficherPreparation();
    if(passage?.index===evaluation.reponses.length)afficherPassage();
-   if(passage&&reactions!==contenu)contenu.append(el('small',(preparation?decrireTuiles(preparation.coup.split(' · +')[0])+' → ':'Après ton premier coup → ')+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
-   if(!premier)contenu.append(el('strong','Puis → '+suiteLisible(evaluation),'move-title'));
+   if(passage&&reactions!==detailCoup)detailCoup.append(el('small',(preparation?decrireTuiles(preparation.coup.split(' · +')[0])+' → ':'Après ton premier coup → ')+decrireTuiles(passage.coup.split(' · revenu')[0]),'move-cost'));
   }
   if(evaluation?.alternative){
    const a=evaluation.alternative;
-   contenu.append(el('small','Si '+a.joueur+' joue '+decrireTuiles(a.coup.split(' · +')[0])+' : '+nombre.format(a.plan)+' PV équiv. · suite : '+decrireTuiles(a.suite.split(' · +')[0]),'move-cost'));
+   detailCoup.append(el('small','Si '+a.joueur+' joue '+decrireTuiles(a.coup.split(' · +')[0])+' : '+nombre.format(a.plan)+' PV équiv. · suite : '+decrireTuiles(a.suite.split(' · +')[0]),'move-cost'));
   }
   if(evaluation?.puissance_alliance){
    const {bols,acces}=evaluation.puissance_alliance;
    const date=m=>m===7?'hors des six manches':'manche '+m;
-   contenu.append(el('small','Après l’alliance · bols I/II/III '+bols.join('/')+' · seuil 4 : '+date(acces[0])+' · seuil 6 : '+date(acces[1])+' (revenus actuels seuls).','move-cost'));
+   detailCoup.append(el('small','Après l’alliance · bols I/II/III '+bols.join('/')+' · seuil 4 : '+date(acces[0])+' · seuil 6 : '+date(acces[1])+' (revenus actuels seuls).','move-cost'));
   }
   if(evaluation?.comparaison_report){
    const b=evaluation.comparaison_report,detail=panneau('report');
    detail.append(el('summary','Comparer l’alliance sur trois actions'),
     el('p','Alliance maintenant → booster '+b.maintenant.booster+' → '+decrireTuiles(b.maintenant.suite)+' · '+nombre.format(b.maintenant.score)+' PV équiv.'),
     el('p',b.preparation+' → booster '+b.report.booster+' → '+decrireTuiles(b.report.suite)+' · '+nombre.format(b.report.score)+' PV équiv.'));
-   contenu.append(detail);
-  }
-  if(evaluation?.mine){
-   const mine=evaluation.mine, guide=panneau('mine');
-   guide.append(el('summary','Comment construire cette mine ?'));
-   if(mine.acces.length)guide.append(el('p','Tu disposes de '+mine.qic_depart+' QIC. '+mine.acces.join(' ')));
-   const etapes=el('ol');
-   for(const instruction of (evaluation.transition?.paiement??mine.conversions))etapes.append(el('li',instruction));
-   etapes.append(el('li','Construis sur '+titre+' en payant '+r.cost+'.'));
-   guide.append(etapes);
-   if(!evaluation.transition)guide.append(el('p','Après paiement · '+mine.solde));
-   contenu.append(guide);
+   detailCoup.append(detail);
   }
   if(classe){
    score.append(el('strong',nombre.format(valeurAffichee(evaluation)),'move-score'+(valeurAffichee(evaluation)<0?' negative':'')),
                 el('small','PV équiv.','score-unit'));
-   if(evaluation.renoncement_certain?.penalite>0)score.append(el('span','Perte certaine : '+Object.entries(evaluation.renoncement_certain.gains).map(([k,v])=>v+' '+k).join(', '),'loss'));
-   if(!plans&&evaluation.renoncement?.penalite>0)score.append(el('span','Renoncement −'+nombre.format(evaluation.renoncement.penalite),'loss'));
-   if(!plans&&evaluation.urgence>0)score.append(el('span','Urgence +'+nombre.format(evaluation.urgence),'urgency'));
-   if(evaluation.anticipation!==undefined)score.append(el('span','Anticip. '+(evaluation.anticipation>0?'+':'')+nombre.format(evaluation.anticipation),'anticipation-value'));
+   if(evaluation.renoncement_certain?.penalite>0)detailCoup.append(el('p','Perte certaine · '+Object.entries(evaluation.renoncement_certain.gains).map(([k,v])=>v+' '+k).join(', '),'loss'));
+   if(!plans&&evaluation.renoncement?.penalite>0)detailCoup.append(el('p','Renoncement '+nombre.format(-evaluation.renoncement.penalite),'loss'));
+   if(!plans&&evaluation.urgence>0)detailCoup.append(el('p','Urgence '+nombre.format(evaluation.urgence),'urgency'));
+   if(evaluation.anticipation!==undefined)detailCoup.append(el('p','Anticipation '+nombre.format(evaluation.anticipation),'anticipation-value'));
   }else {score.append(el('span',plans?'Non classé':'—','score-unit'));if(plans&&evaluation?.score!==undefined)score.append(el('small','Note initiale : '+nombre.format(evaluation.score),'score-unit'));}
   const details=panneau('plan');
   details.append(el('summary',plans&&classe?'Détail du plan':'Pourquoi ce coup ?'));
@@ -588,13 +724,13 @@ function render(){
   }
   if(evaluation?.perdue){
    const pose=evaluation.perdue;
-   contenu.append(el('small','Bonus de manche à la pose : '+pose.manche+' PV.','move-cost'));
+   detailCoup.append(el('small','Bonus de manche à la pose : '+pose.manche+' PV.','move-cost'));
    for(const obj of pose.objectifs){
-    contenu.append(el('small',obj.nom+' · rang provisoire '+obj.avant+' → '+obj.apres+' · '+obj.points.join(' → ')+' PV','move-cost'));
+    detailCoup.append(el('small',obj.nom+' · rang provisoire '+obj.avant+' → '+obj.apres+' · '+obj.points.join(' → ')+' PV','move-cost'));
     explique.append(el('p',obj.nom+' · compteur '+obj.compteur.join(' → ')));
    }
    if(pose.alliance){
-    contenu.append(el('small','Alliance possible au prochain tour · '+pose.alliance.satellites+' satellite(s) · bonus de manche : '+pose.alliance.manche+' PV.','move-cost'));
+    detailCoup.append(el('small','Alliance possible au prochain tour · '+pose.alliance.satellites+' satellite(s) · bonus de manche : '+pose.alliance.manche+' PV.','move-cost'));
     explique.append(el('p',pose.alliance.coup));
    }else explique.append(el('p','Aucune alliance à gain positif trouvée après cette pose.'));
    explique.append(el('p','Variation de la meilleure possibilité d’alliance : '+nombre.format(pose.gain)+' PV équiv., à plateau adverse fixe.'));
@@ -708,12 +844,12 @@ function render(){
      const cible=m.nature==='action'?(actionsMenacees[m.cible]||'action partagée '+m.cible):m.nature+' '+m.cible;
      reponses.append(el('strong',m.joueur+' peut prendre '+cible),el('p',decrireTuiles(m.coup)+(m.direct?' · Paiement direct':' · Après conversion')));
     }
-    contenu.append(reponses);
-   }else if(!plans)contenu.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
+    detailCoup.append(reponses);
+   }else if(!plans)detailCoup.append(el('small','Si tu attends · aucune cible disputée détectée','move-cost'));
    const report=evaluation.report_passage||evaluation.report;
    if(report){
     const passage=Boolean(evaluation.report_passage);
-    contenu.append(el('small',passage?'Passer pour préparer '+decrireTuiles(report.coup):
+    detailCoup.append(el('small',passage?'Passer pour préparer '+decrireTuiles(report.coup):
      'Bonus de manche · '+report.actuel+' PV maintenant → '+report.suivant+' PV en manche '+report.manche,'move-cost'));
     explique.append(el('strong',passage?'Pourquoi passer maintenant ?':'Jouer maintenant ou attendre ?'),
      el('p','La tuile de manche rapporte '+report.actuel+' PV maintenant et '+report.suivant+' PV au même coup en manche '+report.manche+'.'));
@@ -729,7 +865,7 @@ function render(){
     const soldes=Object.entries(tresor.soldes);
     const minimum=Math.min(...soldes.map(([,v])=>v));
     const faibles=soldes.filter(([,v])=>v===minimum).map(([b])=>b).join(', ');
-    if(tresor.alerte)contenu.append(el('small','⚠ Manche '+tresor.manche+' · '+tresor.alerte+' avec booster '+faibles+'.','loss'));
+    if(tresor.alerte)detailCoup.append(el('small','⚠ Manche '+tresor.manche+' · '+tresor.alerte+' avec booster '+faibles+'.','loss'));
     explique.append(el('strong','Crédits au prochain revenu'),
      el('p','Après paiement et gains : '+tresor.credits+' crédit(s) en réserve. Revenu hors booster : '+tresor.avant+' → '+tresor.revenu+' crédit(s).'),
      el('p','Projection si tu passes avec l’un de ces boosters, avant toute conversion : '+soldes.map(([b,v])=>'booster '+b+' → '+v+' crédit(s)').join(' · ')+'.'));
@@ -754,30 +890,31 @@ function render(){
    for(const balance of r.balances.split(' / / '))paiements.append(el('p',balance));
    explique.append(paiements);
   }
-  details.append(explique);contenu.append(details);
+  details.append(explique);detailCoup.append(details);
   if(plans && classe && evaluation?.transition && positionAlliance){
    const actif=selectionDuel.some(x=>x.group===r.group&&x.label===r.label);
    const bouton=el('button',actif?'Retirer de la comparaison':'Comparer l’ordre de deux actions','duel-choix');
    bouton.type='button';bouton.setAttribute('aria-pressed',String(actif));
    bouton.disabled=!actif && selectionDuel.length===2;
    bouton.onclick=()=>basculerDuel(r);
-   contenu.append(bouton);
+   detailCoup.append(bouton);
   }
-  if(positionAlliance && ['Alliance avec satellites','Agrandir l’alliance Ivits','Alliance sans satellite'].includes(r.group)){
+  if(positionAlliance && alliance){
    const bouton=el('button','Comparer les tracés','target');
    bouton.onclick=()=>{
-    const coord=texte=>Array.from(texte.matchAll(/\((-?\d+),\s*(-?\d+)\)/g),m=>m[1]+','+m[2]);
-    const [batiments,satellites='']=r.label.split(' · tuile')[0].split(' · satellites ');
     const sites=new Set(coord(batiments));
     for(const c of byId('alliance-sites').querySelectorAll('input'))c.checked=sites.has(c.value);
     byId('alliance-outil').open=true;
     byId('alliance-outil').scrollIntoView({block:'center'});
-    chercherAlliance(coord(satellites).length);
+    chercherAlliance(nbSatellites);
    };
-   contenu.append(bouton);
+   detailCoup.append(bouton);
   }
   if(r.key&&rings.has(r.key)){
-   const target=el('button','Voir sur la carte','target execution-map-target');target.type='button';
+   const target=el('button','Localiser','target execution-map-target');target.type='button';
+   const libelle=alliance?'Localiser le premier bâtiment':'Localiser la cible sur la carte';
+   target.setAttribute('aria-label',libelle);
+   target.title=libelle;
    target.setAttribute('aria-pressed',String(highlighted===r.key));
    target.onclick=()=>{
     highlighted=r.key;
@@ -789,7 +926,7 @@ function render(){
     viewport.scrollLeft+=cell.left+cell.width/2-frame.left-frame.width/2;
     viewport.scrollTop+=cell.top+cell.height/2-frame.top-frame.height/2;
     byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
-   };contenu.append(target);
+   };score.append(target);
   }
   item.append(rang,contenu,score);list.append(item);
  }
@@ -809,11 +946,12 @@ async function load(current=version){
  const [d,md,score]=await Promise.all(['coup61.json','coups.md','objectifs.json'].map(async path=>{const res=await fetch(path);if(!res.ok)throw Error(path);return path.endsWith('json')?res.json():res.text()}));
  if(current!==version)return;
  resetBoard();
+ etatCoups='exemple';
  byId('scoring').parentElement.hidden=false;
  showScoring(d,score);
  parseMoves(md);drawMap(d);
  const p=d.players[d.gamestate.active_player];
- byId('position').textContent=score.faction+' · Manche '+d.board.roundNum+' · Coup '+d.notifications.move_nbr+(d.board.config?.lostFleet?' · La Flotte perdue':'');
+ afficherPosition(d,'Position d’exemple',score.faction);
  showResources(p);
  render();
 }
@@ -1033,6 +1171,7 @@ function resetImport(){
  worker?.terminate();
  resetBoard();
  byId('decision').textContent='';
+ byId('simulation-diagnostics').textContent='';
 }
 byId('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -1061,7 +1200,8 @@ function afficherComparatifFactions(d){
 async function analyserImport(file){
  resetImport();const current=version;
  importActuel=file;
- byId('witness').hidden=true;byId('position').hidden=true;
+ byId('witness').hidden=true;
+ byId('position').textContent='Lecture de la position…';
  const status=byId('decision');
  try{
   const toutesSuites=byId('mode-suites').value==='toutes';
@@ -1069,11 +1209,13 @@ async function analyserImport(file){
   if(version!==current)return;
   const d=JSON.parse(source),state=d.gamestate;
   if(!state||!d.players||!d.board||!d.map)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
+  afficherVoletPosition(byId('position-import-button'),false);
   protectionBricolage=gainBricolageExport(d);
   sourceTestPosition=source;actualiserBoutonTest();
   const definition=d.gamestates?.[state.id];
   if(!state.name && definition?.name)state.name=definition.name;
   if(Number(d.board.roundNum)===0&&['stateSetupChooseRace','stateSetupDraft','stateSetupAddDraft','stateSetupBanRace'].includes(state.name)){
+   afficherPosition(d,'Position importée','','Choix des factions');
    status.textContent='Choix des factions — Analyse stratégique…';
    const {compareSetup}=await import('./evaluation-factions.mjs?v=1');
    if(current!==version)return;
@@ -1084,13 +1226,13 @@ async function analyserImport(file){
   }
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
-  const header=[player?.name, 'Manche '+d.board.roundNum, 'Coup '+(d.notifications?.move_nbr??'?'),phase].filter(Boolean).join(' · ');
-  status.textContent=header+' — Chargement du moteur…';
+  afficherPosition(d,'Position importée',player?.name,phase);
+  status.textContent='Chargement du moteur…';
   byId('brico-protection').hidden=!protectionBricolage;
   byId('brico-protection').textContent=protectionBricolage?'Bricolage disponible : +'+protectionBricolage+' connaissances. Le passage est légal mais exclu du classement recommandé.':'';
   if(!player){
    const fin=['stateScoring','gameEnd'].includes(state.name);
-   status.textContent=header+(fin?' — Décompte final ou partie terminée.':' — Aucun joueur actif individuel dans cet export.');
+   status.textContent=fin?'Décompte final ou partie terminée.':'Aucun joueur actif individuel dans cet export.';
    return;
   }
   byId('scoring').parentElement.hidden=true;
@@ -1101,25 +1243,27 @@ async function analyserImport(file){
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
    if(current!==version)return;
    moteur.terminate();
-   status.textContent=header+' — '+message+' : limite de 120 secondes atteinte. Résultats déjà disponibles conservés.';
+   signalerEchecGeneration();
+   status.textContent=message+' : limite de 120 secondes atteinte. Résultats déjà disponibles conservés.';
    byId('import').value='';
   },120000);}
   surveillerPhase('Chargement et génération des coups légaux');
-  worker.onerror=(e)=>{clearTimeout(attente);if(current===version)status.textContent=header+' — Erreur du moteur : '+(e.message||'chargement interrompu');};
+  worker.onerror=(e)=>{clearTimeout(attente);if(current===version){signalerEchecGeneration();status.textContent='Erreur du moteur : '+(e.message||'chargement interrompu');}};
   worker.onmessage=({data})=>{
    if(current!==version)return;
    try{
-   if(data.type==='progression'){status.textContent=header+' — '+data.message;return}
+   if(data.type==='progression'){status.textContent=data.message;return}
    if(data.type==='coups'){
     modePlans=state.name==='statePlayerTurn';
     afficherCoups(d,data.moves,data.decisions);
-    status.textContent=header+' — '+rows.length+' choix disponibles. Classement en cours…';surveillerPhase('Notation initiale');return
+    status.textContent='Classement en cours…';surveillerPhase('Notation initiale');return
    }
    if(data.type==='sequences'){afficherSequences(data);if(data.done||data.error){clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;}return}
    clearTimeout(attente);
-   if(data.error){status.textContent=header+' — Calcul indisponible : '+data.error;return}
+   if(data.error){signalerEchecGeneration();status.textContent='Calcul indisponible : '+data.error;return}
    if(data.score){
     showScoring(d,data.score);
+    afficherPosition(d,'Position importée',data.score.faction||player.name,phase);
     byId('scoring').parentElement.hidden=false;
    }
    byId('resources').textContent+=' · '+data.booster;
@@ -1131,7 +1275,7 @@ async function analyserImport(file){
     minuteriePlans=setTimeout(()=>{if(current===version)arreterPlans('Limite de 120 secondes atteinte');},120000);
     worker.postMessage({type:'sequences',toutesSuites});
    }
-   const evaluees=Object.values(notes).flatMap(Object.values);
+   const evaluees=notesCalculees();
    if(evaluees.length && state.name==='statePlayerTurn'){
     const menaces=evaluees.filter(note=>note.menace).length;
     const revalorisees=evaluees.filter(note=>note.urgence>0).length;
@@ -1147,14 +1291,15 @@ async function analyserImport(file){
    }
    if(rows.length)render();else afficherCoups(d,data.moves,data.decisions);
    const count=rows.length;
-   status.textContent=header+' — '+count+' choix calculés.'+(data.diagnostics?.length?' '+data.diagnostics.join(' '):'');
+   status.textContent=state.name==='statePlayerTurn'&&count?'':count+' choix calculés.';
+   byId('simulation-diagnostics').textContent=data.diagnostics?.join(' ')||'';
    }catch(err){
     const zone=data.type==='sequences'?byId('sequences-status'):status;
     zone.textContent='Erreur d’affichage : '+err.message;
    }
   };
   worker.postMessage({source,rapide:!toutesSuites});
- }catch(err){if(current===version)status.textContent=err.message}
+ }catch(err){if(current===version){byId('position').textContent='Import interrompu';status.textContent=err.message}}
 }
 byId('mode-suites').onchange=()=>{
  if(importActuel)analyserImport(importActuel);
@@ -1171,9 +1316,11 @@ byId('bga-form').onsubmit=async event=>{
  }
  if(!document.documentElement.hasAttribute('data-gaia-bga-extension')){
   status.textContent='Installe l’extension Chrome ou Edge, puis recharge le simulateur.';
+  byId('bga-installation').open=true;
   return;
  }
  const button=byId('bga-submit');
+ const rendreFocus=document.activeElement===button;
  button.disabled=true;
  const current=version;
  status.textContent='Ouverture de la table et lecture de la position…';
@@ -1189,7 +1336,12 @@ byId('bga-form').onsubmit=async event=>{
   await analyserImport(result.json);
  }catch(error){
   status.textContent=current===version?error.message:'';
- }finally{button.disabled=false}
+ }finally{
+  button.disabled=false;
+  if(rendreFocus&&document.activeElement===document.body){
+   (byId('import-position').hidden?byId('position-import-button'):button).focus();
+  }
+ }
 };
 function demanderPositionBga(url){
  return new Promise((resolve,reject)=>{
@@ -1212,7 +1364,7 @@ function demanderPositionBga(url){
 function afficherSequences({coups=[],traites,total,error,done,nombre,modeLimite}){
  const status=byId('sequences-status');
  status.hidden=false;
- if(error){status.textContent='Calcul interrompu · '+error;return}
+ if(error){status.textContent='Anticipation interrompue · '+error;return}
  for(const c of coups){
   const groupe=notes[c.groupe]??={};
   const n=groupe[c.coup]??={};
@@ -1220,10 +1372,11 @@ function afficherSequences({coups=[],traites,total,error,done,nombre,modeLimite}
   if(c.plan!==undefined){delete n.raison_plan;Object.assign(n,{couverture_suite:c.couverture_suite,action_intermediaire:c.action_intermediaire,suites_comparees:c.suites_comparees,horizon_passage:c.horizon_passage,passage_intermediaire:c.passage_intermediaire,transition:c.transition,transition_suite:c.transition_suite,fin:c.fin,decompte_final:c.decompte_final,composantes:c.composantes,alternative:c.alternative,reponses_alternatives:c.reponses_alternatives,plan:c.plan,suite_plan:c.suite,reponses:c.reponses,puissance_alliance:c.puissance_alliance,comparaison_report:c.comparaison_report});}
   else {delete n.plan;delete n.transition;n.raison_plan=c.raison}
  }
- const resultats=Object.values(notes).flatMap(Object.values);
- const comptes=resultats.filter(n=>n.plan!==undefined).length;
+ const resultats=notesCalculees();
+ const comptes=quantite(resultats.filter(n=>n.plan!==undefined).length,'plan classé','plans classés');
  const raisons=[...new Set(resultats.map(n=>n.raison_plan).filter(Boolean))];
- status.textContent=done?('Anticipation bornée terminée · '+nombre+' coups examinés · '+comptes+' plans classés · Comparaisons approfondies soumises au budget de calcul ; résultat non exhaustif.') : traites+' / '+total+' premiers coups examinés · '+comptes+' plans classés'
+ status.textContent=done?'Anticipation terminée · '+quantite(nombre,'coup examiné','coups examinés')+' · Recherche partielle'
+  : 'Anticipation en cours · '+traites+' / '+total+' coups examinés · '+comptes
   +(raisons.length?' · Hors classement : '+raisons.join(', '):'')
   +(traites===total?' · Finalisation…':' · Calcul en cours…');
  render();
@@ -1241,8 +1394,25 @@ async function afficherVersion(){
  }
  badge.hidden=false;
 }
-function showExampleError(){byId('position').textContent='Impossible de charger l’exemple.'}
+function showExampleError(){
+ if(importActuel!==undefined)return;
+ signalerEchecGeneration();
+ byId('position').textContent='Impossible de charger l’exemple.';
+}
 byId('classement-complet').onchange=render;
+byId('voir-variantes').onclick=()=>{
+ const complet=byId('classement-complet');
+ complet.checked=true;
+ complet.focus();
+ render();
+};
+byId('reset-filtres').onclick=()=>{
+ const famille=byId('family');
+ famille.selectedIndex=0;
+ byId('prep').selectedIndex=0;
+ famille.focus();
+ famille.dispatchEvent(new Event('change'));
+};
 for(const id of ['family','prep'])byId(id).onchange=()=>{selected='';highlighted='';render()};
 byId('clear').onclick=()=>{selected='';highlighted='';render()};
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
