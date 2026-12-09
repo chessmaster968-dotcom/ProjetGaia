@@ -69,6 +69,13 @@ def empreinte(etat):
     return sha256(json.dumps([etat.get(k) for k in champs],sort_keys=True).encode()).hexdigest()
 
 
+def fin_plan(etat, pid, etats_fin):
+    reference = empreinte(etat)
+    if etats_fin is not None:
+        etats_fin[reference] = etat
+    return dict(fin=bilan_joueur(etat['players'][pid]), empreinte_finale=reference)
+
+
 def cle_transition(etat, label):
     """Identité locale d'une transition, distincte de l'identifiant public du coup."""
     trace=etat['derniere_action']
@@ -177,7 +184,7 @@ def nouvelle_manche(etat,ordre):
     return debut
 
 
-def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False, politique='historique'):
+def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False, politique='historique', *, etats_fin=None):
     def choisir(*args,**kwargs):
         # Preserve historical call signatures for existing tests and integrations.
         if politique!='historique': kwargs['politique']=politique
@@ -247,7 +254,7 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         delta=delta_composantes(depart,arrivee)
         return dict(plan=round(sum(delta.values()),2),composantes=delta,suite=label,
                     transition_suite=None if label=='Fin de partie' else fin.get('derniere_action'),
-                    fin=bilan_joueur(fin['players'][pid]),empreinte_finale=empreinte(fin),reponses=reponses)
+                    **fin_plan(fin,pid,etats_fin),reponses=reponses)
 
     if terminal:
         if etat['board']['roundNum']==6:
@@ -419,7 +426,7 @@ def comparer_report(position,pid,effets,lignes,toutes_suites=False,politique='hi
         ligne['comparaison_report']=bilan
 
 
-def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None,politique='historique'):
+def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None,politique='historique', *, etats_fin=None):
     debut=monotonic()
     borne=budget_secondes is not None
     def expire():
@@ -429,8 +436,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         effets={}
         analyze(position,effets)
     def priorite(cle):
-        g,l=cle
-        n=notes.get(g,{}).get(l,{})
+        n=notes.get(cle[0],{}).get(cle[1],{})
         return n.get('priorite',n.get('score',0))
     cache={}
     def comparer_paiements(g,e,passage=False,prolonger=False):
@@ -459,7 +465,8 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
                 break
             cle=cle_cache_plan(apres,e['passe'],passage,prolonger,cibles,politique)
             if cle not in cache:
-                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,cibles_suite=cibles,toutes_suites=toutes_suites,politique=politique)
+                cache[cle]=simuler(position,pid,apres,e['passe'],comparer_passage=passage,prolonger=prolonger,
+                                   cibles_suite=cibles,toutes_suites=toutes_suites,politique=politique,etats_fin=etats_fin)
             plan=cache[cle]
             essais.extend(plan.get('suites_comparees',[]))
             valeur=(plan.get('plan',float('-inf')),-len(apres['derniere_action']['paiement']))
