@@ -223,3 +223,67 @@ for i in range(4):
             b=Bols(2,i,ii,3)
             assert revenus(b,[],[n])==[Bols(2,i+n,ii,3)]
 print('V118 : 90 cas de sacrifice et gain (18 factions), pierre Taklons, 80 revenus de jetons.')
+
+
+# V170 — base p. 16 et 20 ; extension p. 9, action 12.
+# Les Hadsch Hallas peuvent préparer les six jetons par conversions libres
+# avant l'action ; l'institut ne permet pas de payer directement en crédits.
+for ip in (False, True):
+    for credits in (2,3,4,17,18):
+        j=deepcopy(temoin['players']['1'])
+        j.update(raceId=7,gold=credits,ore=0,knowledge=0,qic=0,
+                 power=[0]*4,race5brainstonePos=-1,numAvailGaiaformers=0)
+        j['buildings']['9']=0 if ip else 1
+        avant=deepcopy(j)
+        m=Conversions(j,True)
+        libres=dict(m.transitions_brutes(m.depart))
+        for prix,nom,champ in ((3,'minerai','minerai'),(4,'connaissance','connaissance'),(4,'QIC','qic')):
+            cle=f'{prix} crédits → 1 {nom}'
+            assert (cle in libres)==(ip and credits>=prix),(ip,credits,cle)
+            if cle in libres:
+                assert libres[cle]==m.depart.changer(credits=-prix,**{champ:1})
+        assert j==avant
+
+# Toutes les répartitions de six jetons dans les trois bols sont légales,
+# sans toucher à Gaia. Ne pas confondre valeur de puissance et jeton.
+cout=(0,0,0,0,0,6,0)
+for race,ip in ((1,False),(7,True),(13,True),(14,True),(5,True)):
+    j=deepcopy(temoin['players']['1'])
+    j.update(raceId=race,gold=0,ore=0,knowledge=0,qic=0,
+             power=[2,3,3,3],race5brainstonePos=3 if race==5 else -1,
+             numAvailGaiaformers=0)
+    j['buildings']['9']=0 if ip else 1
+    avant=deepcopy(j)
+    m=Conversions(j,True)
+    # issues() vérifie le paiement direct ; il ne fait aucune conversion libre.
+    attendus=set()
+    for garder in range(2 if race==5 else 1):
+        for i in range(4):
+            for ii in range(4):
+                for iii in range(4):
+                    if i+ii+iii+garder==3+int(race==5):
+                        pierre=(3 if garder else -1) if race==5 else -1
+                        attendus.add(Bols(2,i,ii,iii,pierre))
+    obtenus={r.bols for r in m.issues(m.depart,cout)}
+    assert obtenus==attendus,(race,obtenus,attendus)
+    assert j==avant
+
+# Paiement préparé avec l'institut Hadsch Hallas : six minerais achetés,
+# puis convertis en jetons (ou ordonnés alternativement). Aucun paiement
+# n'est possible avec 17 crédits ou avant l'institut.
+for ip,credits,legal in ((True,18,True),(True,17,False),(False,18,False)):
+    j=deepcopy(temoin['players']['1'])
+    j.update(raceId=7,gold=credits,ore=0,knowledge=0,qic=0,
+             power=[0]*4,race5brainstonePos=-1,numAvailGaiaformers=0)
+    j['buildings']['9']=0 if ip else 1
+    avant=deepcopy(j)
+    m=Conversions(j,True)
+    resultat=next(m.paiements(cout),None)
+    assert (resultat is not None)==legal,(ip,credits,resultat)
+    if resultat:
+        chemin,fin=resultat
+        assert chemin.count('3 crédits → 1 minerai')==6
+        assert chemin.count('1 minerai → 1 jeton I')==6
+        assert fin==Reserve(0,0,0,0,Bols(0,0,0,0),0)
+    assert j==avant
+print('V170 : conversions Hadsch Hallas, paiements de six jetons et pierre-esprit ; seuils et immutabilite.',flush=True)
