@@ -1246,3 +1246,11 @@ Planète perdue : échec reproduit à 19,41 s avec limite atteinte, aucune suite
 ### V165 — Planète perdue dans l’anticipation
 
 Une transition pouvait dépenser le budget entier à noter les alliances après chaque pose. Pendant l’anticipation, la notation des alliances pour une transition dispose d'une part du budget existant (12 s divisées par le nombre maximal de suites examinées). Après cette part, les poses restantes sont encore rejouées et notées sur leur état immédiat. Le résultat indique alors une recherche partielle. Le contrôle de temps intervient entre deux recherches d'alliance. La notation hors anticipation garde toutes ses évaluations. Le témoin public réclame toujours une suite valide et vérifie aussi la durée réelle sous 12 s hors profilage. Premier passage à froid : 4,67 s, une suite retournée, état source immuable. Pas de changement de règle, de variante légale ni de barème.
+
+## 9 décembre 2026 — R-061, conversions au dernier passage
+
+Base contemporaine : `41dc4c26c7a364e222ade74a6230f0dd79221d71`. Le [livret de base](https://www.feuerland-spiele.de/fileadmin/game/Gaia_Project/GAIA_PROJECT_EN_rules_Web.pdf) réserve les conversions au tour du joueur, avant son passage (p. 16). La charge passive reste autorisée après le passage (p. 17) et le décompte attribue 1 PV pour trois crédits, minerais ou connaissances (p. 18).
+
+Le plan chiffrait les conversions à partir des bols après les réponses adverses. Sur le témoin ajouté à `verifier_plans.py`, une mine adverse charge le dernier jeton du bol II vers le bol III et le plan V165 affiche 1 PV de ressources au lieu de 0. Le correctif prend la réserve du dernier passage pour projeter les conversions légales. Les bols, les PV et les objectifs reflètent les derniers tours adverses. Le témoin vérifie aussi le point obtenu quand le jeton est utilisable avant le passage et l’immutabilité de l’état source.
+
+Contrôles locaux effectués : témoin rouge avant correction puis vert, Architecture sur le parent contemporain, interface, Planète perdue avec une suite en 4,48 s sous le budget de 12 s. La recette privée locale comparée à ce même parent retrouve 1 047 transitions identiques, 73 falsifications de PV rejetées, 322 comparaisons géométriques exactes et quatre exports aux effets complets égaux.
