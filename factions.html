@@ -1,13 +1,10 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choix des factions — Projet Gaia</title>
-<style>body{font:16px system-ui;background:#101b2c;color:#eee;max-width:1200px;margin:36px auto;padding:0 20px}a{color:#abd8ff}section{background:#1c2b42;padding:20px;border-radius:12px;margin:20px 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid #536278;min-width:145px}th:first-child{min-width:120px}small{display:block;color:#cad5e6;line-height:1.45;margin-top:5px}input{max-width:100%}strong{font-variant-numeric:tabular-nums}</style></head>
-<body><a href="index.html">← Simulateur</a><h1>Choix des factions</h1><p>Comparaison multicritère : notes heuristiques sur 10, sans simulation de partie.</p>
-<section><label for="file">Importer un export BGA de mise en place</label><p><input id="file" type="file" accept=".json,application/json"></p><p id="status" role="status"></p></section>
-<section><h2>Comparatif</h2><p>Une note et sa justification par critère. Une donnée non évaluée reste « — » ; aucun classement global si un candidat est incomplet. Les notes provisoires ne constituent pas une estimation de PV.</p><div class="scroll"><table id="comparison"></table></div></section>
-<script type="module">
-import {compareSetup} from './evaluation-factions.mjs';
-const file=document.querySelector('#file'),status=document.querySelector('#status'),table=document.querySelector('#comparison');
-const names={geographie:'Cartographie et terraformation',economie:'Développement économique',objectifs:'Objectifs',recherche:'Technologies et recherche',concurrence:'Concurrence adverse',flotte:'Flotte perdue et alliances'};
-function cell(tr,tag,label,detail){const el=document.createElement(tag);const strong=document.createElement('strong');strong.textContent=label;el.append(strong);if(detail){const small=document.createElement('small');small.textContent=detail;el.append(small)}tr.append(el)}
-file.addEventListener('change',async()=>{table.replaceChildren();try{if(!file.files[0])return;const d=compareSetup(JSON.parse(await file.files[0].text()));const complete=d.rows.length>0&&d.rows.every(r=>r.total!==null);const rows=complete?[...d.rows].sort((a,b)=>b.total-a.total):d.rows;status.textContent=rows.length+' factions · '+(d.fleet?'Flotte perdue':'Jeu de base')+(complete?' · Classement indicatif':' · Évaluation incomplète');const head=table.createTHead().insertRow();cell(head,'th','Critère');cell(head,'th','Poids');for(const r of rows)cell(head,'th',r.name);const body=table.createTBody();for(const [k,w] of Object.entries(d.weights)){const tr=body.insertRow();cell(tr,'th',names[k]);cell(tr,'td',w+' %');for(const r of rows){const v=r.criteria[k];cell(tr,'td',v.score===null?'—':v.score.toFixed(1)+' / 10',v.reason)}}const tr=body.insertRow();cell(tr,'th','Total pondéré');cell(tr,'td','100 %');for(const r of rows)cell(tr,'td',complete?r.total.toFixed(2)+' / 10':'—','Couverture : '+r.coverage+' %');if(d.bid){const bid=body.insertRow();cell(bid,'th','Enchère maximale conseillée',d.bid.factionId===null?d.bid.reason:undefined);cell(bid,'td','PV');for(const r of rows)cell(bid,'td',r.id===d.bid.factionId?d.bid.maxPV+' PV':'—',r.id===d.bid.factionId?d.bid.reason:undefined);}}catch(e){status.textContent=e.message}});
-</script></body></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choix des factions · Projet Gaia</title>
+<meta http-equiv="refresh" content="0;url=index.html?factions=1">
+</head>
+<body><p><a href="index.html?factions=1">Ouvrir le comparatif de factions</a></p></body>
+</html>

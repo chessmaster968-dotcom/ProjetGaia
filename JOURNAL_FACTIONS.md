@@ -9,3 +9,31 @@ Un bouton, un tableau, six notes justifiées et un classement pondéré. Pas de 
 
 ## Ajustement validé : enchère indicative
 Ajout d’une seule ligne au tableau, pour la faction première en phase de draft. Barème heuristique non calibré : 5 PV par point de note d’écart sur la deuxième faction, arrondi inférieur, plafond volontaire 8 PV (pas une règle BGA). Aucun supplément en cas d’égalité ; aucune recommandation si comparaison incomplète. Aucun calcul des enchères adverses. Export 16 : 3 PV pour les Itars selon les notes témoins. Tests ciblés ajoutés ; vérifier CI avant déploiement.
+
+## Comparatif de départs et préparation des enchères
+
+Les phases de choix, d’ajout et de bannissement filtrent les couleurs réservées
+dans le lot, les couleurs des joueurs déjà attribués et les factions bannies
+selon le client BGA. En phase d’enchères, un lot complet et des données
+comparables permettent de saisir un plafond personnel par faction. L’écart
+entre notes reste exprimé sur 10. Le test de sensibilité répartit les poids
+à ±5 points de pourcentage avec un total de 100.
+
+La géographie prend en compte les ensembles de départ complets et le nombre de
+mines ordinaires payables sous les hypothèses indiquées. La carte montre la
+première cible et son repli comme deux achats indépendants. Les budgets
+utilisent les crédits et minerais imprimés, avec des scénarios à zéro ou
+un QIC selon la faction. Les placements restent conditionnels aux sites libres
+de l’export. L’ordre de placement, les revenus, les boosters et les conversions
+restent hors de cette comparaison. Un coût de terraformation inconnu laisse
+les placements localisables et interrompt le calcul des mines concernées.
+
+Sources pour les placements et paiements. Livret de base p. 7, 11 et 19,
+La Flotte perdue p. 8, 11 et 13, et tableaux des réserves et filtres du
+[client BGA 260921-2211](https://x.boardgamearena.net/data/themereleases/current/games/gaiaproject/260921-2211/modules/gpj-factions.js).
+
+Vérifications locales sur la projection publique de l’export 16 et sur des cas
+synthétiques. Node valide les phases, les données manquantes, les plafonds,
+les coûts directs et la distinction entre cible et repli. Chromium vérifie
+l’entrée commune, la carte illustrée et le retour à l’analyse du coup 61.
+Les 18 factions avant attribution restent un comparatif indicatif sur 10.
