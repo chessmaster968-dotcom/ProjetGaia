@@ -1872,3 +1872,174 @@ for race,g in ((6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
         assert d==avant,(g,champ,'mutation source')
 print('V164 :',n164,'transitions nominales ;',len(erreurs164),'acceptations illicites :',erreurs164,flush=True)
 assert not erreurs164,'V164 exclusivite des pouvoirs'
+
+
+# V171 — Extension p.9, action 12 et p.15, appendice VII ;
+# base p.16/20 : préparation en actions libres et paiement exact.
+def situation_v171(race, institut, credits, bols, art):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+    p.update(gold=credits,ore=0,knowledge=0,qic=0,hasPassed=0,
+             techs=[],artifacts=[],power=list(bols),numAvailGaiaformers=0)
+    p['buildings']['9']=0 if institut else 1
+    p['research']=[0,1,2,3,4,0,3]
+    navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)
+    navire.update(playerIds=[1],availArtifacts=[art])
+    return d,p
+
+def offres_artefact_v171(d, art):
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    return [e for (g,_),e in effets.items() if g=='Artefact' and e['artefact']==art]
+
+# Les trois primes de recherche sont acquises une seule fois.
+# Les deux niveaux >= 3 supplémentaires sont comptés sans achat de niveau.
+cas_v171=0
+for art,pv in ((3,12),(4,9),(5,9)):
+    for race,ip,credits,bols in ((7,True,18,[0,0,0,0]),
+                                  (1,False,0,[2,1,2,3]),
+                                  (13,True,0,[2,3,3,0])):
+        d,p=situation_v171(race,ip,credits,bols,art)
+        avant=deepcopy(d)
+        offres=offres_artefact_v171(d,art)
+        assert offres,(race,art,'offre absente')
+        e=offres[0]
+        assert tuple(e['cout'])==(0,0,0,0,0,6,0)
+        assert e['pv']==pv,(race,art,e['pv'])
+        journal={}
+        resultat=appliquer(d,'Artefact',e,indice_paiement=0,journal=journal)
+        assert resultat is not None,(race,art,'rejeu refuse')
+        suite,_=resultat
+        q=suite['players']['1']
+        assert q['score']==p['score']+pv and q['research']==p['research']
+        assert q['power']==[bols[0],0,0,0],(race,art,q['power'])
+        assert q['gold']==q['ore']==q['knowledge']==q['qic']==0
+        assert q['artifacts']==[art]
+        assert suite['map']==d['map'] and q['buildings']==p['buildings']
+        navire=next(v for v in suite['board']['lostFleet']['ships'] if v['type']==18)
+        assert art not in navire['availArtifacts']
+        assert appliquer(suite,'Artefact',e,indice_paiement=0) is None
+        if race==7:
+            assert journal['paiement'].count('3 crédits → 1 minerai')==6
+            assert journal['paiement'].count('1 minerai → 1 jeton I')==6
+        for ip2,credits2,bols2 in ((True,17,[0]*4),(False,18,[0]*4),(True,0,[6,0,0,0])):
+            insuffisant,_=situation_v171(7,ip2,credits2,bols2,art)
+            copie=deepcopy(insuffisant)
+            assert not offres_artefact_v171(insuffisant,art)
+            assert appliquer(insuffisant,'Artefact',e,indice_paiement=0) is None
+            assert insuffisant==copie
+        assert d==avant
+        cas_v171+=1
+print(f'V171 : {cas_v171} acquisitions reelles de transition (synthetiques), 27 refus de paiement, PV, stock, immutabilite.',flush=True)
+
+
+# V173 — Base p.10/13/20-21 : revenus des bâtiments et rétrogradation Firaks.
+# Les rangs sont ceux de pièces exposées, et non l'identité de la case.
+from actions import variation_revenu, actualiser_revenu, ZERO
+from report import prochaine_manche
+for rang in range(1,5):
+    for race in (1,12):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        p['buildings']['5']=5-rang
+        mine=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        e=dict(construction=((mine['q'],mine['r']),5),piste=None,tech=None,cover=None)
+        avant=deepcopy(d)
+        cr,o,k,q,ch,j,pv=variation_revenu(d,p,e)
+        assert (cr,k)==(((3,4,4,5)[rang-1],0) if race==1 else (0,1)),(race,rang,cr,k)
+        assert d==avant
+for rang in range(1,4):
+    for race in (1,12):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        p['buildings']['5']=3
+        p['buildings']['6']=4-rang
+        comptoir=next(h for row in d['map'].values() for h in row.values()
+                     if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+        e=dict(construction=((comptoir['q'],comptoir['r']),6),piste=None,tech=None,cover=None)
+        avant=deepcopy(d)
+        cr,o,k,q,ch,j,pv=variation_revenu(d,p,e)
+        assert (cr,k)==((-3,1) if race==1 else ((3,4,5)[rang-1],-1)),(race,rang,cr,k)
+        assert d==avant
+
+# Institut Xenos : QIC de revenu au lieu d'un jeton, pas les deux.
+for race in (1,3):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p['buildings']['9']=1
+    p['buildings']['5']=3
+    d['income']={'1':[5,2,2,0,[1],[1],[],0]}
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                 if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+    e=dict(construction=((comptoir['q'],comptoir['r']),9),piste=None,tech=None,cover=None)
+    avant=deepcopy(d)
+    apres=actualiser_revenu(d,d,'1',e)
+    assert apres['income']['1']==[2,2,2,int(race==3),[1,4],[1] if race==3 else [1,1],[],0]
+    assert d==avant
+
+# Firaks : rétrogradation réelle (génération, paiement, carte, stock, revenu).
+# L'avancée scientifique compense la connaissance perdue du laboratoire ;
+# une avancée en navigation ne la compense pas. Pas de perception immédiate.
+for piste in (2,6):
+    d,p=position(11)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,
+             gold=5,ore=3,knowledge=2,qic=1,power=[0,0,0,0])
+    p['buildings'].update({'4':8,'5':3,'6':2,'9':0})
+    d['income']={'1':[3,1,3,0,[4],[1],[],0]}
+    mine=next(h for row in d['map'].values() for h in row.values()
+              if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+    next(b for b in mine['buildings'] if b['playerId']==1)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Institut Firaks' and e['piste']==piste)
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Institut Firaks',e,indice_paiement=0)
+    j=suite['players']['1']
+    assert (j['gold'],j['ore'],j['knowledge'])==(5,3,2)
+    assert (j['buildings']['5'],j['buildings']['6'])==(2,3)
+    assert j['research'][piste]==1
+    assert suite['income']['1']==[7,1,2+int(piste==6),0,[4],[1],[],0],suite['income']['1']
+    acquis=deepcopy(suite)
+    futur=prochaine_manche(suite,'1',0,ZERO)
+    j=futur['players']['1']
+    assert futur['board']['roundNum']==3
+    assert (j['gold'],j['ore'],j['knowledge'])==(12,4,4+int(piste==6))
+    assert d==avant and suite==acquis
+print('V173 : 14 deltas de batiments, 2 revenus institut Xenos/standard, 2 replays Firaks et revenus futurs.',flush=True)
+
+
+# V173 complément — extension p.16, récapitulatif imprimé des 18 instituts.
+# Le jeton Lantide de la planche Exploration (p.8) préexiste à l'institut.
+# Les Ivits et Tinkéroïdes posent l'institut à l'installation : ici seulement
+# la primitive d'actualisation du revenu, sans prétendre rejouer l'ordre BGA.
+instituts_v173={
+    1:(4,1,0,0), 2:(4,0,0,0), 3:(4,0,1,0), 4:(4,0,0,1),
+    5:(4,1,0,0), 6:(4,2,0,0), 7:(4,1,0,0), 8:(4,1,0,0),
+    9:(4,1,0,0), 10:(4,1,0,0), 11:(4,1,0,0), 12:(4,2,0,0),
+    13:(4,1,0,0), 14:(4,1,0,0), 15:(4,1,0,0), 16:(4,1,0,0),
+    17:(4,1,0,0), 18:(6,1,0,0),
+}
+for race,(charge,jetons,qic,minerai) in instituts_v173.items():
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p['buildings'].update({'5':3,'6':2,'9':1})
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                 if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+    b=next(b for b in comptoir['buildings'] if b['playerId']==1)
+    if race in (8,15):
+        comptoir['buildings'].remove(b)
+    elif race==12:
+        b['buildingId']=6
+    d['income']={'1':[10,2,2,0,[1],[1],[],0]}
+    e=dict(construction=((comptoir['q'],comptoir['r']),9),piste=None,tech=None,cover=None)
+    avant=deepcopy(d)
+    apres=actualiser_revenu(d,d,'1',e)
+    assert apres['income']['1']==[10 if race in (8,15) else 7,2+minerai,2,qic,
+                                  [1,charge],[1]+([jetons] if jetons else []),[],0],(race,apres['income']['1'])
+    assert d==avant
+print('V173 complement : revenus imprimes des 18 instituts, lots preservés et immutabilite.',flush=True)
