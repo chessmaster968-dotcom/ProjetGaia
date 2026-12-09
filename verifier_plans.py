@@ -135,3 +135,53 @@ with patch('plans.meilleure_action',dernier_satellite):
 detail=score['detail_objectifs']
 assert detail[0]['compteur']==0 and detail[0]['rang']==2 and detail[0]['ex_aequo']
 assert detail[0]['pv']==9 and score['objectifs']==sum(o['pv'] for o in detail)
+
+
+def verifier_conversions_dernier_passage():
+    # Base p. 16–18 : la charge passive reste possible après le dernier
+    # passage, les conversions sont réservées au tour du joueur.
+    depart = deepcopy(position)
+    depart['board']['roundNum'] = 6
+    depart['gamestate'].update(name='statePlayerTurn', active_player='1', args=[])
+    depart['players']['1'].update(raceId=1, score=20, gold=2, ore=0,
+                                 knowledge=0, qic=0, power=[0, 0, 1, 0], hasPassed=0)
+    depart['players']['2'].update(hasPassed=0, gold=20, ore=12, qic=8)
+    depart['players']['3']['hasPassed'] = 1
+    origine = deepcopy(depart)
+
+    def passer(etat):
+        offres = {}
+        analyze(etat, offres, passage_seul=True)
+        offre = next(e for (g, _), e in offres.items() if g == 'Passer')
+        return jouer(etat, 'Passer', offre, indice_paiement=0)
+
+    apres_passage = passer(depart)
+    tour_rival = activer(apres_passage, '2')
+    offres = {}
+    analyze(tour_rival, offres, ignorer_alliances=True)
+    (groupe, libelle), mine = next(
+        (cle, e) for cle, e in offres.items()
+        if cle[0] == 'Mine ordinaire' and e['construction'][0] == (1, -4))
+    apres_mine = jouer(tour_rival, groupe, mine)
+    fin = passer(apres_mine)
+
+    with patch('plans.meilleure_action', side_effect=[
+        (0, apres_mine, libelle), (0, fin, 'Passer'),
+    ]):
+        plan = simuler(depart, '1', apres_passage, True)
+    assert plan['fin']['bols'] == [0, 0, 0, 1]
+    assert plan['decompte_final']['ressources'] == 0, plan['decompte_final']
+    assert plan['composantes']['ressources'] == 0
+    assert depart == origine
+
+    # La même puissance, disponible à temps, peut être convertie avant de passer.
+    depart['players']['1']['power'] = [0, 0, 0, 1]
+    depart['players']['2']['hasPassed'] = 1
+    origine = deepcopy(depart)
+    plan = simuler(depart, '1', passer(depart), True)
+    assert plan['decompte_final']['ressources'] == 1
+    assert depart == origine
+
+
+verifier_conversions_dernier_passage()
+print('R-061 : charge passive conservée et dernière occasion de conversion vérifiée.')

@@ -667,10 +667,11 @@
       "domain": "Conversions",
       "title": "Conversion de fin de partie",
       "source": "base",
-      "code": "conversions.py",
-      "test": "verifier_conversions.py",
+      "code": "plans.py;evaluation.py;conversions.py",
+      "test": "verifier_plans.py;verifier_conversions.py",
+      "reference_precise": "Livret de base, p. 16, actions 8 et 9 (passage et conversions), p. 17 (charge passive), p. 18 (décompte des ressources).",
       "status": "test_identifie",
-      "evidence": "Audit du 4 décembre 2026 sur b519d8f : Les cas de décompte et de conversion en fin de partie passent, y compris les stocks pleins et plusieurs pouvoirs de faction. Le moment exact de chaque conversion n’est pas démontré par ces tests de valorisation."
+      "evidence": "Audit du 4 décembre 2026 sur b519d8f : les tests contrôlent la valorisation des ressources, y compris les stocks pleins et plusieurs pouvoirs de faction.\n9 décembre 2026, base 41dc4c26 : le plan affichait 1 PV de ressources quand une mine adverse chargeait un jeton après le dernier passage. Le test de rejeu vérifie 0 PV de ressources avec le jeton présent dans le bol III, et 1 PV lorsque cette puissance était disponible avant le passage."
     },
     {
       "id": "R-062",

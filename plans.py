@@ -177,6 +177,19 @@ def nouvelle_manche(etat,ordre):
     return debut
 
 
+def decompte_final(final, objectifs, pid):
+    decompte = {k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
+    decompte['detail_objectifs'] = []
+    for obj in objectifs:
+        valeur = obj['compteurs'][pid]
+        valeurs = list(obj['compteurs'].values())
+        decompte['detail_objectifs'].append(dict(
+            objectif=obj['objectif'], compteur=valeur, pv=obj['pv'][pid],
+            neutre=obj['compteurs'].get('neutre'),
+            rang=1+sum(v>valeur for v in valeurs), ex_aequo=valeurs.count(valeur)>1))
+    return decompte
+
+
 def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comparer_passage=False, prolonger=False, reperer_suite=False, cibles_suite=(), toutes_suites=False, politique='historique'):
     def choisir(*args,**kwargs):
         # Preserve historical call signatures for existing tests and integrations.
@@ -253,17 +266,12 @@ def simuler(position,pid,premier,terminal,filtre_suite=None, variante=None, comp
         if etat['board']['roundNum']==6:
             objectifs=objectifs_fin(etat)
             final=composantes_politique(etat,pid,politique,objectifs_arretes=objectifs)
+            # Base p. 16–18 : projeter les conversions sur la réserve au passage.
+            # Une charge reçue pendant les derniers tours adverses reste dans les bols.
+            reserve_passage=Reserve.joueur(premier['players'][pid])
+            final['ressources']=Evaluation.position(premier,pid).points_ressources_fin(reserve_passage)
             resultat=bilan(etat,'Fin de partie',final)
-            decompte={k:int(final[k]) for k in ('pv','recherche','objectifs','ressources')}
-            decompte['detail_objectifs']=[]
-            for obj in objectifs:
-                valeur=obj['compteurs'][pid]
-                valeurs=list(obj['compteurs'].values())
-                decompte['detail_objectifs'].append(dict(
-                    objectif=obj['objectif'], compteur=valeur, pv=obj['pv'][pid],
-                    neutre=obj['compteurs'].get('neutre'),
-                    rang=1+sum(v>valeur for v in valeurs), ex_aequo=valeurs.count(valeur)>1))
-            resultat['decompte_final']=decompte
+            resultat['decompte_final']=decompte_final(final,objectifs,pid)
             return resultat
         ordre=list(dict.fromkeys(str(j) for j in etat['passOrder']))
         presents={j for j,p in etat['players'].items() if statut_adverse(p)!='hors jeu'}
