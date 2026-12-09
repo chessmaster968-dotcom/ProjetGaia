@@ -1,5 +1,6 @@
 """Import JSON et classement dans Chromium réel, avec moteur Pyodide."""
 import json
+import re
 import sys
 import threading
 from functools import partial
@@ -34,9 +35,12 @@ def main():
             xq, yq = centres[q+1, r]
             xr, yr = centres[q, r+1]
             assert xq > x and yq > y and xr == x and yr > y, 'Orientation de la carte différente de BGA'
+            carte = page.locator('#map')
+            for atlas in ('atlas-planetes', 'atlas-batiments'):
+                expect(carte).to_have_class(re.compile(r'\b'+atlas+r'-pret\b'))
+            assert carte.locator('.planet-art').count() > 0
             # Le statut de fin actuel annonce explicitement la couverture
             # bornée ; un simple arrêt ou un message d'erreur ne suffit pas.
-            import re
             expect(page.locator('#sequences-status')).to_have_text(
                 re.compile(r'^Anticipation bornée terminée · [1-9]\d* coups examinés · [1-9]\d* plans classés · Comparaisons approfondies soumises au budget de calcul ; résultat non exhaustif\.\s*$'),
                 timeout=900000)
@@ -45,7 +49,6 @@ def main():
             # Vérifier le nombre de candidats et la conservation des variantes,
             # indépendamment des éventuelles lignes de détail dans le tableau.
             def compte():
-                import re
                 texte=page.locator('#count').inner_text()
                 m=re.search(r'(\d+) (?:décisions|variantes) affichées / (\d+) variantes',texte)
                 assert m, texte

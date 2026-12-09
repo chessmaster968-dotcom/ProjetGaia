@@ -8,7 +8,20 @@
 
 .map-tools{display:flex;gap:8px;align-items:center;margin-bottom:8px}.map-tools button,.target{min-height:44px}
 .map-scroll{overflow:auto;border-radius:10px;background:#0b1823;max-height:68vh;overscroll-behavior-inline:contain}
-#map{margin:0;max-width:none;background:#0b1823}.sector-edge,.piece,.planet,.ring{pointer-events:none}
+#map{
+ margin:0;max-width:none;background-color:#060d1b;
+ background-image:radial-gradient(ellipse at 34% 30%,#18304b91,transparent 71%),
+  radial-gradient(circle at 8px 11px,#bddcff80 0 .6px,transparent 1px),
+  radial-gradient(circle at 27px 32px,#92adde65 0 .55px,transparent .95px),
+  radial-gradient(circle at 45px 19px,#e2f0ff9c 0 .7px,transparent 1.1px);
+ background-size:100% 100%,37px 43px,53px 59px,79px 71px;
+}
+.sector-edge,.piece,.planet,.ring{pointer-events:none}
+#map.atlas-planetes-pret .planet-fallback,#map.atlas-batiments-pret .piece-fallback{visibility:hidden}
+#map:not(.atlas-planetes-pret) .planet-art,
+#map:not(.atlas-batiments-pret) :is(.piece-art,.piece-badge){visibility:hidden}
+.planet-art{filter:drop-shadow(0 1px 1.1px #010812)}
+.piece-art{filter:drop-shadow(0 .55px .65px #010812)}
 #map .cell:hover polygon,#map .cell:focus polygon{stroke:#fff;stroke-width:1.4}
 .map-legend{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:10px}.map-legend span{display:inline-flex;gap:5px;align-items:center}
 .swatch{display:inline-block;width:10px;height:10px;border:1px solid #dbe5ef;border-radius:50%}
@@ -16,6 +29,7 @@
 
 :root{--gold:#f7cc78;--muted:#acc1cf;--line:#395364}
 .layout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+@media(min-width:1050px){body>main{max-width:clamp(1200px,160vh,1480px)}.layout{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.map-scroll{max-height:82vh}}
 .move-panel{min-width:0}.move-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rank-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.94rem}
 .rank-table thead th{background:#213746;color:#c5d6e1;text-align:left;padding:10px 8px}
@@ -102,7 +116,7 @@
 <div id="alliance-navigation" hidden><label for="alliance-numero">Tracé à afficher</label>
 <input id="alliance-numero" type="number" min="1" value="1"><span id="alliance-total"></span></div>
 <p id="alliance-trajet"></p></details>
-<p class="key"><b>Anneau doré</b> · cible du filtre actif. ▲ Mine · ■ Comptoir · ⬢ Laboratoire · ★ Institut · ▣ Académie · • Satellite. Les vaisseaux portent leurs initiales.</p>
+<p class="key"><b>Anneau doré</b> · cible du filtre actif. Survole une case pour identifier sa planète et ses bâtiments. Les vaisseaux portent leurs initiales.</p>
 </section>
 <section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
@@ -228,6 +242,61 @@ const planetNames=['Espace','Terra','Oxyde','Volcanique','Désert','Marais','Tit
 const buildings={1:'Satellite',2:'Gaiaformeur',3:'Station spatiale',4:'Mine',5:'Comptoir',6:'Laboratoire',7:'Académie',8:'Académie',9:'Institut'};
 const glyphs={1:'•',2:'◇',3:'✦',4:'▲',5:'■',6:'⬢',7:'▣',8:'▣',9:'★'};
 const ships={15:['Éclipse','É','#e8c363'],16:['T. F. Mars','M','#d7e4ef'],17:['Rébellion','R','#e19470'],18:['Crépuscule','C','#c0a3f8']};
+// Les cadres utilisent les coordonnées des illustrations avant compression.
+const atlasPlanetes={id:'atlas-planetes',url:'assets/carte-planetes.webp',largeur:1448,hauteur:1086,
+                     colonnes:[193,547,901,1255],lignes:[209,546,885],cote:308};
+const atlasBatiments={id:'atlas-batiments',url:'assets/carte-batiments.webp',largeur:1774,hauteur:887,
+                      colonnes:[222,667,1109,1556],lignes:[225,640],cote:420};
+const dessinBatiment={2:5,3:6,4:0,5:1,6:2,7:4,8:4,9:3};
+function ajouterAtlasCarte(carte){
+ const defs=svgElement('defs',{});
+ for(const atlas of [atlasPlanetes,atlasBatiments]){
+  const image=svgElement('image',{id:atlas.id,href:atlas.url,width:atlas.largeur,height:atlas.hauteur});
+  const pret=atlas.id+'-pret';
+  carte.classList.remove(pret);
+  image.addEventListener('load',()=>{if(carte.contains(image))carte.classList.add(pret)});
+  defs.append(image);
+  const {colonnes,lignes,cote}=atlas;
+  for(let i=0;i<colonnes.length*lignes.length;i++){
+   const x=colonnes[i%colonnes.length]-cote/2,y=lignes[Math.floor(i/colonnes.length)]-cote/2;
+   const cadre=svgElement('symbol',{id:atlas.id+'-'+i,viewBox:[x,y,cote,cote].join(' ')});
+   cadre.append(svgElement('use',{href:'#'+atlas.id}));
+   defs.append(cadre);
+  }
+ }
+ carte.append(defs);
+}
+function illustrationCarte(atlas,index,x,y,taille,classe){
+ return svgElement('use',{href:'#'+atlas.id+'-'+index,x:x-taille/2,y:y-taille/2,
+                          width:taille,height:taille,class:classe,'aria-hidden':'true'});
+}
+function dessinerPlanete(g,type,ship){
+ if(ship){
+  g.append(svgElement('path',{d:'M0 -8 L8 1 L4 6 H-4 L-8 1 Z',fill:'#142237',stroke:ship[2],'stroke-width':.85,class:'planet'}));
+  g.append(illustrationCarte(atlasBatiments,7,0,-1.7,18,'planet piece-art'));
+  const nom=svgElement('text',{'text-anchor':'middle',y:5.7,'font-size':5.5,'font-weight':800,
+                              fill:ship[2],stroke:'#091523','stroke-width':1.2,'paint-order':'stroke',class:'planet'});
+  nom.textContent=ship[1];g.append(nom);
+ }else if(type){
+  const illustree=type>=1&&type<=12;
+  g.append(svgElement('circle',{r:type===11?4.5:6.3,fill:colors[type]||'#977a98',
+                                stroke:'#d6e5fa','stroke-opacity':0.5,'stroke-width':0.65,
+                                class:illustree?'planet planet-fallback':'planet'}));
+  if(illustree)g.append(illustrationCarte(atlasPlanetes,type-1,0,0,type===11?18:22,'planet planet-art'));
+ }
+}
+function dessinerPiece(g,b,x,y,color,taille){
+ const dessin=dessinBatiment[b.buildingId];
+ if(b.hasRing)g.append(svgElement('circle',{cx:x,cy:y,r:5.5,fill:'none',stroke:color,'stroke-width':1,class:'piece'}));
+ if(dessin!==undefined){
+  g.append(svgElement('circle',{cx:x,cy:y+1.3,r:taille/3,fill:'#091626',stroke:color,'stroke-width':1.05,class:'piece piece-badge'}));
+  g.append(illustrationCarte(atlasBatiments,dessin,x,y+.55,taille,'piece piece-art'));
+ }
+ const glyphe=svgElement('text',{x,y:y+2.8,'text-anchor':'middle','font-size':b.buildingId===1?9:8.2,
+   'font-weight':800,fill:color,stroke:'#0c1623','stroke-width':1.5,'paint-order':'stroke',
+   class:dessin===undefined?'piece':'piece piece-fallback'});
+ glyphe.textContent=glyphs[b.buildingId]||'●';g.append(glyphe);
+}
 function setZoom(level){
  const scroll=byId('map-scroll'), old=zoom;
  zoom=Math.max(1,Math.min(3,level));
@@ -243,6 +312,7 @@ function setZoom(level){
 function drawMap(data){
  if(positionAlliance!==data)preparerAlliance(data);
  const el=byId('map'),cells=Object.values(data.map).flatMap(Object.values);
+ ajouterAtlasCarte(el);
  const grid=new Map(cells.map(h=>[h.q+','+h.r,h]));
  const targets=new Set(rows.flatMap(r=>r.cases));
  const players=data.playerList?.map(String)||Object.keys(data.players);
@@ -264,36 +334,26 @@ function drawMap(data){
  const vertices=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return [radius*Math.cos(a),radius*Math.sin(a)]});
  const points=vertices.map(p=>p.join(',')).join(' ');
  const offsets=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
- const sectorColors=['#172f43','#203549','#25374b','#1e3447'];
+ const sectorColors=[['#102841','#5489b6'],['#182443','#6979b2'],['#211a3a','#9a7fbc'],['#12313a','#5a96a2']];
  rings.clear();
  cells.forEach((h,i)=>{
   const key=h.q+','+h.r, g=svgElement('g',{transform:'translate('+coords[i].join(' ')+')','data-case':key});
   const sector=Number(h.tileNum)||0;
+  const [teinte,bordure]=sectorColors[Math.abs(sector)%sectorColors.length];
   const type=Number(h.planetType),ship=ships[type],pieces=h.buildings;
   const title=svgElement('title',{});
   title.textContent=[(ship?.[0]||planetNames[type]||'Espace')+' ('+key+')',...pieces.map(b=>
    (buildings[b.buildingId]||'Pièce')+' · '+(data.players[b.playerId]?.name||'Joueur '+b.playerId))].join(' / ');
-  g.append(title,svgElement('polygon',{points,fill:sector>=200?'#29394d':sectorColors[Math.abs(sector)%sectorColors.length],stroke:'#344b60','stroke-width':0.45}));
-  if(ship){
-   g.append(svgElement('path',{d:'M0 -8 L8 1 L4 6 H-4 L-8 1 Z',fill:'#17273d',stroke:ship[2],'stroke-width':1.3,class:'planet'}));
-   const name=svgElement('text',{'text-anchor':'middle',y:3,'font-size':7,'font-weight':700,fill:ship[2],class:'planet'});
-   name.textContent=ship[1];g.append(name);
-  }else if(type){
-   g.append(svgElement('circle',{r:type===11?4.5:6.3,fill:colors[type]||'#977a98',stroke:'#d6e5fa','stroke-opacity':0.5,'stroke-width':0.65,class:'planet'}));
-  }
-  pieces.forEach((b,j)=>{
-   const x=(j-(pieces.length-1)/2)*7, y=type?3:0;
-   const color=palette.get(String(b.playerId))||'#eee';
-   if(b.hasRing)g.append(svgElement('circle',{cx:x,cy:y,r:5,fill:'none',stroke:color,'stroke-width':1,class:'piece'}));
-   const piece=svgElement('text',{x,y:y+2.8,'text-anchor':'middle','font-size':b.buildingId===1?9:8.2,
-     'font-weight':800,fill:color,stroke:'#0c1623','stroke-width':1.5,'paint-order':'stroke',class:'piece'});
-   piece.textContent=glyphs[b.buildingId]||'●';g.append(piece);
-  });
+  g.append(title,svgElement('polygon',{points,fill:sector>=200?'#19283a':teinte,
+                                       'fill-opacity':.60,stroke:'#3d5874','stroke-width':.45}));
+  dessinerPlanete(g,type,ship);
+  pieces.forEach((b,j)=>dessinerPiece(g,b,(j-(pieces.length-1)/2)*7.5,type?3.5:0,
+                                     palette.get(String(b.playerId))||'#eee',pieces.length===1?14:11));
   offsets.forEach(([dq,dr],edge)=>{
    const other=grid.get((Number(h.q)+dq)+','+(Number(h.r)+dr));
    if(other&&Number(other.tileNum)===sector)return;
    const [x1,y1]=vertices[edge], [x2,y2]=vertices[(edge+1)%6];
-   g.append(svgElement('line',{x1,y1,x2,y2,stroke:sector>=200?'#8299b5':'#71869c','stroke-width':1.05,class:'sector-edge'}));
+   g.append(svgElement('line',{x1,y1,x2,y2,stroke:sector>=200?'#8299b5':bordure,'stroke-width':1.15,class:'sector-edge'}));
   });
   if(targets.has(key)){
    const ring=svgElement('circle',{r:9,fill:'none','stroke-width':1.5,class:'ring'});g.append(ring);rings.set(key,ring);
