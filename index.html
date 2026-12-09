@@ -61,6 +61,12 @@
 
 #map.has-target .ring{opacity:.2}
 #map-marker{pointer-events:none;color:#63fff1}
+#faction-map-markers{pointer-events:none}
+#faction-map-markers [data-depart-role=site]{color:#ffd77a}
+#faction-map-markers [data-depart-role=extension]{color:#63fff1}
+#faction-map-markers [data-depart-role=alternative]{color:#f0bbff}
+#faction-map-legend{font-size:.84rem;margin:6px 0 10px}
+.faction-layout{margin-top:14px}
 #map-target-info{border-left:4px solid #63fff1;padding:5px 10px;color:#e3fffc;margin:4px 0 8px}
 .ranking-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin:8px 0}
 .ranking-controls p,.ranking-controls label{margin:0}
@@ -123,11 +129,11 @@
 .position-panel [role=status]{margin:6px 0 0;font-size:.86rem}
 .position-panel [role=status]:empty{display:none}
 @media(max-width:760px){.import-sources{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="assets/interface.css">
+</style><link rel="stylesheet" href="assets/interface.css"><link rel="stylesheet" href="assets/factions.css">
 <main>
 <header class="simulator-header">
 <div class="simulator-brand"><h1>Projet Gaia</h1><strong id="release-version" hidden></strong><small id="interface-version">Interface · Guide BGA V3</small></div>
-<nav aria-label="Navigation du projet"><a href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a href="factions.html">Choix des factions</a></nav>
+<nav aria-label="Navigation du projet"><a id="nav-simulateur" href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a id="nav-factions" href="factions.html">Choix des factions</a></nav>
 </header>
 <section class="position-panel" aria-label="Position de la partie">
 <div class="position-toolbar">
@@ -162,10 +168,12 @@
 </div></div>
 <p id="decision" role="status"></p><p id="brico-protection" role="status" hidden style="font-weight:bold;color:#d49b32"></p>
 </section>
-<section id="faction-comparison-panel" hidden style="margin-top:18px"><h2>Choix des factions</h2><p id="faction-comparison-status" role="status"></p><p>Notes indicatives sur 10, sans simulation de partie. L’enchère est un budget stratégique, pas une prévision de PV.</p><div style="overflow:auto"><table id="faction-comparison-table" style="width:100%;min-width:560px"></table></div></section>
+<section id="faction-intro" hidden><h2>Choix des factions</h2><p>Importe un export BGA pris pendant le choix des factions, la constitution du lot ou les enchères. Le comparatif s’adapte à la phase de la table.</p></section>
+<section id="faction-comparison-panel" hidden></section>
 <div id="witness">
 <div class="layout">
 <section><h2>Carte galactique</h2><p id="resources"></p>
+<p id="faction-map-legend" hidden>Cercles dorés · placements initiaux. Losange turquoise · première mine. Carré mauve · repli.</p>
 <div class="map-tools" aria-label="Zoom de la carte">
 <button id="zoom-out" type="button" aria-label="Réduire le zoom">−</button>
 <button id="zoom-in" type="button" aria-label="Agrandir la carte">+</button>
@@ -183,9 +191,9 @@
 <div id="alliance-navigation" hidden><label for="alliance-numero">Tracé à afficher</label>
 <input id="alliance-numero" type="number" min="1" value="1"><span id="alliance-total"></span></div>
 <p id="alliance-trajet"></p></details>
-<p class="key"><b>Anneau doré</b> · cible du filtre actif. Survole une case pour identifier sa planète et ses bâtiments. Les vaisseaux portent leurs initiales.</p>
+<p id="map-tactic-legend" class="key"><b>Anneau doré</b> · cible du filtre actif. Survole une case pour identifier sa planète et ses bâtiments. Les vaisseaux portent leurs initiales.</p>
 </section>
-<section class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
+<section id="move-panel" class="move-panel"><h2>Classement des coups</h2><div class="move-filters"><div><label for="family">Famille d’action</label><select id="family"><option value="">Toutes les actions</option></select></div>
 <div><label for="prep">Préparation</label><select id="prep"><option value="">Tous les coups</option><option value="direct">Directs</option><option value="conversion">Avec conversion</option></select></div></div>
 <div class="ranking-controls"><p id="count" aria-live="polite" hidden><span id="count-total"></span><small id="count-filtre"></small></p><label><input type="checkbox" id="classement-complet"> Toutes les variantes</label></div>
 <div class="ranking-status">
@@ -199,7 +207,8 @@
 <button id="duel-effacer" type="button">Effacer la comparaison</button></section><button id="clear" hidden>Effacer la sélection de case</button>
 <div id="moves-empty" class="moves-empty" hidden><p id="moves-empty-text" role="status"></p><button id="voir-variantes" type="button" hidden>Voir les variantes légales</button><button id="reset-filtres" type="button" hidden>Réinitialiser les filtres</button></div>
 <table class="rank-table"><thead><tr><th scope="col">Rang</th><th scope="col">Coup</th><th scope="col">Estimation</th></tr></thead><tbody id="moves"></tbody></table>
-</section></div>
+</section><section id="faction-departs-panel" hidden></section></div>
+<section id="faction-details-panel" class="faction-layout" hidden></section>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
 <script>
 'use strict';
@@ -435,10 +444,12 @@ function drawMap(data){
   const key=h.q+','+h.r, g=svgElement('g',{transform:'translate('+coords[i].join(' ')+')','data-case':key});
   const sector=Number(h.tileNum)||0;
   const [teinte,bordure]=sectorColors[Math.abs(sector)%sectorColors.length];
-  const type=Number(h.planetType),ship=ships[type],pieces=h.buildings;
+  const type=Number(h.planetType),ship=ships[type],occupation=Array.isArray(h.buildings);
+  const pieces=occupation?h.buildings:[];
   const title=svgElement('title',{});
-  title.textContent=[(ship?.[0]||planetNames[type]||'Espace')+' ('+key+')',...pieces.map(b=>
-   (buildings[b.buildingId]||'Pièce')+' · '+(data.players[b.playerId]?.name||'Joueur '+b.playerId))].join(' / ');
+  const occupants=occupation?pieces.map(b=>(buildings[b.buildingId]||'Pièce')+' · '+
+   (data.players[b.playerId]?.name||'Joueur '+b.playerId)):['Occupation inconnue'];
+  title.textContent=[(ship?.[0]||planetNames[type]||'Espace')+' ('+key+')',...occupants].join(' / ');
   g.append(title,svgElement('polygon',{points,fill:sector>=200?'#19283a':teinte,
                                        'fill-opacity':.60,stroke:'#3d5874','stroke-width':.45}));
   dessinerPlanete(g,type,ship);
@@ -480,7 +491,7 @@ function showMapTarget(key){
  marker.append(svgElement('path',{d:arrows,fill:'white',stroke:'#0a2430','stroke-width':.8}));
  map.append(marker);
 }
-function centrerCarte(elements){
+function centrerCarte(elements, positionPage=true){
  const viewport=byId('map-scroll'), frame=viewport.getBoundingClientRect();
  const zones=Array.from(elements,element=>element.getBoundingClientRect());
  if(zones.length){
@@ -489,7 +500,37 @@ function centrerCarte(elements){
   viewport.scrollLeft+=x-(frame.left+frame.width/2);
   viewport.scrollTop+=y-(frame.top+frame.height/2);
  }
- byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
+ if(positionPage)byId('map-target-info').scrollIntoView({block:'start',inline:'nearest'});
+}
+function localiserDepartSurCarte(depart){
+ const map=byId('map'), info=byId('map-target-info');
+ byId('faction-map-markers')?.remove();
+ info.hidden=true;info.textContent='';
+ if(!depart)return;
+ const groupe=svgElement('g',{id:'faction-map-markers','aria-hidden':'true'});
+ const reperes=[...depart.sites.map(site=>[site,'site']),
+                [depart.extension,'extension'],[depart.alternative,'alternative']];
+ for(const [site,role] of reperes){
+  if(!site)continue;
+  const coord=Number(site.q)+','+Number(site.r);
+  const cellule=map.querySelector('[data-case="'+coord+'"]');
+  if(!cellule)continue;
+  const repere=svgElement('g',{transform:cellule.getAttribute('transform'),
+                                'data-depart-role':role,'data-coordinates':coord});
+  const formes={site:'M0 -10a10 10 0 1 1 0 20a10 10 0 1 1 0 -20',
+                extension:'M0 -11 10 0 0 11 -10 0Z',alternative:'M-8 -8H8V8H-8Z'};
+  repere.append(svgElement('path',{d:formes[role],fill:'none',stroke:'#061720','stroke-width':4.4}),
+                svgElement('path',{d:formes[role],fill:'none',stroke:'currentColor','stroke-width':2.1}));
+  groupe.append(repere);
+ }
+ if(!groupe.childElementCount)return;
+ map.append(groupe);
+ info.textContent='Départ repéré · '+depart.sites.length+' placement'+(depart.sites.length===1?'':'s')+
+   (depart.extension?' · première mine':'')+(depart.alternative?' · repli':'');
+ info.hidden=false;
+ centrerCarte(groupe.children,false);
+ const zone=groupe.getBoundingClientRect();
+ if(zone.top<0||zone.bottom>innerHeight)info.scrollIntoView({block:'start',inline:'nearest'});
 }
 function marquerBoutonCarte(actif){
  for(const bouton of byId('moves').querySelectorAll('button.target[aria-pressed]'))
@@ -1285,8 +1326,22 @@ let importActuel;
 let minuteriePlans;
 function arreterPlans(message){clearTimeout(minuteriePlans);worker?.terminate();byId('stop-plans').hidden=true;byId('sequences-status').textContent=message+' · Résultats déjà calculés conservés.';}
 byId('stop-plans').onclick=()=>arreterPlans('Anticipation interrompue');
+const panneauxFactions=['faction-comparison-panel','faction-departs-panel','faction-details-panel'];
+function navigationFactions(active){
+ byId(active?'nav-factions':'nav-simulateur').setAttribute('aria-current','page');
+ byId(active?'nav-simulateur':'nav-factions').removeAttribute('aria-current');
+}
+function montrerComparatifFactions(active){
+ for(const id of [...panneauxFactions,'faction-map-legend'])byId(id).hidden=!active;
+ for(const id of ['move-panel','resources','players','map-tactic-legend'])byId(id).hidden=active;
+ if(active)byId('scoring').parentElement.hidden=true;
+ byId('witness').classList.toggle('faction-layout',active);
+ navigationFactions(active);
+}
 function resetImport(){
- byId('faction-comparison-panel').hidden=true;byId('faction-comparison-table').replaceChildren();byId('faction-comparison-status').textContent='';
+ montrerComparatifFactions(false);
+ byId('faction-intro').hidden=true;
+ for(const id of panneauxFactions)byId(id).replaceChildren();
  clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;
  importActuel=undefined;
  protectionBricolage=0;byId('brico-protection').hidden=true;
@@ -1302,24 +1357,24 @@ byId('import').onchange=async e=>{
  byId('bga-status').textContent='';
  await analyserImport(file);
 };
-function afficherComparatifFactions(d){
- const labels={geographie:'Cartographie et terraformation',economie:'Développement économique',objectifs:'Objectifs',recherche:'Technologies et recherche',concurrence:'Concurrence adverse',flotte:'Flotte perdue et alliances'};
- const table=byId('faction-comparison-table');table.replaceChildren();
- const complete=d.rows.length>0&&d.rows.every(r=>r.total!==null);
- const ranked=complete?[...d.rows].sort((a,b)=>b.total-a.total):d.rows;
- function cell(tr,tag,label,detail){
-  const el=document.createElement(tag);el.style.cssText='text-align:left;vertical-align:top;padding:12px;min-width:120px';
-  const strong=document.createElement('strong');strong.textContent=label;el.append(strong);
-  if(detail){const small=document.createElement('small');small.style.cssText='display:block;line-height:1.45;margin-top:5px;font-weight:normal';small.textContent=detail;el.append(small)}
-  tr.append(el);
- }
- const head=table.createTHead().insertRow();cell(head,'th','Critère');cell(head,'th','Poids');for(const r of ranked)cell(head,'th',r.name);
- const body=table.createTBody();
- for(const [k,w] of Object.entries(d.weights)){const tr=body.insertRow();cell(tr,'th',labels[k]);cell(tr,'td',w+' %');for(const r of ranked){const v=r.criteria[k];cell(tr,'td',v.score===null?'—':v.score.toFixed(1)+' / 10',v.reason)}}
- const total=body.insertRow();cell(total,'th','Total pondéré');cell(total,'td','100 %');for(const r of ranked)cell(total,'td',complete?r.total.toFixed(2)+' / 10':'—','Couverture : '+r.coverage+' %');
- if(d.bid){const bid=body.insertRow();cell(bid,'th','Enchère maximale conseillée',d.bid.factionId===null?d.bid.reason:undefined);cell(bid,'td','PV');for(const r of ranked)cell(bid,'td',r.id===d.bid.factionId?d.bid.maxPV+' PV':'—',r.id===d.bid.factionId?d.bid.reason:undefined);}
- byId('faction-comparison-status').textContent=complete?'Classement indicatif':'Évaluation incomplète — classement global indisponible';
- byId('faction-comparison-panel').hidden=false;
+async function analyserChoixFactions(d,current){
+ if(Number(d.board.roundNum)>0)return false;
+ const {compareSetup,estPhaseChoixFaction,normaliserSetup}=await import('./evaluation-factions.mjs?v=2');
+ if(current!==version)return true;
+ if(!estPhaseChoixFaction(d.gamestate.name))return false;
+ byId('decision').textContent='Analyse du choix des factions…';
+ const setup=normaliserSetup(d), comparison=compareSetup(setup);
+ const {afficherChoixFactions}=await import('./interface-factions.mjs?v=2');
+ if(current!==version)return true;
+ afficherVoletPosition(byId('position-import-button'),false);
+ byId('position').textContent='Position importée · Choix des factions';
+ montrerComparatifFactions(true);
+ byId('witness').hidden=false;
+ drawMap(setup);
+ const [resume,departs,details]=panneauxFactions.map(byId);
+ afficherChoixFactions(comparison,{resume,departs,details,localiser:localiserDepartSurCarte});
+ byId('decision').textContent='';
+ return true;
 }
 async function analyserImport(file){
  resetImport();const current=version;
@@ -1333,21 +1388,12 @@ async function analyserImport(file){
   if(version!==current)return;
   const d=JSON.parse(source),state=d.gamestate;
   if(!state||!d.players||!d.board||!d.map)throw Error('Format attendu : export JSON de Projet Gaia sur BGA.');
-  afficherVoletPosition(byId('position-import-button'),false);
   protectionBricolage=gainBricolageExport(d);
   sourceTestPosition=source;actualiserBoutonTest();
   const definition=d.gamestates?.[state.id];
   if(!state.name && definition?.name)state.name=definition.name;
-  if(Number(d.board.roundNum)===0&&['stateSetupChooseRace','stateSetupDraft','stateSetupAddDraft','stateSetupBanRace'].includes(state.name)){
-   afficherPosition(d,'Position importée','','Choix des factions');
-   status.textContent='Choix des factions — Analyse stratégique…';
-   const {compareSetup}=await import('./evaluation-factions.mjs?v=1');
-   if(current!==version)return;
-   const comparison=compareSetup(d);
-   afficherComparatifFactions(comparison);
-   status.textContent='Choix des factions — '+comparison.rows.length+' factions analysées.';
-   return;
-  }
+  if(await analyserChoixFactions(d,current)||current!==version)return;
+  afficherVoletPosition(byId('position-import-button'),false);
   const player=d.players[state.active_player];
   const phase=phaseLabels[state.name]||state.descriptionmyturn||state.description||state.name;
   afficherPosition(d,'Position importée',player?.name,phase);
@@ -1547,6 +1593,12 @@ byId('zoom-in').onclick=()=>setZoom(zoom+0.5);
 byId('zoom-reset').onclick=()=>setZoom(1);
 setZoom(1);
 afficherVersion();
-load().catch(showExampleError);
+if(new URLSearchParams(location.search).get('factions')==='1'){
+ navigationFactions(true);
+ byId('position').textContent='Choix des factions';
+ byId('witness').hidden=true;
+ byId('faction-intro').hidden=false;
+ afficherVoletPosition(byId('position-import-button'),true);
+}else load().catch(showExampleError);
 </script>
 </html>

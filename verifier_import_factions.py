@@ -36,27 +36,64 @@ def main():
             table=page.locator('#faction-comparison-table')
             upload(draft())
             expect(panel).to_be_visible(timeout=15000)
-            expect(page.locator('#witness')).to_be_hidden()
-            expect(table.locator('thead th')).to_have_text(['Critère','Poids','Itars','Lantides','Moweyds'])
-            expect(table.locator('tbody tr')).to_have_count(8)
-            expect(table.locator('tbody tr').last).to_contain_text('10 PV')
+            expect(page.locator('#witness')).to_be_visible()
+            expect(page.locator('#move-panel')).to_be_hidden()
+            page.locator('.faction-comparison summary').click()
+            for name in ('Itars','Lantides','Moweyds'):
+                expect(table.locator('thead')).to_contain_text(name)
             assert page.evaluate('window.__workerCalls.length')==0
-            assert table.locator('tbody tr').nth(0).locator('td small').count()==3
+            page.locator('#faction-choice').select_option('14')
+            page.locator('#faction-scenario').select_option('avec-qic')
+            page.locator('.faction-locate').first.click()
+            markers=page.locator('#faction-map-markers')
+            expect(markers.locator('[data-depart-role=site]')).to_have_count(2)
+            expect(markers.locator('[data-depart-role=extension]')).to_have_count(1)
+            expect(markers.locator('[data-depart-role=alternative]')).to_have_count(1)
+            cells=markers.locator('[data-coordinates]').evaluate_all("elements=>elements.map(e=>e.dataset.coordinates)")
+            assert len(set(cells))==4
+            for coordinates in cells:
+                expect(page.locator(f'#map [data-case="{coordinates}"]')).to_have_count(1)
+            bid=panel.locator('.faction-bid-disclosure')
+            bid.locator('summary').click()
+            plafonds=bid.locator('input[type=number]')
+            expect(plafonds).to_have_count(3)
+            assert [champ.input_value() for champ in plafonds.all()]==['','','']
+            plafonds.first.fill('7')
+            assert [champ.input_value() for champ in plafonds.all()]==['7','','']
+
+            incomplet=draft()
+            del incomplet['board']['roundBonus']
+            cellule=next(iter(next(iter(incomplet['map'].values())).values()))
+            del cellule['buildings']
+            upload(incomplet)
+            expect(panel.locator('#faction-comparison-status')).to_contain_text('incomplète')
+            expect(panel).to_contain_text('Bonus de manche incomplets')
+            expect(panel.locator('input[type=number]')).to_have_count(0)
+            expect(page.locator('#map title',has_text='Occupation inconnue')).to_have_count(1)
             # Revenir à un export de jeu réel via le même bouton.
             tactical=json.loads((ROOT/'coup61.json').read_text())
             upload(tactical)
             expect(panel).to_be_hidden()
             expect(page.locator('#witness')).to_be_visible()
+            expect(page.locator('#move-panel')).to_be_visible()
+            expect(markers).to_have_count(0)
             page.wait_for_function("window.__workerCalls.some(c=>c.posts.some(p=>p.source))")
             assert page.evaluate("JSON.parse(window.__workerCalls.at(-1).posts[0].source).gamestate.name")==tactical['gamestate']['name']
             # Retour au draft : arrêt du worker et aucune rémanence tactique.
             upload(draft())
             expect(panel).to_be_visible()
-            expect(page.locator('#witness')).to_be_hidden()
+            expect(page.locator('#witness')).to_be_visible()
+            expect(page.locator('#move-panel')).to_be_hidden()
             assert page.evaluate('window.__workerCalls.at(-1).terminated') is True
+            page.goto(f'http://127.0.0.1:{server.server_port}/factions.html')
+            page.wait_for_url('**/index.html?factions=1')
+            expect(page.locator('#import')).to_be_visible()
+            upload(draft())
+            expect(panel).to_be_visible()
+            expect(page.locator('#map .planet-art').first).to_be_visible()
             assert not errors,errors
             browser.close()
-            print('Import commun : draft → partie → draft, OK (worker tactique isolé).')
+            print('Import commun : draft complet et incomplet, plafonds personnels, carte, retour tactique et entrée Factions vérifiés.')
     finally:
         server.shutdown()
 
