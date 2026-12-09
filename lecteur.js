@@ -13,7 +13,7 @@ async function initialiser() {
     }
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
-    const response = await fetch(name + '.py?v=gaia-217-audit146');
+    const response = await fetch(name + '.py?v=gaia-219-plans-progressifs');
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -60,15 +60,23 @@ resultats.extend(sat for _,sat in routes)
     if(data?.type==='sequences'){
       try {
         py.globals.set('toutes_suites',data.toutesSuites===true);
-        let lot=[],dernier=0;
+        let lot=[],dernier=-Infinity,attendreHorizon=false;
         py.globals.set('publier_plan',(texte,traites,total)=>{
-          lot.push(JSON.parse(texte));
-          if(traites===total || performance.now()-dernier>1500){
+          const ligne=JSON.parse(texte);
+          lot.push(ligne);
+          // Une interruption doit conserver un classement à horizon commun.
+          attendreHorizon ||= ligne.horizon_passage===true;
+          if(!attendreHorizon && performance.now()-dernier>1500){
             postMessage({type:'sequences',coups:lot,traites,total});
             lot=[];dernier=performance.now();
           }
         });
-        const nombre=py.runPython("from plans import plans_complets; lignes_plan=plans_complets(position, notes, lambda ligne,i,n: publier_plan(json.dumps(ligne),i,n), effets,toutes_suites=toutes_suites,budget_secondes=75); len(lignes_plan)");
+        const nombre=py.runPython(`
+from plans import plans_complets
+lignes_plan = plans_complets(position, notes, lambda ligne, i, n: publier_plan(json.dumps(ligne), i, n),
+                            effets, toutes_suites=toutes_suites, budget_secondes=75, progressif=True)
+len(lignes_plan)
+`);
         postMessage({type:'sequences',coups:lot,done:true,nombre,modeLimite:true});
       }catch(error){
         postMessage({ type:'sequences', error:String(error.message).split('\n').filter(Boolean).pop() });

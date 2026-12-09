@@ -20,6 +20,7 @@ def main():
     parser.add_argument('export',type=Path)
     parser.add_argument('--mode',choices=('rapide','complet'),default='rapide')
     parser.add_argument('--budget',type=float,default=75)
+    parser.add_argument('--progressif',action='store_true',help='Activer la recherche progressive du navigateur')
     parser.add_argument('--profil',action='store_true')
     parser.add_argument('--sortie',type=Path)
     args=parser.parse_args()
@@ -41,8 +42,12 @@ def main():
     mesures['coups_notes']=sum(map(len,notes.values()))
     debut_plans=perf_counter()
     def plan(ligne,i,n):
-        print(f'Plans {i}/{n}: {perf_counter()-debut_plans:.2f}s',flush=True)
-    lignes=plans_complets(position,notes,plan,effets,toutes_suites=args.mode=='complet',budget_secondes=args.budget)
+        temps=perf_counter()-debut_plans
+        if 'plan' in ligne and 'premier_plan_s' not in mesures:
+            mesures['premier_plan_s']=round(temps,3)
+        print(f'Plans {i}/{n}: {temps:.2f}s',flush=True)
+    lignes=plans_complets(position,notes,plan,effets,toutes_suites=args.mode=='complet',
+                          budget_secondes=args.budget,progressif=args.progressif)
     mesures['anticipation_s']=round(perf_counter()-debut_plans,3)
     mesures['total_s']=round(perf_counter()-debut,3)
     mesures['plans_examines']=len(lignes)
