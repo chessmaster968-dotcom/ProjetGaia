@@ -12,7 +12,7 @@ from boosters import BOOST
 from factions import tuiles_bricolage, choisir_bricolage
 from notation import ordre_adverse, statut_adverse
 from report import prochaine_manche, resoudre_gaia, gain_bricolage_expirant
-from sequences import appliquer, diversifier, diversifier_plans
+from sequences import appliquer, diversifier, diversifier_plans, reutiliser_offres_composites
 
 LARGEUR = 8
 
@@ -62,6 +62,22 @@ def paiements(option):
                 variante=jouer(actif,groupe,effet,indice_paiement=i)
                 if variante is not None:
                     yield variante
+
+
+def rejouer_premiers_paiements(position, groupe, effet):
+    with reutiliser_offres_composites(position):
+        convenu=jouer(position,groupe,effet)
+        if convenu is None:
+            return []
+        etats=[convenu]
+        if not effet['passe']:
+            trace=convenu['derniere_action']
+            for i in range(trace['nombre_paiements']):
+                if i!=trace['indice_paiement']:
+                    variante=jouer(position,groupe,effet,indice_paiement=i)
+                    if variante is not None:
+                        etats.append(variante)
+        return etats
 
 
 def empreinte(etat):
@@ -143,20 +159,21 @@ def meilleure_action(etat,pid,filtre=None,alternatives=None,cibles=(),toutes=Fal
         couverture['generees']+=len(effets)
         couverture['essayees']+=len(essais)
     meilleur=None
-    for (g,l),e in essais.items():
-        suivant=jouer(actif,g,e,LARGEUR)
-        if suivant is None:
-            continue
-        if couverture is not None:
-            couverture['simulees']+=1
-        score=evaluation_politique(suivant,pid,politique)
-        if alternatives is not None:
-            alternatives.append((score,suivant,g+' · '+l))
-        # Le passage reste légal mais ne peut être retenu à la place du gain gratuit.
-        if protege and e['passe']:
-            continue
-        if meilleur is None or score>meilleur[0]:
-            meilleur=(score,suivant,g+' · '+l)
+    with reutiliser_offres_composites(actif):
+        for (g,l),e in essais.items():
+            suivant=jouer(actif,g,e,LARGEUR)
+            if suivant is None:
+                continue
+            if couverture is not None:
+                couverture['simulees']+=1
+            score=evaluation_politique(suivant,pid,politique)
+            if alternatives is not None:
+                alternatives.append((score,suivant,g+' · '+l))
+            # Le passage reste légal mais ne peut être retenu à la place du gain gratuit.
+            if protege and e['passe']:
+                continue
+            if meilleur is None or score>meilleur[0]:
+                meilleur=(score,suivant,g+' · '+l)
     return meilleur
 
 
@@ -434,18 +451,12 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         return n.get('priorite',n.get('score',0))
     cache={}
     def comparer_paiements(g,e,passage=False,prolonger=False):
-        convenu=jouer(position,g,e)
-        if convenu is None:
+        etats=rejouer_premiers_paiements(position,g,e)
+        if not etats:
             return None,{'raison':'Premier coup non simulable'}
-        t=convenu['derniere_action']
-        indices=[t['indice_paiement']]
-        if not e['passe']:
-            indices.extend(i for i in range(t['nombre_paiements']) if i!=t['indice_paiement'])
+        convenu=etats[0]
         meilleur=None
         essais=[]
-        etats=[convenu]
-        etats.extend(jouer(position,g,e,indice_paiement=i) for i in indices[1:])
-        etats=[s for s in etats if s is not None]
         cibles=()
         if prolonger:
             reperes=set()
