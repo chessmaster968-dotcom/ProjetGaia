@@ -1872,3 +1872,63 @@ for race,g in ((6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
         assert d==avant,(g,champ,'mutation source')
 print('V164 :',n164,'transitions nominales ;',len(erreurs164),'acceptations illicites :',erreurs164,flush=True)
 assert not erreurs164,'V164 exclusivite des pouvoirs'
+
+
+# V171 — Extension p.9, action 12 et p.15, appendice VII ;
+# base p.16/20 : préparation en actions libres et paiement exact.
+def situation_v171(race, institut, credits, bols, art):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    d['gamestate'].update(name='statePlayerTurn',active_player='1',args=[])
+    p.update(gold=credits,ore=0,knowledge=0,qic=0,hasPassed=0,
+             techs=[],artifacts=[],power=list(bols),numAvailGaiaformers=0)
+    p['buildings']['9']=0 if institut else 1
+    p['research']=[0,1,2,3,4,0,3]
+    navire=next(v for v in d['board']['lostFleet']['ships'] if v['type']==18)
+    navire.update(playerIds=[1],availArtifacts=[art])
+    return d,p
+
+def offres_artefact_v171(d, art):
+    effets={}
+    analyze(d,effets,ignorer_alliances=True)
+    return [e for (g,_),e in effets.items() if g=='Artefact' and e['artefact']==art]
+
+# Les trois primes de recherche sont acquises une seule fois.
+# Les deux niveaux >= 3 supplémentaires sont comptés sans achat de niveau.
+cas_v171=0
+for art,pv in ((3,12),(4,9),(5,9)):
+    for race,ip,credits,bols in ((7,True,18,[0,0,0,0]),
+                                  (1,False,0,[2,1,2,3]),
+                                  (13,True,0,[2,3,3,0])):
+        d,p=situation_v171(race,ip,credits,bols,art)
+        avant=deepcopy(d)
+        offres=offres_artefact_v171(d,art)
+        assert offres,(race,art,'offre absente')
+        e=offres[0]
+        assert tuple(e['cout'])==(0,0,0,0,0,6,0)
+        assert e['pv']==pv,(race,art,e['pv'])
+        journal={}
+        resultat=appliquer(d,'Artefact',e,indice_paiement=0,journal=journal)
+        assert resultat is not None,(race,art,'rejeu refuse')
+        suite,_=resultat
+        q=suite['players']['1']
+        assert q['score']==p['score']+pv and q['research']==p['research']
+        assert q['power']==[bols[0],0,0,0],(race,art,q['power'])
+        assert q['gold']==q['ore']==q['knowledge']==q['qic']==0
+        assert q['artifacts']==[art]
+        assert suite['map']==d['map'] and q['buildings']==p['buildings']
+        navire=next(v for v in suite['board']['lostFleet']['ships'] if v['type']==18)
+        assert art not in navire['availArtifacts']
+        assert appliquer(suite,'Artefact',e,indice_paiement=0) is None
+        if race==7:
+            assert journal['paiement'].count('3 crédits → 1 minerai')==6
+            assert journal['paiement'].count('1 minerai → 1 jeton I')==6
+        for ip2,credits2,bols2 in ((True,17,[0]*4),(False,18,[0]*4),(True,0,[6,0,0,0])):
+            insuffisant,_=situation_v171(7,ip2,credits2,bols2,art)
+            copie=deepcopy(insuffisant)
+            assert not offres_artefact_v171(insuffisant,art)
+            assert appliquer(insuffisant,'Artefact',e,indice_paiement=0) is None
+            assert insuffisant==copie
+        assert d==avant
+        cas_v171+=1
+print(f'V171 : {cas_v171} acquisitions reelles de transition (synthetiques), 27 refus de paiement, PV, stock, immutabilite.',flush=True)
