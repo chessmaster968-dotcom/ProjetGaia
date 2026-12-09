@@ -1951,3 +1951,35 @@ for piste in (2,6):
     assert (j['gold'],j['ore'],j['knowledge'])==(12,4,4+int(piste==6))
     assert d==avant and suite==acquis
 print('V173 : 14 deltas de batiments, 2 revenus institut Xenos/standard, 2 replays Firaks et revenus futurs.',flush=True)
+
+
+# V173 complément — extension p.16, récapitulatif imprimé des 18 instituts.
+# Le jeton Lantide de la planche Exploration (p.8) préexiste à l'institut.
+# Les Ivits et Tinkéroïdes posent l'institut à l'installation : ici seulement
+# la primitive d'actualisation du revenu, sans prétendre rejouer l'ordre BGA.
+instituts_v173={
+    1:(4,1,0,0), 2:(4,0,0,0), 3:(4,0,1,0), 4:(4,0,0,1),
+    5:(4,1,0,0), 6:(4,2,0,0), 7:(4,1,0,0), 8:(4,1,0,0),
+    9:(4,1,0,0), 10:(4,1,0,0), 11:(4,1,0,0), 12:(4,2,0,0),
+    13:(4,1,0,0), 14:(4,1,0,0), 15:(4,1,0,0), 16:(4,1,0,0),
+    17:(4,1,0,0), 18:(6,1,0,0),
+}
+for race,(charge,jetons,qic,minerai) in instituts_v173.items():
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p['buildings'].update({'5':3,'6':2,'9':1})
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                 if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+    b=next(b for b in comptoir['buildings'] if b['playerId']==1)
+    if race in (8,15):
+        comptoir['buildings'].remove(b)
+    elif race==12:
+        b['buildingId']=6
+    d['income']={'1':[10,2,2,0,[1],[1],[],0]}
+    e=dict(construction=((comptoir['q'],comptoir['r']),9),piste=None,tech=None,cover=None)
+    avant=deepcopy(d)
+    apres=actualiser_revenu(d,d,'1',e)
+    assert apres['income']['1']==[10 if race in (8,15) else 7,2+minerai,2,qic,
+                                  [1,charge],[1]+([jetons] if jetons else []),[],0],(race,apres['income']['1'])
+    assert d==avant
+print('V173 complement : revenus imprimes des 18 instituts, lots preservés et immutabilite.',flush=True)
