@@ -1,5 +1,8 @@
 """Recherche bornée de deux actions du joueur, avec des réponses adverses."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import replace
+from marshal import dumps as serialiser_etat
 from actions import OPERATIONS, actualiser_revenu
 from time import monotonic
 
@@ -337,6 +340,41 @@ def recompense_qic_directe_valide(position,pid,groupe,coup):
 
 
 
+_OFFRES_COMPOSITES = ContextVar('offres_composites', default=None)
+
+
+def generer_offres_composites(position):
+    offres={}
+    analyze(position,offres,ignorer_alliances=True)
+    return offres
+
+
+@contextmanager
+def reutiliser_offres_composites(position):
+    """Réutiliser les offres le temps d'un lot de rejeux du même état actif."""
+    memorise=None
+
+    def obtenir(etat):
+        nonlocal memorise
+        if etat is not position:
+            return generer_offres_composites(etat)
+        try:
+            # Le format 2 distingue les types Python sans mémoriser le
+            # partage des références. Les octets restent propres à ce lot.
+            empreinte=serialiser_etat(etat,2)
+        except (TypeError, ValueError):
+            return generer_offres_composites(etat)
+        if memorise is None or memorise[0]!=empreinte:
+            memorise=(empreinte,generer_offres_composites(etat))
+        return memorise[1]
+
+    jeton=_OFFRES_COMPOSITES.set(obtenir)
+    try:
+        yield
+    finally:
+        _OFFRES_COMPOSITES.reset(jeton)
+
+
 def offre_composite_valide(position,groupe,coup):
     """Base p.13/23, extension p.9/13/15 : offre composite courante.
     La génération contrôle l'identité, le coût, la possession de la tuile,
@@ -344,8 +382,8 @@ def offre_composite_valide(position,groupe,coup):
     """
     if position['gamestate'].get('name')!='statePlayerTurn':
         return False
-    offres={}
-    analyze(position,offres,ignorer_alliances=True)
+    obtenir=_OFFRES_COMPOSITES.get()
+    offres=obtenir(position) if obtenir else generer_offres_composites(position)
     champs=('action','cout','gains','pv','bonus_manche','detail_pv','charge',
             'jetons_i','jetons_iii','tech','cover','piste','tuile','construction',
             'amelioration','tech_utilisee','artefact','anneau','vaisseau',
