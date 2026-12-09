@@ -1872,3 +1872,82 @@ for race,g in ((6,'Institut Ambas'),(8,'Institut Ivits'),(11,'Institut Firaks'),
         assert d==avant,(g,champ,'mutation source')
 print('V164 :',n164,'transitions nominales ;',len(erreurs164),'acceptations illicites :',erreurs164,flush=True)
 assert not erreurs164,'V164 exclusivite des pouvoirs'
+
+
+# V173 — Base p.10/13/20-21 : revenus des bâtiments et rétrogradation Firaks.
+# Les rangs sont ceux de pièces exposées, et non l'identité de la case.
+from actions import variation_revenu, actualiser_revenu, ZERO
+from report import prochaine_manche
+for rang in range(1,5):
+    for race in (1,12):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        p['buildings']['5']=5-rang
+        mine=next(h for row in d['map'].values() for h in row.values()
+                  if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+        e=dict(construction=((mine['q'],mine['r']),5),piste=None,tech=None,cover=None)
+        avant=deepcopy(d)
+        cr,o,k,q,ch,j,pv=variation_revenu(d,p,e)
+        assert (cr,k)==(((3,4,4,5)[rang-1],0) if race==1 else (0,1)),(race,rang,cr,k)
+        assert d==avant
+for rang in range(1,4):
+    for race in (1,12):
+        d,p=position(race)
+        d['board']['config']['lostFleet']=True
+        p['buildings']['5']=3
+        p['buildings']['6']=4-rang
+        comptoir=next(h for row in d['map'].values() for h in row.values()
+                     if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+        e=dict(construction=((comptoir['q'],comptoir['r']),6),piste=None,tech=None,cover=None)
+        avant=deepcopy(d)
+        cr,o,k,q,ch,j,pv=variation_revenu(d,p,e)
+        assert (cr,k)==((-3,1) if race==1 else ((3,4,5)[rang-1],-1)),(race,rang,cr,k)
+        assert d==avant
+
+# Institut Xenos : QIC de revenu au lieu d'un jeton, pas les deux.
+for race in (1,3):
+    d,p=position(race)
+    d['board']['config']['lostFleet']=True
+    p['buildings']['9']=1
+    p['buildings']['5']=3
+    d['income']={'1':[5,2,2,0,[1],[1],[],0]}
+    comptoir=next(h for row in d['map'].values() for h in row.values()
+                 if any(b['playerId']==1 and b['buildingId']==5 for b in h['buildings']))
+    e=dict(construction=((comptoir['q'],comptoir['r']),9),piste=None,tech=None,cover=None)
+    avant=deepcopy(d)
+    apres=actualiser_revenu(d,d,'1',e)
+    assert apres['income']['1']==[2,2,2,int(race==3),[1,4],[1] if race==3 else [1,1],[],0]
+    assert d==avant
+
+# Firaks : rétrogradation réelle (génération, paiement, carte, stock, revenu).
+# L'avancée scientifique compense la connaissance perdue du laboratoire ;
+# une avancée en navigation ne la compense pas. Pas de perception immédiate.
+for piste in (2,6):
+    d,p=position(11)
+    d['gamestate']['name']='statePlayerTurn'
+    d['board']['config']['lostFleet']=True
+    d['board']['roundNum']=2
+    p.update(research=[0]*7,techs=[],hasUsedPiAction=0,hasPassed=0,
+             gold=5,ore=3,knowledge=2,qic=1,power=[0,0,0,0])
+    p['buildings'].update({'4':8,'5':3,'6':2,'9':0})
+    d['income']={'1':[3,1,3,0,[4],[1],[],0]}
+    mine=next(h for row in d['map'].values() for h in row.values()
+              if any(b['playerId']==1 and b['buildingId']==4 for b in h['buildings']))
+    next(b for b in mine['buildings'] if b['playerId']==1)['buildingId']=6
+    offres={}
+    analyze(d,offres,ignorer_alliances=True)
+    e=next(e for (g,_),e in offres.items() if g=='Institut Firaks' and e['piste']==piste)
+    avant=deepcopy(d)
+    suite,_=appliquer(d,'Institut Firaks',e,indice_paiement=0)
+    j=suite['players']['1']
+    assert (j['gold'],j['ore'],j['knowledge'])==(5,3,2)
+    assert (j['buildings']['5'],j['buildings']['6'])==(2,3)
+    assert j['research'][piste]==1
+    assert suite['income']['1']==[7,1,2+int(piste==6),0,[4],[1],[],0],suite['income']['1']
+    acquis=deepcopy(suite)
+    futur=prochaine_manche(suite,'1',0,ZERO)
+    j=futur['players']['1']
+    assert futur['board']['roundNum']==3
+    assert (j['gold'],j['ore'],j['knowledge'])==(12,4,4+int(piste==6))
+    assert d==avant and suite==acquis
+print('V173 : 14 deltas de batiments, 2 revenus institut Xenos/standard, 2 replays Firaks et revenus futurs.',flush=True)
