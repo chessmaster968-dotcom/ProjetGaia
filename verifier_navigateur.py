@@ -23,6 +23,17 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
             page.locator('#import').set_input_files(str(export))
             expect(page.locator('#decision')).to_contain_text('choix calculés.',timeout=180000)
+            # BGA place le voisin +q en bas à droite et le voisin +r droit en bas.
+            centres = page.locator('#map g[data-case]').evaluate_all("""cells => cells.map(cell => {
+                const {e, f} = cell.transform.baseVal.getItem(0).matrix;
+                return [cell.dataset.case, e, f];
+            })""")
+            centres = {tuple(map(int, cle.split(','))): (x, y) for cle, x, y in centres}
+            q, r = next((q, r) for q, r in centres if (q+1, r) in centres and (q, r+1) in centres)
+            x, y = centres[q, r]
+            xq, yq = centres[q+1, r]
+            xr, yr = centres[q, r+1]
+            assert xq > x and yq > y and xr == x and yr > y, 'Orientation de la carte différente de BGA'
             # Le statut de fin actuel annonce explicitement la couverture
             # bornée ; un simple arrêt ou un message d'erreur ne suffit pas.
             import re

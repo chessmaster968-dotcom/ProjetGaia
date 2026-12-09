@@ -243,10 +243,12 @@ function drawMap(data){
   dot.className='swatch';dot.style.backgroundColor=palette.get(id);
   label.append(dot,data.players[id]?.name||'Joueur '+id);legend.append(label);
  }
- const coords=cells.map(h=>[Math.sqrt(3)*12*(h.q+h.r/2),18*h.r]);
+ const radius=12, rowStep=Math.sqrt(3)*radius;
+ // Comme sur BGA, q descend vers la droite et r descend verticalement.
+ const coords=cells.map(({q,r})=>[1.5*radius*q,rowStep*(Number(r)+q/2)]);
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
  el.setAttribute('viewBox',[Math.min(...xs)-16,Math.min(...ys)-16,Math.max(...xs)-Math.min(...xs)+32,Math.max(...ys)-Math.min(...ys)+32].join(' '));
- const vertices=Array.from({length:6},(_,i)=>{const a=(60*i-30)*Math.PI/180;return [12*Math.cos(a),12*Math.sin(a)]});
+ const vertices=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return [radius*Math.cos(a),radius*Math.sin(a)]});
  const points=vertices.map(p=>p.join(',')).join(' ');
  const offsets=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
  const sectorColors=['#172f43','#203549','#25374b','#1e3447'];
