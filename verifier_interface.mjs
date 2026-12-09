@@ -5,6 +5,14 @@ const h=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const w=readFileSync(new URL('./lecteur.js',import.meta.url),'utf8');
 new Function(h.split('<script>').pop().split('</script>')[0]);
 new Function(w);
+const atlasCarte=['carte-planetes.webp','carte-batiments.webp'].map(nom=>
+ readFileSync(new URL('./assets/'+nom,import.meta.url)));
+for(const atlas of atlasCarte){
+ assert.equal(atlas.toString('ascii',0,4),'RIFF');
+ assert.equal(atlas.toString('ascii',8,12),'WEBP');
+}
+assert.ok(atlasCarte.reduce((octets,atlas)=>octets+atlas.length,0)<=200*1024,
+          'Budget des illustrations de la carte dépassé');
 const extract=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
 const harness=['const rows=[],notes={}; const status={}; const byId=()=>status; const render=()=>{};',
  extract(h,'function appendMove(','function afficherCoups('),
