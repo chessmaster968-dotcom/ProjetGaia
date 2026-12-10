@@ -224,7 +224,9 @@ export function compareSetup(exportBga){
   const criteria={geographie:geo,economie:mark(t.eco,t.ecoWhy+' Note experte provisoire.'),objectifs,recherche:research,concurrence:competition,flotte:fleet};
   const known=Object.entries(criteria).filter(([,v])=>v.score!==null);
   const coverage=known.reduce((s,[k])=>s+WEIGHTS[k],0);
-  return {...row,departs,criteria,coverage,total:coverage===100?Math.round(known.reduce((s,[k,v])=>s+WEIGHTS[k]*v.score,0))/100:null};
+  const sommePonderee=known.reduce((s,[k,v])=>s+WEIGHTS[k]*v.score,0);
+  const noteDisponible=coverage?Math.round(sommePonderee*100/coverage)/100:null;
+  return {...row,departs,criteria,coverage,noteDisponible,total:coverage===100?Math.round(sommePonderee)/100:null};
  });
  const alertes=[...offre.warnings,...warnings];
  if(!candidates.length)alertes.push('Aucune faction disponible dans cet export.');
