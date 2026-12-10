@@ -212,3 +212,69 @@ for art in range(3,14):
         assert d==avant
 print('V146 : 11 transitions nominales ; acceptations illicites :',refus,flush=True)
 assert not refus,refus
+
+
+# V169 : base p.13/20, extension p.9/13/15.
+# L'artefact 8 donne un QIC, ou un minerai aux Gleens avant l'académie.
+for race,stock,attendu in ((1,1,(0,3,1)),(4,1,(1,3,0)),(4,0,(0,3,1))):
+    d,p=position(8)
+    p.update(raceId=race)
+    p['buildings']['8']=stock
+    avant=deepcopy(d)
+    e,=options(d,8)
+    suite,_=appliquer(d,'Artefact',e,indice_paiement=0)
+    j=suite['players'][PID]
+    assert tuple(j[k]-p[k] for k in ('ore','knowledge','qic'))==attendu
+    assert j['artifacts']==[8] and d==avant
+    if race==4:
+        courant=deepcopy(d)
+        courant['players'][PID]['buildings']['8']=1-stock
+        avant_courant=deepcopy(courant)
+        assert appliquer(courant,'Artefact',e,indice_paiement=0) is None
+        fraiche,=options(courant,8)
+        assert appliquer(courant,'Artefact',fraiche,indice_paiement=0) is not None
+        assert courant==avant_courant
+
+# Réactiver l'Alliance technologie par l'artefact 11 : conserver les deux
+# choix distincts de recouvrement, y compris le sommet avec deux alliances.
+d,p=position(11)
+p.update(research=[0,4,0,0,0,0,0],
+         techs=[dict(techId=t,isCovered=0,isActionUsed=0) for t in (8,9)],
+         fedTiles=[dict(fedTokenId=t,isGreen=v) for t,v in ((11,0),(3,1),(4,1))])
+d['board']['advTechs']=[13,0,0,0,0,0,0]
+d['board']['bonusFedToken']=6
+for k,j in d['players'].items():
+    if k!=PID:
+        j['research'][1]=0
+avant=deepcopy(d)
+offres=[e for e in options(d,11) if e['tech']==13]
+assert {(e['cover'],e['piste']) for e in offres} >= {(8,0),(9,0),(8,1),(9,1)}
+for cover in (8,9):
+    for piste in (0,1):
+        e=next(e for e in offres if e['cover']==cover and e['piste']==piste)
+        suite,_=appliquer(d,'Artefact',e,indice_paiement=0)
+        j=suite['players'][PID]
+        assert j['artifacts']==[11] and twilight(suite)['availArtifacts']==[]
+        assert j['power']==[0,0,0,0]
+        assert j['research'][1]==4+piste
+        assert [t['isGreen'] for t in j['fedTiles'][:3]]==[0,0,1-piste]
+        assert len(j['fedTiles'])==3+piste
+        assert next(t for t in j['techs'] if t['techId']==cover)['isCovered']
+        assert not next(t for t in j['techs'] if t['techId']==17-cover)['isCovered']
+        assert any(t['techId']==13 and t['coveredTechId']==cover for t in j['techs'])
+        assert suite['board']['advTechs'][0]==0 and d==avant
+        for motif in ('tuile prise','recouverte','jetons'):
+            courant=deepcopy(d)
+            joueur=courant['players'][PID]
+            if motif=='tuile prise':
+                courant['board']['advTechs'][0]=0
+            elif motif=='recouverte':
+                next(t for t in joueur['techs'] if t['techId']==cover)['isCovered']=1
+            else:
+                joueur['fedTiles'][2]['isGreen']=0
+                if piste==0:
+                    joueur['fedTiles'][1]['isGreen']=0
+            original=deepcopy(courant)
+            assert appliquer(courant,'Artefact',e,indice_paiement=0) is None,(cover,piste,motif)
+            assert courant==original
+print('V169 : 3 gains artefact 8, 2 offres périmées, 4 acquisitions avancées distinctes, 12 refus et immutabilité.')
