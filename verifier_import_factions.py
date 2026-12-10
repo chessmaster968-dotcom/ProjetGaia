@@ -34,7 +34,9 @@ def main():
                 page.locator('#import').set_input_files(dict(name='position.json',mimeType='application/json',buffer=json.dumps(data).encode()))
             panel=page.locator('#faction-comparison-panel')
             table=page.locator('#faction-comparison-table')
-            upload(draft())
+            avec_action=draft()
+            avec_action["board"]["advTechs"][1]=11
+            upload(avec_action)
             expect(panel).to_be_visible(timeout=15000)
             expect(page.locator('#witness')).to_be_visible()
             expect(page.locator('#move-panel')).to_be_hidden()

@@ -1,4 +1,4 @@
-import {verifierPlafondsEnchere} from './evaluation-factions.mjs?v=3';
+import {verifierPlafondsEnchere} from './evaluation-factions.mjs?v=4';
 
 const criteres={geographie:'Carte et terraformation',economie:'Économie',objectifs:'Objectifs',
                recherche:'Recherche et technologies',concurrence:'Concurrence',flotte:'Flotte et alliances'};

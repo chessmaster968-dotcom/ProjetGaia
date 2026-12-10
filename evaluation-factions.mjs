@@ -126,7 +126,7 @@ function controleDonnees(d,result,cells){
   fin:unique(b.endGameBonus,2,id=>id>=1&&id<=(result.fleet?9:6)),
   standard:unique(b.techs,9,id=>id>=1&&id<=9),
   avancees:unique(!result.fleet&&b.advTechs?.at(6)===0?b.advTechs.slice(0,6):b.advTechs,result.fleet?7:6,
-   id=>(id>=13&&id<=24)||(id>=30&&id<=35)),
+   id=>(id>=10&&id<=24)||(id>=30&&id<=35)),
   tuiles:b.availFedTokens?.length>=7&&b.availFedTokens.every(n=>Number.isSafeInteger(n)&&n>=0),
   vaisseaux:!result.fleet||[15,16,17,18].every(type=>{
    const metadonnees=b.lostFleet?.ships?.filter(s=>s.type===type);
