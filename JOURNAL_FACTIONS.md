@@ -45,3 +45,11 @@ affiche une note provisoire calculée avec les seuls poids renseignés et
 indique la couverture. Le classement, les poids et les garde-fous sur les
 enchères restent inchangés. Le test d'import vérifie les notes complètes et
 le cas où les technologies manquent (85 % des poids renseignés).
+
+## Technologies avancées à action
+
+Valider les identifiants BGA 10 à 12 déjà pris en charge dans
+`objectifs.py` : une de ces tuiles dans un lot complet ne doit pas faire
+disparaître le critère Recherche. Les identifiants inconnus restent
+refusés. Le test public utilise le témoin synthétique et couvre les trois
+identifiants ainsi qu’un identifiant invalide. Barèmes inchangés.

@@ -118,6 +118,22 @@ test('données manquantes : chaque critère concerné reste inconnu',()=>{
  }
 });
 
+test('technologies avancées BGA à action : 10, 11 et 12 sont reconnues sans modifier les notes',()=>{
+ for(const id of [10,11,12]){
+  const setup=exportReference();
+  setup.board.advTechs[1]=id;
+  const r=compareSetup(setup);
+  assert.deepEqual(r.rows.map(x=>x.coverage),[100,100,100],`tuile ${id}`);
+  assert.deepEqual(r.rows.map(x=>x.total),[5.99,6.28,6.63]);
+  assert.equal(r.ranking.available,true);
+ }
+ const incomplet=exportReference();
+ incomplet.board.advTechs[1]=25;
+ const r=compareSetup(incomplet);
+ assert.ok(r.rows.every(x=>x.coverage===85&&x.total===null));
+ assert.equal(r.ranking.available,false);
+});
+
 test('technologies absentes : la note partielle exclut le poids inconnu sans autoriser le classement',()=>{
  const setup=exportReference();
  delete setup.board.advTechs;
