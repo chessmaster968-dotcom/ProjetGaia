@@ -263,6 +263,36 @@ assert limite is not None and limite<8
 assert any(set(sat)=={(q,0) for q in range(1,10) if q!=5} for _,sat in traces)
 print('Recherche sélective après saturation : alliance à trois groupes retrouvée.')
 
+# R-110, livret de base p. 14–15 : une coupe peut perdre les trajets plus
+# courts. Les trajets dont un satellite est prouvé superflu ne sont pas offerts.
+from factions import donnees_alliance
+faisceau=deepcopy(d)
+faisceau['gamestate']['name']='statePlayerTurn'
+faisceau['board']['config']['lostFleet']=False
+faisceau['board']['availFedTokens']=[0,1,1,0,0,0,0]
+faisceau['players'][pid].update(raceId=1,hasPassed=0,techs=[],artifacts=[],power=[0,20,0,0],
+                              fedTiles=[],gold=0,ore=0,qic=0,knowledge=0)
+sites={(-4,0):9,(0,4):5,(4,-4):6,(7,-5):4}
+faisceau['map']={str(q):{str(r):case(q,r,sites.get((q,r),0)) for r in range(-7,8)}
+                  for q in range(-7,8)}
+pieces,libres,reseau,seuil,_=donnees_alliance(faisceau,pid,distance)
+bruts,limite=routes_alliances(tuple(sorted(pieces.items())),frozenset(libres),reseau,seuil,20)
+assert limite is not None
+assert any(set(batiments)==sites.keys() and len(satellites)==20 for batiments,satellites in bruts)
+diagnostics=[]
+effets={}
+avant=deepcopy(faisceau)
+analyze(faisceau,effets,diagnostics=diagnostics,alliances_seules=True)
+assert not any(e['alliance'] and len(e['satellites'])==20 for e in effets.values())
+assert any('recherche sélective' in message for message in diagnostics) and faisceau==avant
+
+# Tous les tracés de même coût légal restent proposés.
+from factions import filtrer_routes_saturees
+sites_ex_aequo=((0,0),(1,1))
+ex_aequo=((sites_ex_aequo,((0,1),)),(sites_ex_aequo,((1,0),)))
+assert tuple(filtrer_routes_saturees(ex_aequo,frozenset()))==ex_aequo
+print('R-110 : trajet automatique avec satellite superflu écarté ; ex æquo légaux conservés.')
+
 # R-114 : rattachement transitif, deux réseaux existants, adversaire et immutabilité.
 from factions import etendre_alliance, federation_without_satellites
 carte={str(q):{'0':case(q,0,4)} for q in range(7)}

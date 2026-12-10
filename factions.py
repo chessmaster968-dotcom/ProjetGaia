@@ -277,6 +277,10 @@ def composante_alliance(noeuds,voisins):
     return visites
 
 
+def satellite_superflu(noeuds,satellites,voisins):
+    return any(composante_alliance(noeuds-{s},voisins)==noeuds-{s} for s in satellites)
+
+
 def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
     """Base p.14/20 : refuser seulement sur preuve d'un tracé moins coûteux.
     Même groupe de structures ; aucune comparaison de valeur stratégique.
@@ -284,7 +288,7 @@ def route_alliance_reductible(terminaux,sat,space,pieces,voisins):
     if not sat:
         return False
     noeuds=terminaux|sat
-    if any(composante_alliance(noeuds-{s},voisins)==noeuds-{s} for s in sat):
+    if satellite_superflu(noeuds,sat,voisins):
         return True
     depart=composante_alliance(terminaux,voisins)
     arrivee=terminaux-depart
@@ -456,6 +460,19 @@ def couts_sous_groupes_alliance(masque,tables,libres):
     return couts
 
 
+def filtrer_routes_saturees(routes,reseau):
+    """Écarter un coût lorsqu'un tracé représentatif prouve un coût inférieur."""
+    reductibles={}
+    for batiments,satellites in routes:
+        cle=(batiments,len(satellites))
+        if cle not in reductibles:
+            noeuds=frozenset(batiments) | reseau | frozenset(satellites)
+            voisins=voisinage_alliances(noeuds)
+            reductibles[cle]=satellite_superflu(noeuds,satellites,voisins)
+        if not reductibles[cle]:
+            yield batiments,satellites
+
+
 def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, borne=None):
     """Cherche les itinéraires minimaux dans la réserve de satellites abordables."""
     p=d['players'][pid]
@@ -474,6 +491,8 @@ def federations_with_satellites(d, pid, distance, diagnostics=None, cible=None, 
 
     if cible is None:
         routes,limite=routes_alliances(tuple(sorted(pieces.items())),frozenset(space),reseau,threshold,maximum)
+        if limite is not None:
+            routes=filtrer_routes_saturees(routes,reseau)
     else:
         tuiles=d['board'].get('availFedTokens',[])
         navires=(d['board'].get('lostFleet') or {}).get('ships',[])
