@@ -37,3 +37,11 @@ synthétiques. Node valide les phases, les données manquantes, les plafonds,
 les coûts directs et la distinction entre cible et repli. Chromium vérifie
 l’entrée commune, la carte illustrée et le retour à l’analyse du coup 61.
 Les 18 factions avant attribution restent un comparatif indicatif sur 10.
+
+## Affichage de la note pondérée
+
+La note sur 10 figure en tête du tableau. Si un critère manque, la ligne
+affiche une note provisoire calculée avec les seuls poids renseignés et
+indique la couverture. Le classement, les poids et les garde-fous sur les
+enchères restent inchangés. Le test d'import vérifie les notes complètes et
+le cas où les technologies manquent (85 % des poids renseignés).

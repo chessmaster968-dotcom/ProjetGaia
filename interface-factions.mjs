@@ -1,4 +1,4 @@
-import {verifierPlafondsEnchere} from './evaluation-factions.mjs?v=2';
+import {verifierPlafondsEnchere} from './evaluation-factions.mjs?v=3';
 
 const criteres={geographie:'Carte et terraformation',economie:'Économie',objectifs:'Objectifs',
                recherche:'Recherche et technologies',concurrence:'Concurrence',flotte:'Flotte et alliances'};
@@ -204,7 +204,7 @@ function afficherDeparts(root,lignes,localiser){
  choisirFaction();
 }
 
-function afficherDetails(root,comparison,lignes,classement){
+function afficherDetails(root,comparison,lignes){
  root.replaceChildren();
  if(!lignes.length)return;
  const details=el('details',undefined,'faction-comparison');
@@ -236,6 +236,14 @@ function afficherDetails(root,comparison,lignes,classement){
    const titre=el('th',nom);titre.scope='col';enTete.append(titre);
   }
   const corps=table.createTBody();
+  const totaux=corps.insertRow();
+  const total=el('th','Note finale pondérée');total.scope='row';totaux.append(total);
+  for(const r of affichees){
+   const cellule=totaux.insertCell();
+   cellule.append(el('strong',note(r.total??r.noteDisponible)));
+   if(r.coverage<100)cellule.append(el('small',
+    r.coverage?`Provisoire · ${r.coverage} % des critères pondérés`:'Aucun critère renseigné.'));
+  }
   for(const [k,poids] of Object.entries(comparison.weights)){
    const ligne=corps.insertRow();
    const critere=el('th',criteres[k]??k);critere.scope='row';
@@ -244,12 +252,6 @@ function afficherDetails(root,comparison,lignes,classement){
     const valeur=r.criteria[k], cellule=ligne.insertCell();
     cellule.append(el('strong',note(valeur?.score)),el('small',valeur?.reason??'Donnée indisponible.'));
    }
-  }
-  const totaux=corps.insertRow();
-  const total=el('th',classement?'Total pondéré':'Données disponibles');total.scope='row';totaux.append(total);
-  for(const r of affichees){
-   const cellule=totaux.insertCell();
-   cellule.append(el('strong',classement?note(r.total):`${r.coverage} % des critères pondérés`));
   }
  }
  selection.addEventListener('change',afficherTable);
@@ -265,5 +267,5 @@ export function afficherChoixFactions(comparison,{resume,departs,details,localis
  details.classList.add('faction-details');
  afficherResume(resume,comparison,lignes,classement);
  afficherDeparts(departs,lignes,localiser);
- afficherDetails(details,comparison,lignes,classement);
+ afficherDetails(details,comparison,lignes);
 }

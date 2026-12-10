@@ -1363,12 +1363,12 @@ byId('import').onchange=async e=>{
 };
 async function analyserChoixFactions(d,current){
  if(Number(d.board.roundNum)>0)return false;
- const {compareSetup,estPhaseChoixFaction,normaliserSetup}=await import('./evaluation-factions.mjs?v=2');
+ const {compareSetup,estPhaseChoixFaction,normaliserSetup}=await import('./evaluation-factions.mjs?v=3');
  if(current!==version)return true;
  if(!estPhaseChoixFaction(d.gamestate.name))return false;
  byId('decision').textContent='Analyse du choix des factions…';
  const setup=normaliserSetup(d), comparison=compareSetup(setup);
- const {afficherChoixFactions}=await import('./interface-factions.mjs?v=2');
+ const {afficherChoixFactions}=await import('./interface-factions.mjs?v=3');
  if(current!==version)return true;
  afficherVoletPosition(byId('position-import-button'),false);
  byId('position').textContent='Position importée · Choix des factions';

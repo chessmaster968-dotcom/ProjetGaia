@@ -118,6 +118,18 @@ test('données manquantes : chaque critère concerné reste inconnu',()=>{
  }
 });
 
+test('technologies absentes : la note partielle exclut le poids inconnu sans autoriser le classement',()=>{
+ const setup=exportReference();
+ delete setup.board.advTechs;
+ const r=compareSetup(setup);
+ assert.deepEqual(r.rows.map(x=>x.coverage),[85,85,85]);
+ assert.deepEqual(r.rows.map(x=>x.noteDisponible),[6.07,6.24,6.12]);
+ assert.ok(r.rows.every(x=>x.total===null));
+ assert.equal(r.ranking.available,false);
+ assert.equal(r.preference,null);
+ assert.equal(r.bid.ready,false);
+});
+
 test('carte : doublon, occupation illisible et absence de planète bloquent les plafonds',()=>{
  const degrade=[
   map=>{map.duplicate={0:map[0][2]};},

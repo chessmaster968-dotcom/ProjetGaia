@@ -41,6 +41,9 @@ def main():
             page.locator('.faction-comparison summary').click()
             for name in ('Itars','Lantides','Moweyds'):
                 expect(table.locator('thead')).to_contain_text(name)
+            expect(table.locator("tbody tr").first).to_contain_text("Note finale pondérée")
+            for note in ("5,99 / 10", "6,28 / 10", "6,63 / 10"):
+                expect(table.locator("tbody tr").first).to_contain_text(note)
             assert page.evaluate('window.__workerCalls.length')==0
             page.locator('#faction-choice').select_option('14')
             page.locator('#faction-scenario').select_option('avec-qic')
@@ -60,6 +63,17 @@ def main():
             assert [champ.input_value() for champ in plafonds.all()]==['','','']
             plafonds.first.fill('7')
             assert [champ.input_value() for champ in plafonds.all()]==['7','','']
+
+            sans_tech=draft()
+            del sans_tech["board"]["advTechs"]
+            upload(sans_tech)
+            expect(panel.locator("#faction-comparison-status")).to_contain_text("incomplète")
+            page.locator(".faction-comparison summary").click()
+            notes=table.locator("tbody tr").first
+            for note in ("6,07 / 10", "6,24 / 10", "6,12 / 10"):
+                expect(notes).to_contain_text(note)
+            expect(notes.get_by_text("Provisoire · 85 % des critères pondérés")).to_have_count(3)
+            expect(panel.locator("input[type=number]")).to_have_count(0)
 
             incomplet=draft()
             del incomplet['board']['roundBonus']
