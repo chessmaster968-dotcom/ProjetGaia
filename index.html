@@ -20,7 +20,8 @@
 #map.atlas-planetes-pret .planet-fallback,#map.atlas-batiments-pret .piece-fallback{visibility:hidden}
 #map:not(.atlas-planetes-pret) .planet-art,
 #map:not(.atlas-batiments-pret) :is(.piece-art,.piece-badge){visibility:hidden}
-.planet-art{filter:drop-shadow(0 1px 1.1px #010812)}
+.planet-art{--ombre-planete:drop-shadow(0 1px 1.1px #010812);filter:var(--ombre-planete)}
+.planet-art.protoplanete{filter:hue-rotate(180deg) var(--ombre-planete)}
 .piece-art{filter:drop-shadow(0 .55px .65px #010812)}
 #map .cell:hover polygon,#map .cell:focus polygon{stroke:#fff;stroke-width:1.4}
 .map-legend{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:10px}.map-legend span{display:inline-flex;gap:5px;align-items:center}
@@ -231,7 +232,7 @@ function afficherPosition(d,provenance,faction,phase){
   'Coup '+(d.notifications?.move_nbr??'?'),phase,d.board.config?.lostFleet?'La Flotte perdue':'']
   .filter(Boolean).join(' · ');
 }
-const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e9eef1','#64b68a','#a07cc0','#c7ad78','#a59286','#c59fa6'];
+const colors=['','#539cda','#c46b49','#dc554f','#e1bf55','#977360','#9ca8b1','#e9eef1','#64b68a','#a07cc0','#c7ad78','#a59286','#5aabc0'];
 const svgNS='http://www.w3.org/2000/svg';
 const rows=[], rings=new Map();
 let notes={}, modePlans=false, protectionBricolage=0, etatCoups='attente';
@@ -386,7 +387,10 @@ function dessinerPlanete(g,type,ship){
   g.append(svgElement('circle',{r:type===11?4.5:6.3,fill:colors[type]||'#977a98',
                                 stroke:'#d6e5fa','stroke-opacity':0.5,'stroke-width':0.65,
                                 class:illustree?'planet planet-fallback':'planet'}));
-  if(illustree)g.append(illustrationCarte(atlasPlanetes,type-1,0,0,type===11?18:22,'planet planet-art'));
+  if(illustree){
+   const classe=type===12?'planet planet-art protoplanete':'planet planet-art';
+   g.append(illustrationCarte(atlasPlanetes,type-1,0,0,type===11?18:22,classe));
+  }
  }
 }
 function dessinerPiece(g,b,x,y,color,taille){
