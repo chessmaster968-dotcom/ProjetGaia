@@ -14,6 +14,20 @@ for(const atlas of atlasCarte){
 assert.ok(atlasCarte.reduce((octets,atlas)=>octets+atlas.length,0)<=200*1024,
           'Budget des illustrations de la carte dépassé');
 const extract=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
+const dessinsPlanete=new Function([
+ extract(h,'const colors=','const svgNS='),
+ "const atlasPlanetes={id:'atlas-planetes'}; const svgElement=(tag,attrs)=>({tag,...attrs});",
+ extract(h,'function illustrationCarte(','function dessinerPiece('),
+ 'return type=>{const dessins=[]; dessinerPlanete({append:node=>dessins.push(node)},type); return dessins;};',
+].join('\n'))();
+const [secoursProto, illustrationProto]=dessinsPlanete(12);
+assert.equal(secoursProto.fill,'#5aabc0');
+assert.equal(illustrationProto.href,'#atlas-planetes-11');
+assert.match(illustrationProto.class,/\bprotoplanete\b/);
+assert.doesNotMatch(dessinsPlanete(11)[1].class,/\bprotoplanete\b/);
+assert.doesNotMatch(dessinsPlanete(7)[1].class,/\bprotoplanete\b/);
+console.log('Carte : la teinte turquoise cible uniquement la protoplanète, avec et sans atlas.');
+
 const harness=['const rows=[],notes={}; const status={}; const byId=()=>status; const render=()=>{};',
  extract(h,'function lireTrajetAlliance(','function afficherCoups('),
  extract(h,'function signatureDecision(','function render('),
