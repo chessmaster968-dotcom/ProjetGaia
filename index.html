@@ -212,14 +212,14 @@
 </details></div>
 <section id="departage" hidden aria-labelledby="departage-titre">
 <h3 id="departage-titre">Départager deux coups</h3>
-<p>Deux départs possibles, trois de tes actions chacun. Le classement ci-dessous ne change pas.</p>
+<p>Deux coups, comparés d’abord à 2 actions chacun, puis à 3 si le calcul le permet. Le classement ne change pas.</p>
 <p class="key">Le calcul reste dans la manche en cours : les coups de passage sont exclus. Une réponse plausible est simulée par adversaire actif et par tour.</p>
 <div class="champs">
 <label for="departage-a">Coup A<select id="departage-a"></select></label>
 <label for="departage-b">Coup B<select id="departage-b"></select></label>
 </div>
-<button id="departage-go" type="button">Comparer à 3 actions</button>
-<button id="departage-stop" type="button" hidden>Annuler</button>
+<button id="departage-go" type="button">Comparer les deux coups</button>
+<button id="departage-stop" type="button" hidden>Arrêter</button>
 <p id="departage-etat" role="status"></p><div id="departage-resultats"></div>
 </section>
 <section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparer l’ordre de deux actions</h3>
@@ -230,7 +230,7 @@
 </section><section id="faction-departs-panel" hidden></section></div>
 <section id="faction-details-panel" class="faction-layout" hidden></section>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
-<script src="departage-ui.js?v=1"></script>
+<script src="departage-ui.js?v=2"></script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);

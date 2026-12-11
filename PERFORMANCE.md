@@ -45,14 +45,19 @@ Trois paires alternées sous CPython à budget nominal de 12 s, après la notati
 
 L’arrêt manuel dans Chromium conserve les plans et leurs guides. Le test de la Planète perdue a rejoué une suite légale en 5,31 s dans Chromium et 4,63 s dans le témoin Python, tous deux sous le budget de 12 s.
 
-## Départage à la demande : trois actions
+## Départage progressif à la demande
 Le classement tactique est conservé. Dans son top 10 non filtré, l’utilisateur
 peut comparer deux coups déjà classés avec leur paiement retenu. Un worker
-distinct démarre seulement au clic. L’horloge de calcul (5 s, après chargement)
-interrompt ce worker sans publier de résultat incomplet.
+distinct démarre seulement au clic. Le budget de calcul est de 30 s après
+chargement. Un résultat n’est publié que si les deux lignes atteignent la même
+profondeur. Dès le palier à deux actions terminé, les deux lignes sont affichées
+et prolongées sans recalcul. En cas d’arrêt, délai ou absence de suite à trois
+actions, le palier complet à deux est conservé s’il existe.
 Chaque ouverture est rejouée avec deux continuations et une réponse estimée
 par rival actif à chaque tour intermédiaire. Pas de franchissement de manche :
 le passage comme premier coup n’est pas proposé. La note compare les deux
 fins simulées, pas le score initial, et ne prétend pas couvrir les autres réponses.
 `python verifier_departage.py` vérifie le témoin public, les deux horizons complets,
-les paiements, l’ordre des entrées, la coupure et la conservation du classement.
+les paiements, l’ordre des entrées, les coupures avant et après le premier
+palier, et la conservation du classement. Aucun budget du classement normal
+n’est modifié.

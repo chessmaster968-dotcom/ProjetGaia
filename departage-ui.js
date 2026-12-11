@@ -1,5 +1,6 @@
 /* global byId, positionAlliance, presenterCoup */
 'use strict';
+const budgetDepartage=30000;
 let optionsDepartage=[], travailDepartage=null, cleDepartage='';
 function terminerDepartage(message){
  const t=travailDepartage;
@@ -54,14 +55,15 @@ function afficherResultatDepartage(resultat,choix){
   texte=nom+' ressort devant de '+format.format(Math.abs(ecart)).replace(/^\+/,'')+' PV équiv. sur les suites examinées.';
   if(contributions.length)texte+=' Principal avantage dans le calcul : '+cause[contributions[0][0]]+'.';
  }
- byId('departage-etat').textContent=texte+' Le top 10 ne change pas.';
  const zone=byId('departage-resultats');
+ zone.replaceChildren();
  function ajouter(parent,tag,texte){
   const el=document.createElement(tag);el.textContent=texte;parent.append(el);return el;
  }
  resultat.plans.forEach((plan,i)=>{
   const card=ajouter(zone,'article','');
   ajouter(card,'h4',(i?'B':'A')+' · '+titreDepartage(choix[i]));
+  ajouter(card,'p',resultat.profondeur+' actions simulées');
   ajouter(card,'strong',format.format(plan.note)+' PV équiv. estimés · '+format.format(plan.pv)+' PV simulés au compteur');
   const liste=ajouter(card,'ol','');
   for(const action of plan.actions){
@@ -76,6 +78,7 @@ function afficherResultatDepartage(resultat,choix){
    }
   }
  });
+ return texte+' Le classement ne change pas.';
 }
 function lancerDepartage(){
  const ids=['departage-a','departage-b'];
@@ -86,34 +89,54 @@ function lancerDepartage(){
  }
  terminerDepartage('Préparation de la comparaison…');
  let worker;
- try{worker=new Worker('departage-worker.js?v=1')}
+ try{worker=new Worker('departage-worker.js?v=2')}
  catch{terminerDepartage('Comparaison indisponible. Le classement reste inchangé.');return}
- const t={worker};travailDepartage=t;
+ const t={worker, resume:''};travailDepartage=t;
  byId('departage-go').disabled=true;byId('departage-stop').hidden=false;
+ const conserver=motif=>terminerDepartage(motif+(t.resume
+   ? ' Comparaison à 2 actions conservée. '+t.resume
+   : ' Aucune comparaison à 2 actions terminée.'));
+ const limite=()=>conserver('Limite de 30 secondes atteinte.');
+ const montrer=data=>{
+   const d=data.profondeur;
+   if((d!==2&&d!==3)||data.plans?.length!==2||!data.plans.every(p=>p.actions?.length===d))return false;
+   t.resume=afficherResultatDepartage(data,choix);
+   return true;
+ };
+ t.arreter=()=>t.resume?conserver('Calcul arrêté.'):terminerDepartage('Comparaison arrêtée.');
  t.delai=setTimeout(()=>terminerDepartage('Chargement trop long. Le classement reste inchangé.'),30000);
- worker.onerror=()=>{if(travailDepartage===t)terminerDepartage('Comparaison indisponible. Le classement reste inchangé.')};
+ worker.onerror=()=>{if(travailDepartage===t)conserver('Calcul interrompu.')};
  worker.onmessage=({data})=>{
-  if(travailDepartage!==t)return;
-  if(data.type==='pret'){
-   clearTimeout(t.delai);
-   byId('departage-etat').textContent='Simulation à trois actions (5 secondes maximum)…';
-   t.echeance=performance.now()+5000;
-   t.delai=setTimeout(()=>terminerDepartage('Limite de 5 secondes : aucun résultat partiel affiché.'),5000);
-   worker.postMessage({type:'comparer',position:positionAlliance,selection:choix.map(c=>[c.groupe,c.label,c.indice])});
-   return;
-  }
-  if(t.echeance&&performance.now()>t.echeance){
-   terminerDepartage('Limite de 5 secondes : aucun résultat partiel affiché.');return;
-  }
-  terminerDepartage();
-  if(data.type==='resultat'&&data.plans?.length===2)afficherResultatDepartage(data,choix);
-  else byId('departage-etat').textContent=data.raison||'Comparaison indisponible. Le classement reste inchangé.';
+   if(travailDepartage!==t)return;
+   if(data.type==='pret'){
+     clearTimeout(t.delai);
+     byId('departage-etat').textContent='Comparaison à 2 actions en cours (30 secondes de calcul maximum)…';
+     t.echeance=performance.now()+budgetDepartage;
+     t.delai=setTimeout(limite,budgetDepartage);
+     worker.postMessage({type:'comparer',position:positionAlliance,budget:budgetDepartage/1000,
+       selection:choix.map(c=>[c.groupe,c.label,c.indice])});
+     return;
+   }
+   if(t.echeance&&performance.now()>t.echeance){limite();return;}
+   if(data.type==='palier'&&data.profondeur===2&&montrer(data)){
+     byId('departage-etat').textContent='À 2 actions : '+t.resume+' Calcul à 3 actions en cours…';
+     return;
+   }
+   if(data.type==='resultat'){
+     if(data.motif==='delai'){if(!t.resume&&data.profondeur===2)montrer(data);limite();return;}
+     if(montrer(data)){
+       if(data.profondeur===3)terminerDepartage('À 3 actions : '+t.resume);
+       else conserver('La comparaison à 3 actions n’a pas pu aboutir.');
+       return;
+     }
+   }
+   conserver(data.raison||'Comparaison indisponible.');
  };
  worker.postMessage({type:'charger'});
 }
 function brancherDepartage(){
  byId('departage-go').onclick=lancerDepartage;
- byId('departage-stop').onclick=()=>terminerDepartage('Comparaison annulée. Le classement reste inchangé.');
+ byId('departage-stop').onclick=()=>travailDepartage?.arreter();
  for(const id of ['departage-a','departage-b'])byId(id).onchange=()=>{
   terminerDepartage('');byId('departage-resultats').replaceChildren();
  };
