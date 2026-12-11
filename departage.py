@@ -1,4 +1,4 @@
-"""Diagnostic indépendant : deux ouvertures, trois actions personnelles, sans reclassement."""
+"""Diagnostic indépendant : deux ouvertures, deux puis trois actions personnelles, sans reclassement."""
 from time import monotonic
 
 from analyse import analyze
@@ -12,13 +12,24 @@ class Delai(Exception):
     """Le diagnostic ne publie jamais un seul des deux plans."""
 
 
-def comparer_trois_actions(export, selection, budget=5.0):
+def comparer_trois_actions(export, selection, budget=30.0, publier=None):
     debut = monotonic()
 
     def verifier_delai():
         if monotonic() - debut >= budget:
             raise Delai
 
+    def resultat(etats, profondeur):
+        plans = []
+        for etat, actions in etats:
+            delta = delta_composantes(origine, composantes(etat, pid))
+            plans.append({'actions': actions, 'note': round(sum(delta.values()), 2),
+                          'composantes': {k: round(v, 2) for k, v in delta.items()},
+                          'pv': etat['players'][pid]['score'] - position['players'][pid]['score']})
+        verifier_delai()
+        return {'plans': plans, 'profondeur': profondeur, 'duree': round(monotonic() - debut, 2)}
+
+    dernier = {}
     try:
         position = lire_phase(export)
         pid = str(position['gamestate']['active_player'])
@@ -31,7 +42,7 @@ def comparer_trois_actions(export, selection, budget=5.0):
         verifier_delai()
         origine = composantes(position, pid)
         rivaux = [j for j, _ in ordre_adverse(position)]
-        plans = []
+        etats = []
         for groupe, label, indice in selection:
             verifier_delai()
             effet = effets.get((groupe, label))
@@ -42,20 +53,24 @@ def comparer_trois_actions(export, selection, budget=5.0):
                 return {'raison': 'Le paiement du coup classé n’a pas pu être rejoué.'}
             actions = [{'coup': groupe + ' · ' + label, 'rivaux': [],
                         'paiement': etat['derniere_action']['paiement']}]
-            for _ in range(2):
+            etats.append((etat, actions))
+        for profondeur in (2, 3):
+            suites = []
+            for etat, actions in etats:
+                verifier_delai()
                 suite = prolonger(etat, pid, rivaux, verifier_delai)
                 if suite is None:
-                    return {'raison': 'Pas de suite comparable sur trois actions pour les deux coups.'}
-                etat, action = suite
-                actions.append(action)
-            delta = delta_composantes(origine, composantes(etat, pid))
-            plans.append({'actions': actions, 'note': round(sum(delta.values()), 2),
-                          'composantes': {k: round(v, 2) for k, v in delta.items()},
-                          'pv': etat['players'][pid]['score'] - position['players'][pid]['score']})
-        verifier_delai()
-        return {'plans': plans, 'duree': round(monotonic() - debut, 2)}
+                    return {**dernier, 'motif': 'suite',
+                            'raison': f'Pas de suite comparable à {profondeur} actions pour les deux coups.'}
+                suivant, action = suite
+                suites.append((suivant, [*actions, action]))
+            etats = suites
+            dernier = resultat(etats, profondeur)
+            if profondeur == 2 and publier is not None:
+                publier(dernier)
+        return dernier
     except Delai:
-        return {'raison': 'Limite de 5 secondes atteinte : aucun résultat partiel affiché.'}
+        return {**dernier, 'motif': 'delai', 'raison': 'Temps de calcul écoulé.'}
 
 
 def prolonger(etat, pid, rivaux, verifier_delai):
