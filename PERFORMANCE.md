@@ -44,3 +44,15 @@ Rejeu local dans Chromium sur la même machine avec le témoin `219a78f` et des 
 Trois paires alternées sous CPython à budget nominal de 12 s, après la notation et avec le cache dans les deux variantes. En mode complet, la médiane du premier plan passe de 3,227 à 0,814 s et la médiane des plans classés de 5 à 16. Ce test isole l’ordonnancement avec un budget court. Il n’établit pas l’exhaustivité du classement.
 
 L’arrêt manuel dans Chromium conserve les plans et leurs guides. Le test de la Planète perdue a rejoué une suite légale en 5,31 s dans Chromium et 4,63 s dans le témoin Python, tous deux sous le budget de 12 s.
+
+## Départage à la demande : trois actions
+Le classement tactique est conservé. Dans son top 10 non filtré, l’utilisateur
+peut comparer deux coups déjà classés avec leur paiement retenu. Un worker
+distinct démarre seulement au clic. L’horloge de calcul (5 s, après chargement)
+interrompt ce worker sans publier de résultat incomplet.
+Chaque ouverture est rejouée avec deux continuations et une réponse estimée
+par rival actif à chaque tour intermédiaire. Pas de franchissement de manche :
+le passage comme premier coup n’est pas proposé. La note compare les deux
+fins simulées, pas le score initial, et ne prétend pas couvrir les autres réponses.
+`python verifier_departage.py` vérifie le témoin public, les deux horizons complets,
+les paiements, l’ordre des entrées, la coupure et la conservation du classement.
