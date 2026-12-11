@@ -88,6 +88,13 @@
 .rank-table th:last-child{width:100px}
 @media(max-width:760px){.rank-table th:last-child{width:91px}.anticipation-value{font-size:.68rem}}
 #alliance-sites{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}#alliance-sites label{white-space:nowrap}#alliance-sites input{width:auto}#alliance-numero{width:7em}.liaison{pointer-events:none}
+#departage{background:#10232f;border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+#departage h3,#departage h4{margin:0 0 8px}#departage p{margin:6px 0}
+#departage .champs,#departage-resultats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+#departage select{display:block;width:100%;margin-top:4px;text-overflow:ellipsis}
+#departage-resultats article{border-top:2px solid #6dcab8;padding-top:8px;overflow-wrap:anywhere}
+#departage-resultats li{margin:6px 0}.departage-ligne{margin-top:6px}
+@media(max-width:600px){#departage .champs,#departage-resultats{grid-template-columns:1fr}}
 #duel{background:#10232f;border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0}
 #duel h3,#duel h4{margin:0 0 8px}#duel p{margin:6px 0}
 #duel-colonnes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -203,7 +210,19 @@
 <p>Les PV immédiats sont gagnés maintenant. L’estimation en PV équivalents tient aussi compte des ressources, des revenus et des objectifs. Le budget de calcul limite le nombre de plans et de réponses adverses examinés.</p>
 <p id="urgence-info" hidden></p>
 </details></div>
-<section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparaison des coups</h3>
+<section id="departage" hidden aria-labelledby="departage-titre">
+<h3 id="departage-titre">Départager deux coups</h3>
+<p>Deux départs possibles, trois de tes actions chacun. Le classement ci-dessous ne change pas.</p>
+<p class="key">Le calcul reste dans la manche en cours : les coups de passage sont exclus. Une réponse plausible est simulée par adversaire actif et par tour.</p>
+<div class="champs">
+<label for="departage-a">Coup A<select id="departage-a"></select></label>
+<label for="departage-b">Coup B<select id="departage-b"></select></label>
+</div>
+<button id="departage-go" type="button">Comparer à 3 actions</button>
+<button id="departage-stop" type="button" hidden>Annuler</button>
+<p id="departage-etat" role="status"></p><div id="departage-resultats"></div>
+</section>
+<section id="duel" aria-labelledby="duel-titre" hidden><h3 id="duel-titre">Comparer l’ordre de deux actions</h3>
 <p id="duel-etat" role="status"></p><div id="duel-colonnes"></div>
 <button id="duel-effacer" type="button">Effacer la comparaison</button></section><button id="clear" hidden>Effacer la sélection de case</button>
 <div id="moves-empty" class="moves-empty" hidden><p id="moves-empty-text" role="status"></p><button id="voir-variantes" type="button" hidden>Voir les variantes légales</button><button id="reset-filtres" type="button" hidden>Réinitialiser les filtres</button></div>
@@ -211,6 +230,7 @@
 </section><section id="faction-departs-panel" hidden></section></div>
 <section id="faction-details-panel" class="faction-layout" hidden></section>
 <section style="margin-top:18px"><h2>Objectifs et technologies</h2><div id="scoring"></div></section></div></main>
+<script src="departage-ui.js?v=1"></script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -255,6 +275,7 @@ function parseMoves(source){
 }
 function resetBoard(){
  viderDuel();
+ viderDepartage();
  preparerAlliance(null);
  rows.length=0;rings.clear();notes={};etatCoups='attente';
  showMapTarget('');
@@ -748,6 +769,12 @@ function render(){
  }
  const classement=complet?compares.slice().sort(ordre):visible;
  const rangs=new Map(classement.filter(r=>!passageProtege(r)).map((r,i)=>[r,i+1]));
+ const choixDepartage=plans&&positionAlliance&&byId('stop-plans').hidden&&!filtre&&!complet
+  ? visible.slice(0,10).filter(r=>r.group!=='Passer'&&!passageProtege(r)&&
+      Number.isInteger(noteFor(r)?.transition?.indice_paiement)&&Number.isFinite(noteFor(r)?.plan))
+      .map(r=>({groupe:r.group,label:r.label,indice:noteFor(r).transition.indice_paiement,rang:rangs.get(r)}))
+  : [];
+ afficherChoixDepartage(choixDepartage);
  for(const r of visible){
   // Conserver le <details> du coup pendant les mises à jour successives du classement.
   function panneau(nom,classe='move-details'){
@@ -792,6 +819,16 @@ function render(){
   bref.append(resume);
   volet.append(el('summary','Détails du coup'),detailCoup);
   contenu.append(bref,volet);
+  if(choixDepartage.length>=2){
+   const index=choixDepartage.findIndex(x=>x.groupe===r.group&&x.label===r.label);
+   if(index>=0){
+    const comparer=el('button','Comparer…','departage-ligne');
+    comparer.type='button';
+    comparer.setAttribute('aria-label','Comparer le coup n°'+rangs.get(r)+' à trois actions');
+    comparer.onclick=()=>choisirDepartage(index);
+    bref.append(comparer);
+   }
+  }
   {
    const g=guideExecution(r,evaluation);
    const guide=el('div',undefined,'execution-guide');
@@ -1329,7 +1366,7 @@ byId('save-test-position').onclick=async()=>{
 let importActuel;
 let minuteriePlans;
 function arreterPlans(message){clearTimeout(minuteriePlans);worker?.terminate();byId('stop-plans').hidden=true;byId('sequences-status').textContent=message+' · Résultats déjà calculés conservés.';}
-byId('stop-plans').onclick=()=>arreterPlans('Anticipation interrompue');
+byId('stop-plans').onclick=()=>{arreterPlans('Anticipation interrompue');render()};
 const panneauxFactions=['faction-comparison-panel','faction-departs-panel','faction-details-panel'];
 function navigationFactions(active){
  byId(active?'nav-factions':'nav-simulateur').setAttribute('aria-current','page');
@@ -1432,7 +1469,7 @@ async function analyserImport(file){
     afficherCoups(d,data.moves,data.decisions);
     status.textContent='Classement en cours…';surveillerPhase('Notation initiale');return
    }
-   if(data.type==='sequences'){afficherSequences(data);if(data.done||data.error){clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;}return}
+   if(data.type==='sequences'){if(data.done||data.error){clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;}afficherSequences(data);return}
    clearTimeout(attente);
    if(data.error){signalerEchecGeneration();status.textContent='Calcul indisponible : '+data.error;return}
    if(data.score){
@@ -1595,6 +1632,7 @@ for(const id of ['family','prep','clear']){
 byId('zoom-out').onclick=()=>setZoom(zoom-0.5);
 byId('zoom-in').onclick=()=>setZoom(zoom+0.5);
 byId('zoom-reset').onclick=()=>setZoom(1);
+brancherDepartage();
 setZoom(1);
 afficherVersion();
 if(new URLSearchParams(location.search).get('factions')==='1'){
