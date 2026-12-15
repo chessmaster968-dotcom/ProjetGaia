@@ -10,6 +10,38 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 
+def verifier_initiative_extension(page,root):
+    """Transfert du popup, avec le moteur réel et une position publique modifiée."""
+    d=json.loads((root/'coup61.json').read_text(encoding='utf-8'))
+    pid=str(d['gamestate']['active_player'])
+    for j,p in d['players'].items():
+        p.update(raceId=1,techs=[],fedTiles=[],knowledge=0,ore=0,gold=0,qic=0,
+                 power=[0]*4,hasPassed=0,research=[0]*7)
+        d.setdefault('income',{})[j]=[0,0,4 if j==pid else 0,0,[],[],[],0]
+    d['players'][pid].update(fedTiles=[{'fedTokenId':1,'isGreen':1}],research=[0,0,4,0,0,0,0])
+    d['board'].update(roundNum=5,availBoosters=[10,13,9])
+    d['board']['lostFleet']['ships']=[]
+    d['passOrder']=[]
+    page.evaluate("""source => {
+        const statut=document.querySelector('#decision');
+        window.etapesTest=[];
+        new MutationObserver(()=>window.etapesTest.push(statut.textContent)).observe(
+            statut,{childList:true});
+        const transfert=new DataTransfer();
+        transfert.items.add(new File([source],'position-bga.json',{type:'application/json'}));
+        const input=document.querySelector('#import');
+        input.files=transfert.files;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+    }""",json.dumps(d))
+    expect(page.locator('#engine-version')).to_have_text('Moteur 221 · Rapide',timeout=90000)
+    expect(page.locator('#sequences-status')).to_be_visible(timeout=120000)
+    etapes=page.evaluate('window.etapesTest')
+    for i in range(1,4):
+        assert any('initiative' in t and f'({i}/3)' in t for t in etapes),etapes
+    assert 'Préparation du classement…' in etapes
+    print('Extension et moteur réel : les trois boosters ont été évalués.')
+
+
 def verifier_copie_extension(page, root):
     # Même transfert de fichier que l'extension. Seul l'exemple public est copié.
     source = (root / 'coup61.json').read_text(encoding='utf-8')
@@ -159,6 +191,9 @@ def main():
             expect(page.locator('#classement-complet')).to_be_checked()
             expect(page.locator('#moves tr').first).to_be_visible()
             expect(page.locator('#count-filtre')).to_contain_text('avec ces filtres')
+            page.goto(f'http://127.0.0.1:{server.server_port}/')
+            expect(page.locator('#count-total')).to_contain_text('Exemple sans estimation')
+            verifier_initiative_extension(page,root)
             verifier_copie_extension(page, root)
             assert not erreurs, erreurs
             print(json.dumps(dict(decisions=synthese,variantes=total,chromium='OK')))

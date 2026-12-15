@@ -109,6 +109,7 @@
 .simulator-header{justify-content:space-between;margin-bottom:12px;padding-bottom:10px}
 .simulator-header h1{font-size:clamp(26px,2.4vw,36px)}
 #release-version{color:var(--gold);font-size:.84rem}
+#engine-version{font-size:.84rem;color:var(--gold)}
 #interface-version{color:var(--muted);font-size:.76rem}
 .simulator-header nav a,.position-panel a{color:#a7e9da}
 .simulator-header nav a{font-size:.9rem;text-underline-offset:4px}
@@ -144,7 +145,7 @@
 </style><link rel="stylesheet" href="assets/interface.css"><link rel="stylesheet" href="assets/factions.css">
 <main>
 <header class="simulator-header">
-<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="release-version" hidden></strong><small id="interface-version">Interface · Guide BGA V3</small></div>
+<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="release-version" hidden></strong><span id="engine-version" hidden></span><small id="interface-version">Interface · Guide BGA V3</small></div>
 <nav aria-label="Navigation du projet"><a id="nav-simulateur" href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a id="nav-factions" href="factions.html">Choix des factions</a></nav>
 </header>
 <section class="position-panel" aria-label="Position de la partie">
@@ -1186,7 +1187,7 @@ function basculerDuel(r){
  if(selectionDuel.length!==2)return;
  etat.textContent='Calcul des deux ordres avec les réponses adverses…';
  panneau.scrollIntoView({block:'start'});
- const w=new Worker('lecteur.js?v=gaia-220-initiative');calculDuel=w;
+ const w=nouveauMoteur();calculDuel=w;
  function terminer(){w.terminate();calculDuel=null}
  w.onerror=e=>{if(calculDuel!==w)return;etat.textContent='Comparaison interrompue : '+e.message;terminer()};
  w.onmessage=({data})=>{
@@ -1267,7 +1268,7 @@ function chercherAlliance(borne=null){
  arreterAlliance();
  let sites=Array.from(byId('alliance-sites').querySelectorAll('input:checked'),c=>c.value.split(',').map(Number));
  if(!sites.length){byId('alliance-etat').textContent='Sélectionne les bâtiments à relier.';return}
- const w=new Worker('lecteur.js?v=gaia-220-initiative');calculAlliance=w;
+ const w=nouveauMoteur();calculAlliance=w;
  byId('alliance-etat').textContent='Recherche exhaustive en cours…';byId('alliance-arret').hidden=false;
  w.onerror=()=>{if(calculAlliance===w)arreterAlliance('Recherche interrompue. Tu peux relancer le calcul.')};
  w.onmessage=({data})=>{
@@ -1295,6 +1296,10 @@ byId('alliance-numero').onchange=e=>{
  const n=e.target.valueAsNumber;
  if(Number.isInteger(n)&&n>=1&&n<=Number(e.target.max))calculAlliance?.postMessage({type:'trajet',index:n-1});
 };
+// L’extension peut ouvrir la même page plusieurs fois de suite.
+function nouveauMoteur(){
+ return new Worker('lecteur.js?v=gaia-221&chargement='+Date.now());
+}
 let worker, version=0;
 let sourceTestPosition;
 let envoiTestEnCours=false;
@@ -1438,6 +1443,7 @@ function resetImport(){
  for(const id of panneauxFactions)byId(id).replaceChildren();
  clearTimeout(minuteriePlans);byId('stop-plans').hidden=true;
  importActuel=undefined;
+ byId('engine-version').hidden=true;
  protectionBricolage=0;byId('brico-protection').hidden=true;
  sourceTestPosition=undefined;actualiserBoutonTest();if(!envoiTestEnCours)retourEnregistrementTest('idle','');
  version++;
@@ -1501,7 +1507,7 @@ async function analyserImport(file){
   }
   byId('scoring').parentElement.hidden=true;
   showResources(player);drawMap(d);byId('witness').hidden=false;
-  worker=new Worker('lecteur.js?v=gaia-220-initiative');
+  worker=nouveauMoteur();
   const moteur=worker;
   let attente;
   function surveillerPhase(message){clearTimeout(attente);attente=setTimeout(()=>{
@@ -1516,7 +1522,14 @@ async function analyserImport(file){
   worker.onmessage=({data})=>{
    if(current!==version)return;
    try{
-   if(data.type==='progression'){status.textContent=data.message;return}
+   if(data.type==='progression'){
+    if(data.moteur){
+     const badge=byId('engine-version');
+     badge.textContent='Moteur '+data.moteur+' · '+(data.rapide?'Rapide':'Toutes les suites');
+     badge.hidden=false;
+    }
+    status.textContent=data.message;return
+   }
    if(data.type==='coups'){
     modePlans=state.name==='statePlayerTurn';
     afficherCoups(d,data.moves,data.decisions);

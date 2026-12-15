@@ -12,6 +12,7 @@ from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
+VERSION_INITIATIVE=221
 BUDGET_REPORT_RAPIDE=8.0
 
 
@@ -514,7 +515,16 @@ def classer_ouvertures(etat,pid,choix,rapide,prises_possibles):
     return sorted(rang,key=lambda e:-e[0])
 
 
-def comparer_initiative(position,details,notes,rapide=False):
+def prises_adverses(actions,actifs,disponibles,booster):
+    for j in actifs:
+        for b in disponibles:
+            if b!=booster:
+                adverse,offres=actions(j,b)
+                for offre in offres.values():
+                    yield from cibles_initiative(adverse,offre)
+
+
+def comparer_initiative(position,details,notes,rapide=False,progression=None):
     """Valoriser la première ouverture disputée, puis comparer les plans de pose Moweyds."""
     from functools import lru_cache
     from notation import ordre_adverse, statut_adverse
@@ -564,12 +574,7 @@ def comparer_initiative(position,details,notes,rapide=False):
     def initiative(booster):
         etat,choix=actions(pid,booster)
         def prises_possibles():
-            for j in actifs:
-                for b in disponibles:
-                    if b!=booster:
-                        adverse,offres=actions(j,b)
-                        for offre in offres.values():
-                            yield from cibles_initiative(adverse,offre)
+            return prises_adverses(actions,actifs,disponibles,booster)
         rang=classer_ouvertures(etat,pid,choix,rapide,prises_possibles)
         if not rang:
             return None
@@ -604,7 +609,9 @@ def comparer_initiative(position,details,notes,rapide=False):
         return
     disponibles=tuple(choix_passage)
     if ordre_expose:
-        for b,(_,n,_) in choix_passage.items():
+        for i,(b,(_,n,_)) in enumerate(choix_passage.items(),1):
+            if progression:
+                progression(f'Comparaison de l’initiative · booster {b} ({i}/{len(disponibles)})…')
             info=initiative(b)
             if info:
                 n['initiative']=info
