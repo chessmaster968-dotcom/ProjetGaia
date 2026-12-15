@@ -130,33 +130,71 @@ console.log('Guide V3 : construction, technologie et recherche séparées.');
  
 // Export local : source brute intacte, indépendante de l'archivage et du moteur.
 assert.match(h,/id="export-json"[^>]* disabled/);
-const boutonsExport={'save-test-position':{},'export-json':{}};
+const texteExport={focus(){this.focused=true;},select(){this.selected=true;}};
+const boutonsExport={'save-test-position':{},'export-json':{},'copy-json':{},
+ 'export-hint':{},'export-status':{},'export-text':texteExport};
 const telechargements=[],liberations=[];
-let blobExport;
-const apiExport=new Function('byId','URL','document','setTimeout',
+let blobExport,blocage=false;
+const navigateurExport={};
+const apiExport=new Function('byId','URL','document','setTimeout','navigator',
  `let sourceTestPosition, envoiTestEnCours=false;
  ${extract(h,'function actualiserBoutonTest()','byId(\'save-test-position\').onclick=')}
  return {source(s,envoi=false){sourceTestPosition=s;envoiTestEnCours=envoi;actualiserBoutonTest();},clic:byId('export-json').onclick};`)(
  id=>boutonsExport[id],
- {createObjectURL(blob){blobExport=blob;return 'blob:position';},revokeObjectURL(url){liberations.push(url);}},
+ {createObjectURL(blob){if(blocage)throw Error('Indisponible');blobExport=blob;return 'blob:position';},revokeObjectURL(url){liberations.push(url);}},
  {body:{append(){}},createElement(tag){assert.equal(tag,'a');return {click(){telechargements.push([this.href,this.download]);},remove(){}};}},
- callback=>callback());
+ callback=>callback(),navigateurExport);
 apiExport.source(undefined);
 assert.equal(boutonsExport['export-json'].disabled,true);
+assert.equal(boutonsExport['export-hint'].hidden,false);
+assert.equal(boutonsExport['copy-json'].hidden,true);
 apiExport.clic();
 assert.equal(telechargements.length,0);
 const brut='  {"notifications":{"move_nbr":165},"players":{"1":{"name":"Étoile"}}}\n';
 apiExport.source(brut,true);
 assert.equal(boutonsExport['save-test-position'].disabled,true);
 assert.equal(boutonsExport['export-json'].disabled,false);
+assert.equal(boutonsExport['export-hint'].hidden,true);
+assert.equal(boutonsExport['copy-json'].hidden,false);
 apiExport.clic();
 assert.deepEqual(telechargements,[['blob:position','gaia-bga-coup-165.json']]);
 assert.equal(await blobExport.text(),brut);
 assert.equal(blobExport.type,'application/json;charset=utf-8');
 assert.deepEqual(liberations,['blob:position']);
+const retourExport=boutonsExport['export-status'];
+assert.match(retourExport.textContent,/Téléchargement demandé.*gaia-bga-coup-165\.json/);
+const copierExport=boutonsExport['copy-json'].onclick;
+await copierExport();
+assert.equal(texteExport.hidden,false);
+assert.equal(texteExport.value,brut);
+assert.ok(texteExport.focused&&texteExport.selected);
+assert.match(retourExport.textContent,/Ctrl\+C/);
+let copie;
+navigateurExport.clipboard={async writeText(source){copie=source;}};
+await copierExport();
+assert.equal(copie,brut);
+assert.match(retourExport.textContent,/JSON copié/);
+assert.equal(texteExport.hidden,true);
+assert.equal(texteExport.value,'');
+blocage=true;
+apiExport.clic();
+assert.match(retourExport.textContent,/Téléchargement impossible/);
+assert.equal(texteExport.value,brut);
+blocage=false;
+let refuser;
+navigateurExport.clipboard.writeText=()=>new Promise((resolve,reject)=>{refuser=reject;});
+const tardive=copierExport();
+apiExport.source(undefined);
 apiExport.source('{"players":{}}');
+refuser(Error('Refus tardif'));
+await tardive;
+assert.equal(texteExport.value,'');
+assert.equal(texteExport.hidden,true);
+assert.equal(retourExport.textContent,'');
 apiExport.clic();
 assert.equal(telechargements.at(-1)[1],'gaia-bga-coup-inconnu.json');
 apiExport.source(undefined);
 assert.equal(boutonsExport['export-json'].disabled,true);
+assert.equal(boutonsExport['copy-json'].hidden,true);
+assert.equal(retourExport.textContent,'');
 console.log('Export JSON : source brute, nom, disponibilité et remise à zéro vérifiés.');
