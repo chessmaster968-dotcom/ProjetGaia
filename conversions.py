@@ -30,6 +30,30 @@ class Reserve:
         return replace(self,**{k:min(n,plafonds.get(k,n)) for k,n in valeurs.items()})
 
 
+def puissance_convertible(s,mult,xenos,qic):
+    b=s.bols
+    potentiel=(b.iii+b.ii//2)*mult+s.excedent
+    if b.pierre==3 or (b.pierre==2 and b.ii):
+        potentiel+=3
+    if xenos:
+        potentiel+=s.minerai+qic
+    return potentiel
+
+
+def budget_hadsch_suffisant(s,cout,monnaie):
+    """Condition nécessaire avec institut, avant exploration des paiements."""
+    c,o,k,q=cout[:4]
+    # Les déficits partagent une même réserve de crédits et de puissance.
+    # Convertir d'abord les QIC en minerai, puis compter chaque surplus une fois.
+    surplus_q=max(0,s.qic-q)
+    manque_o=max(0,o-s.minerai)
+    direct=min(surplus_q,manque_o)
+    disponible=(s.credits+monnaie+max(0,s.minerai-o)
+                +max(0,s.connaissance-k)+surplus_q-direct)
+    necessaire=c+3*(manque_o-direct)+4*max(0,k-s.connaissance)+4*max(0,q-s.qic)
+    return necessaire<=disponible
+
+
 class Conversions(namedtuple('ParametresConversions','depart race institut qic_autorise mult xenos')):
     """Réserve et règles immuables permettant de réutiliser un paiement déjà calculé."""
     __slots__=()
@@ -137,15 +161,13 @@ class Conversions(namedtuple('ParametresConversions','depart race institut qic_a
         if formers<0 or max(c-30,o-15,k-15)>0:
             return False
         qic=s.qic+(formers if self.race==10 else 0)
-        potentiel=(b.iii+b.ii//2)*self.mult+s.excedent
-        if b.pierre==3 or (b.pierre==2 and b.ii):
-            potentiel+=3
-        if self.xenos:
-            potentiel+=s.minerai+qic
+        potentiel=puissance_convertible(s,self.mult,self.xenos,qic)
         if potentiel<pw:
             return False
         monnaie=potentiel-pw
         if self.race==7 and self.institut:
+            if not budget_hadsch_suffisant(s,cout,monnaie):
+                return False
             monnaie+=s.credits+s.connaissance+s.minerai+qic
         if q>qic+(monnaie//4 if self.qic_autorise else 0):
             return False

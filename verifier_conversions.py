@@ -223,3 +223,21 @@ for i in range(4):
             b=Bols(2,i,ii,3)
             assert revenus(b,[],[n])==[Bols(2,i+n,ii,3)]
 print('V118 : 90 cas de sacrifice et gain (18 factions), pierre Taklons, 80 revenus de jetons.')
+
+# Hadsch Hallas avec institut. Comparer les paiements à un parcours exhaustif
+# sans élagage, y compris les soldes et l'ordre des chemins.
+from unittest.mock import patch
+joueur=deepcopy(temoin['players']['1'])
+joueur.update(raceId=7,gold=4,ore=0,knowledge=1,qic=1,power=[0,0,2,0],
+              race5brainstonePos=-1,numAvailGaiaformers=0)
+joueur['buildings']['9']=0
+moteur=Conversions(joueur,True)
+impossible=(1,1,2,1,0,0,0)
+assert not moteur.possible(moteur.depart,impossible)
+for cout in (impossible,(1,1,2,0,0,0,0),(0,1,1,1,1,0,0),
+             (2,0,0,2,0,0,0),(0,1,1,0,0,1,0),(1,0,0,2,0,0,0)):
+    with patch.object(Conversions,'possible',lambda *args:True):
+        attendus=list(moteur.paiements(cout))
+    assert bool(attendus)==(cout!=impossible),cout
+    assert list(moteur.paiements(cout))==attendus,cout
+print('Hadsch Hallas avec institut, déficits simultanés et ordre des paiements vérifiés.')

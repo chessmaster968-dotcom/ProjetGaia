@@ -628,7 +628,7 @@ def effets_artefact_colonisation_valides(position, groupe, coup):
     return offre_composite_valide(position,groupe,coup)
 
 
-def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None, *, arreter_alliances=None):
+def appliquer(position, groupe, coup, limite_placement=None, journal=None, indice_paiement=None, *, arreter_alliances=None, minorer_pose=False):
     if groupe in ('Charge passive','Revenus','Phase Gaia','Placement initial','Booster initial') or (groupe=='Bricolage' and position['gamestate'].get('name') in ('stateIncome','stateIncomeChoice')):
         return rejouer_sous_phase(position,groupe,coup,indice_paiement,limite_placement,journal)
     if groupe not in GROUPES:
@@ -1195,7 +1195,7 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
         bonus.append(('stateExtraMineBuild',{'extraMineSteps':3 if coup['tuile']==13 else 0,
                                             'extraMineUnlimited':coup['tuile']==12}))
     for phase,options in bonus:
-        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal, arreter_alliances)
+        resultat=resoudre_placement(suivant,pid,phase,options,limite_placement,journal,arreter_alliances,minorer_pose=minorer_pose)
         if resultat is None:
             return None
         suivant,placement=resultat
@@ -1225,7 +1225,18 @@ def appliquer(position, groupe, coup, limite_placement=None, journal=None, indic
     return suivant, chemin
 
 
-def resoudre_placement(position,pid,phase,options,limite=None,journal=None,arreter_alliances=None):
+def pose_de_valeur_minimale(etat,pid,choix,phase_initiale):
+    """Minorant pour l'initiative uniquement, sans décider de la pose à jouer."""
+    def poses():
+        for (groupe,label),effet in choix.items():
+            essai=appliquer(etat,groupe,effet)
+            if essai:
+                fin,conversions=essai
+                yield {**fin,'gamestate':phase_initiale},(groupe+' : '+label,)+tuple(conversions)
+    return min(poses(),key=lambda resultat:sum(valeur(resultat[0],pid)),default=None)
+
+
+def resoudre_placement(position,pid,phase,options,limite=None,journal=None,arreter_alliances=None,*,minorer_pose=False):
     board=position['board']
     temporaire=board
     perdue=phase=='statePlaceLost'
@@ -1237,6 +1248,8 @@ def resoudre_placement(position,pid,phase,options,limite=None,journal=None,arret
     choix={}
     analyze(etat,choix)
     if perdue:
+        if minorer_pose:
+            return pose_de_valeur_minimale(etat,pid,choix,position['gamestate'])
         # L’alliance départage les cases. Seule la pose est jouée ici.
         if limite and len(choix)>limite:
             # Dans les réponses secondaires bornées, retenir aussi les sites de jonction.
