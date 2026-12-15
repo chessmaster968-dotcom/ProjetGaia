@@ -451,6 +451,69 @@ def renoncement(position,details,notes,cibles_accessibles):
         n['score']=round(n['score']-perte,2)
 
 
+def cibles_initiative(etat,c):
+    clefs={k for k in c['conflits'] if k[0] in
+           ('action','technologie avancée','niveau 5','artefact')}
+    if c['alliance']:
+        t=c['tuile']
+        board=etat['board']
+        stock=board['availFedTokens']
+        offres=sum(s.get('availFedTokenId')==t for s in
+                   (board.get('lostFleet') or {}).get('ships',[]))
+        if (stock[t] if t<len(stock) else 0)+offres==1:
+            clefs.add(('tuile Alliance',t))
+    return frozenset(clefs)
+
+
+def reponses_initiative(etat,choix,cible):
+    """Ne rejouer que les réponses susceptibles de retirer la première ouverture."""
+    menaces={}
+    for (g,l),c in choix.items():
+        prises=cibles_initiative(etat,c)
+        if not cible.isdisjoint(prises) and prises not in menaces and appliquer(etat,g,c):
+            menaces[prises]=g+' · '+l
+    return menaces
+
+
+def classer_ouvertures(etat,pid,choix,rapide,prises_possibles):
+    """Rang exact ou liste vide si aucune prise adverse ne peut donner de bonus."""
+    avant=sum(valeur(etat,pid))
+    candidats=[(g,l,c) for (g,l),c in choix.items() if not c['passe']]
+    if rapide:
+        candidats.sort(key=lambda t: estimation_initiative(t[2]),reverse=True)
+        candidats=candidats[:8]
+
+    def rejouer(i,*,minorer=False):
+        g,l,c=candidats[i]
+        essai=appliquer(etat,g,c,minorer_pose=True) if minorer else appliquer(etat,g,c)
+        if essai:
+            return sum(valeur(essai[0],pid))-avant,cibles_initiative(etat,c),g+' · '+l
+
+    calcules={}
+    if rapide and etat['players'][pid]['research'][2]==4:
+        # Uniquement les poses qui terminent l'action, sans autre bonus à résoudre.
+        poses=[i for i,(_,_,c) in enumerate(candidats)
+               if c['piste']==2 and c['tech']!=40 and not c['tuile']]
+        if poses:
+            # Sur-ensemble des menaces : même les offres non rejouables sont incluses.
+            menaces=set(prises_possibles())
+            if all(cibles_initiative(etat,candidats[i][2]).isdisjoint(menaces) for i in poses):
+                calcules={i:rejouer(i) for i in range(len(candidats)) if i not in poses}
+                plafond=max([0]+[r[0] for r in calcules.values() if r])
+                # Les alliances départagent les sites, mais seule la pose est jouée.
+                # Si même sa pire issue domine, le gagnant est forcément hors concurrence.
+                for i in poses:
+                    borne=rejouer(i,minorer=True)
+                    if borne and borne[0]>plafond:
+                        return []
+    rang=[(0,frozenset(),'Conserver ses ressources')]
+    for i in range(len(candidats)):
+        resultat=calcules[i] if i in calcules else rejouer(i)
+        if resultat:
+            rang.append(resultat)
+    return sorted(rang,key=lambda e:-e[0])
+
+
 def comparer_initiative(position,details,notes,rapide=False):
     """Valoriser la première ouverture disputée, puis comparer les plans de pose Moweyds."""
     from functools import lru_cache
@@ -494,43 +557,22 @@ def comparer_initiative(position,details,notes,rapide=False):
         analyze(etat,choix,ignorer_alliances=rapide)
         return etat,choix
 
-    def cibles(etat,c):
-        clefs={k for k in c['conflits'] if k[0] in
-               ('action','technologie avancée','niveau 5','artefact')}
-        if c['alliance']:
-            t=c['tuile']
-            board=etat['board']
-            stock=board['availFedTokens']
-            offres=sum(s.get('availFedTokenId')==t for s in
-                       (board.get('lostFleet') or {}).get('ships',[]))
-            if (stock[t] if t<len(stock) else 0)+offres==1:
-                clefs.add(('tuile Alliance',t))
-        return frozenset(clefs)
-
     @lru_cache(None)
-    def reponses(j,booster):
-        etat,choix=actions(j,booster)
-        menaces={}
-        for (g,l),c in choix.items():
-            prises=cibles(etat,c)
-            if prises and prises not in menaces and appliquer(etat,g,c):
-                menaces[prises]=g+' · '+l
-        return menaces
+    def reponses(j,booster,cible):
+        return reponses_initiative(*actions(j,booster),cible)
 
     def initiative(booster):
         etat,choix=actions(pid,booster)
-        avant=sum(valeur(etat,pid))
-        rang=[(0,frozenset(),'Conserver ses ressources')]
-        candidats=[(g,l,c) for (g,l),c in choix.items() if not c['passe']]
-        if rapide:
-            # Comparer les cibles les plus prometteuses, sans désactiver l'initiative.
-            candidats.sort(key=lambda t: estimation_initiative(t[2]),reverse=True)
-            candidats=candidats[:8]
-        for g,l,c in candidats:
-            essai=appliquer(etat,g,c)
-            if essai:
-                rang.append((sum(valeur(essai[0],pid))-avant,cibles(etat,c),g+' · '+l))
-        rang.sort(key=lambda e:-e[0])
+        def prises_possibles():
+            for j in actifs:
+                for b in disponibles:
+                    if b!=booster:
+                        adverse,offres=actions(j,b)
+                        for offre in offres.values():
+                            yield from cibles_initiative(adverse,offre)
+        rang=classer_ouvertures(etat,pid,choix,rapide,prises_possibles)
+        if not rang:
+            return None
         gain,cible,label=rang[0]
         if not cible:
             return None
@@ -541,9 +583,7 @@ def comparer_initiative(position,details,notes,rapide=False):
             for b in disponibles:
                 if b==booster:
                     continue
-                for prises,menace in reponses(j,b).items():
-                    if cible.isdisjoint(prises):
-                        continue
+                for prises,menace in reponses(j,b,cible).items():
                     secours,_,repli=next(e for e in rang if e[1].isdisjoint(prises))
                     ecart=round(gain-secours,2)
                     if ecart>meilleur_ecart:

@@ -109,3 +109,64 @@ for j,p in position['players'].items():
 _,notes=noter(position,[])
 assert all('initiative' not in n for n in notes['Passer'].values())
 print('Initiative toutes factions : sommet accessible après revenu, rival éligible et repli vérifiés.')
+
+# Une pose de Planète perdue strictement dominante et non disputée suffit
+# pour exclure le bonus. Une concurrence, même sur la technologie, interdit la coupe.
+from unittest.mock import patch
+import report
+import sequences
+
+position=json.loads(Path(__file__).with_name('coup61.json').read_text())
+pid=str(position['gamestate']['active_player'])
+position['players'][pid].update(raceId=1,techs=[],fedTiles=[{'fedTokenId':1,'isGreen':1}],
+    knowledge=4,ore=0,gold=0,qic=0,power=[0]*4,hasPassed=0,research=[0,0,4,0,0,0,0])
+position['board'].update(roundNum=6,availFedTokens=[0]*8)
+position['board']['lostFleet']['ships']=[]
+avant=deepcopy(position)
+choix={}
+report.analyze(position,choix,ignorer_alliances=True)
+nav={k:c for k,c in choix.items() if k[0]=='Recherche' and c['piste']==2}
+assert len(nav)==1
+sommet=('niveau 5','Navigation')
+action=('action',12)
+tech=('technologie avancée',13)
+def classement(offres,menaces=(),rapide=True):
+    return report.classer_ouvertures(position,pid,offres,rapide,lambda:menaces)
+
+with patch.object(sequences,'noter_planete_perdue',wraps=sequences.noter_planete_perdue) as poses:
+    assert classement(nav,[action])==[]
+    poses.assert_not_called()
+    dispute=classement(nav,[sommet])
+    assert poses.call_count==1 and dispute[0][0]>0 and sommet in dispute[0][1]
+    assert classement(nav,rapide=False)==dispute and poses.call_count==2
+assert position==avant
+
+# Borne insuffisante ou à égalité, pose impossible, bonus enchaîné et prise multiple.
+def offre(gain,conflits,**options):
+    return dict(next(iter(nav.values())),gain=gain,conflits=conflits,**options)
+
+def essai(etat,g,c,minorer_pose=False):
+    gain=c['borne'] if minorer_pose else c['gain']
+    return ({'gain':gain},()) if gain is not None else None
+
+ordinaire=offre(5,(action,),piste=None)
+def comparer(borne,menaces=(),**options):
+    pose=offre(7,(sommet,tech),borne=borne,**options)
+    return classement({('A','direct'):ordinaire,('B','pose'):pose},menaces)
+
+with patch.object(report,'appliquer',side_effect=essai) as rejouer, \
+     patch.object(report,'valeur',lambda d,j:(d.get('gain',0),)), \
+     patch.object(report,'estimation_initiative',lambda c:0):
+    assert comparer(6,[action])==[]
+    for rang in (comparer(5),comparer(4),comparer(None),comparer(6,[tech]),
+                 comparer(6,tech=40),comparer(6,tuile=12)):
+        assert [r[0] for r in rang]==[7,5,0]
+    rejouer.reset_mock()
+    offres={('X','hors cible'):offre(1,(sommet,)),
+            ('Y','impossible'):offre(None,(action,tech)),
+            ('Y','possible'):offre(1,(action,tech)),
+            ('Y','doublon'):offre(1,(action,tech))}
+    assert report.reponses_initiative(position,offres,frozenset([action]))=={
+        frozenset([action,tech]):'Y · possible'}
+    assert rejouer.call_count==2
+print('Initiative rapide et complète, concurrence, égalité et prises multiples vérifiées.')
