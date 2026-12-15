@@ -198,3 +198,27 @@ assert.equal(boutonsExport['export-json'].disabled,true);
 assert.equal(boutonsExport['copy-json'].hidden,true);
 assert.equal(retourExport.textContent,'');
 console.log('Export JSON : source brute, nom, disponibilité et remise à zéro vérifiés.');
+
+// Le numéro du simulateur doit être lisible avant tout import, indépendamment des règles.
+const moteur=readFileSync(new URL('./report.py',import.meta.url),'utf8').match(/^VERSION_INITIATIVE=(\d+)$/m)[1];
+const entete=extract(h,'<header class="simulator-header">','</header>');
+assert.ok(entete.includes('<strong id="app-version">Version V'+moteur+'</strong>'));
+assert.ok(!entete.includes('id="release-version"'));
+assert.match(h,/Référentiel des règles · <strong id="release-version"/);
+assert.match(h,/\nafficherPublication\(\);/);
+const publication=new Function('fetch','byId',
+ extract(h,'async function afficherPublication(','async function afficherVersion(')+'\nreturn afficherPublication;');
+for(const [source,attendu] of [['a'.repeat(40)+' 20260314123456','Rév. aaaaaaa'],
+ ['b'.repeat(40)+' 20260501220012','Rév. bbbbbbb'],['20260314123456','Rév. 20260314123456'],
+ ['---\n{{ site.github.build_revision }}',null],['<html>',null],[null,null]]){
+ const badge={hidden:true};
+ await publication(async(url,options)=>{
+  assert.equal(url,'publication.txt');
+  assert.equal(options.cache,'no-store');
+  if(source===null)throw Error('Indisponible');
+  return {ok:true,text:async()=>source};
+ },id=>{assert.equal(id,'publication');return badge})();
+ assert.equal(badge.hidden,attendu===null);
+ if(attendu)assert.equal(badge.textContent,attendu);
+}
+console.log('Version du simulateur distincte des règles, révision publiée et repli local vérifiés.');
