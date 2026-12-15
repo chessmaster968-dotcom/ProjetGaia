@@ -473,10 +473,16 @@ def indices_alternatifs(apres, terminal):
     return [i for i in range(trace['nombre_paiements']) if i!=trace['indice_paiement']]
 
 
-def plans_progressifs(position, effets, selection, protege, evaluer_plan, expire, signaler):
+def plans_progressifs(position, effets, selection, protege, evaluer_plan, expire, signaler, horizon_initial=False):
     """Alterner une vague de premières décisions et l'affinage des plans en tête."""
     lignes,travaux=[],{}
     total=len(selection)
+
+    def evaluer(apres,terminal):
+        plan=evaluer_plan(apres,terminal,passage=horizon_initial and not terminal)
+        if horizon_initial and plan is not None:
+            return dict(plan,horizon_passage=True)
+        return plan
 
     def affiner(limite=None):
         def priorite(i):
@@ -495,7 +501,7 @@ def plans_progressifs(position, effets, selection, protege, evaluer_plan, expire
             apres=jouer(position,g,e,indice_paiement=indice)
             if apres is None:
                 continue
-            plan=evaluer_plan(apres,e['passe'])
+            plan=evaluer(apres,e['passe'])
             if plan is None:
                 break
             if 'plan' in plan and rang_plan(plan,apres['derniere_action'])>rang_plan(lignes[i],lignes[i]['transition']):
@@ -511,7 +517,7 @@ def plans_progressifs(position, effets, selection, protege, evaluer_plan, expire
         if apres is None:
             plan={'raison':'Premier coup non simulable'}
         else:
-            plan=evaluer_plan(apres,e['passe'])
+            plan=evaluer(apres,e['passe'])
             if plan is None:
                 break
         indices=indices_alternatifs(apres,e['passe'])
@@ -639,6 +645,73 @@ def comparer_horizon_passage(lignes,effets,comparer_paiements,expire,signaler,pr
     return comparaison
 
 
+def prolonger_familles(lignes,effets,comparer_paiements,expire,signaler,progressif,borne,protege):
+    # Une tête de série par famille pour le tour supplémentaire, à horizon identique.
+    familles=set()
+    for ligne in sorted(lignes,key=lambda r:-r.get('plan',float('-inf'))):
+        g,l=ligne['groupe'],ligne['coup']
+        if 'plan' not in ligne or g in familles or g=='Passer':
+            continue
+        if expire() or len(familles)>=(2 if borne else 6):
+            break
+        familles.add(g)
+        e=effets[g,l]
+        apres,suite=comparer_paiements(g,e,passage=True,prolonger=True)
+        if progressif and (expire() or 'plan' not in suite):
+            continue
+        if progressif:
+            ligne.clear()
+            ligne.update(ligne_plan(g,l,e,apres,suite,protege),horizon_passage=True,prolonge=True)
+        else:
+            ligne.update(suite,transition=apres['derniere_action'],prolonge=True)
+        if signaler:
+            signaler(ligne,len(lignes)-1,len(lignes))
+
+
+def preparer_passage_academie(position,selection,effets,evaluer_plan,expire):
+    """Si le passage menace de gagner, comparer dès la première vague à même échéance."""
+    passage=next((k for k in selection[:TOUR_DECISIONS] if effets[k]['passe']),None)
+    if passage is None:
+        return None,[]
+    academie=next((k for k,e in effets.items() if k[0]=='Académie' and not e.get('construction')
+                   and not any(e['cout']) and (e.get('gains') or {}).get('qic',0)>0),None)
+    if academie is None:
+        return None,[]
+    premier=next((k for k in selection if not effets[k]['passe']),academie)
+    autres=[k for k in selection if k not in (academie,passage)]
+    if academie not in selection:
+        # Réserver une place sans évincer le premier choix ni les familles protégées.
+        retrait=next((k for k in reversed(autres) if k!=premier and k[0] not in
+                      ('Académie','Bricolage','Explorer')),None)
+        if retrait is None:
+            return None,[]
+        autres.remove(retrait)
+
+    def sonder(cle,differe=False):
+        if expire():
+            return None
+        e=effets[cle]
+        apres=jouer(position,cle[0],e)
+        if apres is None:
+            return None
+        plan=evaluer_plan(apres,e['passe'],passage=differe)
+        if plan and 'plan' in plan:
+            return ligne_plan(*cle,e,apres,plan,False)
+
+    # Réutiliser les simulations en cache. En cas d'interruption pendant ces
+    # sondages, restituer uniquement des résultats complets de même durée.
+    reference=sonder(premier)
+    secours=[reference] if reference else []
+    direct=sonder(passage)
+    if not direct or (reference and reference['plan']>direct['plan']):
+        return None,secours
+    differe=sonder(academie,True)
+    if not differe:
+        return None,secours
+    paire=[dict(l,horizon_passage=True) for l in (differe,direct)]
+    return [academie,passage]+autres,paire
+
+
 def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,budget_secondes=None,politique='historique',*,progressif=False):
     debut=monotonic()
     borne=budget_secondes is not None
@@ -720,6 +793,7 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         return apres,plan
 
     lignes=[]
+    horizon_initial=False
     selection,protege=choisir_premiers_plans(position,pid,notes,effets,borne and not toutes_suites)
     if progressif:
         if toutes_suites:
@@ -727,7 +801,15 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
         if signaler:
             signaler=progression_stable(signaler,len(selection))
         with reutiliser_offres_composites(position):
-            lignes=plans_progressifs(position,effets,selection,protege,evaluer_plan,expire,signaler)
+            secours=[]
+            if borne and not protege and not expire():
+                priorites,secours=preparer_passage_academie(position,selection,effets,evaluer_plan,expire)
+                if priorites:
+                    selection=priorites
+                    horizon_initial=True
+            lignes=plans_progressifs(position,effets,selection,protege,evaluer_plan,expire,signaler,horizon_initial)
+            if len(lignes)<len(secours):
+                lignes=secours
     else:
         for g,l in selection:
             if expire():
@@ -741,32 +823,16 @@ def plans_complets(position,notes,signaler=None,effets=None,toutes_suites=False,
     meilleure_note=max((l['plan'] for l in lignes if 'plan' in l and not l.get('passage_deconseille')),default=None)
     comparer_passage=any(l.get('plan')==meilleure_note and 'plan' in l and effets[l['groupe'],l['coup']]['passe']
                          for l in lignes)
-    if comparer_passage and not expire():
+    if horizon_initial:
+        comparer_passage=True
+    elif comparer_passage and not expire():
         cache.clear()
         comparaison=comparer_horizon_passage(lignes,effets,comparer_paiements,expire,signaler,progressif)
         comparer_passage=comparaison is not None
         if comparer_passage:
             lignes=comparaison
-        # Une tête de série par famille pour le tour supplémentaire, à horizon identique.
-        familles=set()
-        for ligne in sorted(lignes,key=lambda r:-r.get('plan',float('-inf'))):
-            g,l=ligne['groupe'],ligne['coup']
-            if 'plan' not in ligne or g in familles or g=='Passer':
-                continue
-            if expire() or len(familles)>=(2 if borne else 6):
-                break
-            familles.add(g)
-            e=effets[g,l]
-            apres,suite=comparer_paiements(g,e,passage=True,prolonger=True)
-            if progressif and (expire() or 'plan' not in suite):
-                continue
-            if progressif:
-                ligne.clear()
-                ligne.update(ligne_plan(g,l,e,apres,suite,protege),horizon_passage=True,prolonge=True)
-            else:
-                ligne.update(suite,transition=apres['derniere_action'],prolonge=True)
-            if signaler:
-                signaler(ligne,len(lignes)-1,len(lignes))
+    if comparer_passage and not expire():
+        prolonger_familles(lignes,effets,comparer_paiements,expire,signaler,progressif,borne,protege)
     for ligne in lignes:
         if expire():
             break

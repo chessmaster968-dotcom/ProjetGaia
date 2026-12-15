@@ -33,7 +33,7 @@ def verifier_initiative_extension(page,root):
         input.files=transfert.files;
         input.dispatchEvent(new Event('change',{bubbles:true}));
     }""",json.dumps(d))
-    expect(page.locator('#engine-version')).to_have_text('Moteur 221 · Rapide',timeout=90000)
+    expect(page.locator('#engine-version')).to_have_text('Moteur 222 · Rapide',timeout=90000)
     expect(page.locator('#sequences-status')).to_be_visible(timeout=120000)
     etapes=page.evaluate('window.etapesTest')
     for i in range(1,4):
@@ -93,7 +93,7 @@ def main():
             expect(page.locator('#count-total')).to_contain_text('Exemple sans estimation')
             expect(page.locator('#position')).to_contain_text('Position d’exemple')
             expect(page.locator('#app-version')).to_be_visible()
-            expect(page.locator('#app-version')).to_have_text('Version V221')
+            expect(page.locator('#app-version')).to_have_text('Version V222')
             expect(page.locator('#release-version')).to_be_hidden()
             expect(page.locator('#import')).to_be_hidden()
             expect(page.locator('#export-json')).to_be_disabled()

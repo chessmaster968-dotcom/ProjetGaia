@@ -14,7 +14,7 @@ async function initialiser() {
   }
   await Promise.all(['analyse','objectifs','factions','puissance','conversions','boosters','notation','evaluation','sequences','report','plans','actions','bga','comparer_coups'].map(async name => {
     // Revalider les modules même si la page du simulateur était en cache.
-    const response = await fetch(name + '.py?v=gaia-221', {cache:'no-cache'});
+    const response = await fetch(name + '.py?v=gaia-222', {cache:'no-cache'});
     if (!response.ok) throw Error('Module indisponible : ' + name);
     py.FS.writeFile(name + '.py', await response.text());
   }));
@@ -61,12 +61,13 @@ resultats.extend(sat for _,sat in routes)
     if(data?.type==='sequences'){
       try {
         py.globals.set('toutes_suites',data.toutesSuites===true);
-        let lot=[],dernier=-Infinity,attendreHorizon=false;
+        let lot=[],dernier=-Infinity,horizonInitial,attendreHorizon=false;
         py.globals.set('publier_plan',(texte,traites,total)=>{
           const ligne=JSON.parse(texte);
           lot.push(ligne);
-          // Une interruption doit conserver un classement à horizon commun.
-          attendreHorizon ||= ligne.horizon_passage===true;
+          // Ne retenir le lot que lors du basculement depuis des plans courts.
+          horizonInitial ??= ligne.horizon_passage===true;
+          attendreHorizon ||= !horizonInitial && ligne.horizon_passage===true;
           if(!attendreHorizon && performance.now()-dernier>1500){
             postMessage({type:'sequences',coups:lot,traites,total});
             lot=[];dernier=performance.now();
