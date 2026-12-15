@@ -108,7 +108,8 @@
 }
 .simulator-header{justify-content:space-between;margin-bottom:12px;padding-bottom:10px}
 .simulator-header h1{font-size:clamp(26px,2.4vw,36px)}
-#release-version{color:var(--gold);font-size:.84rem}
+#app-version{color:var(--gold);font-size:.9rem}
+#publication{font-size:.76rem;color:var(--muted)}
 #engine-version{font-size:.84rem;color:var(--gold)}
 #interface-version{color:var(--muted);font-size:.76rem}
 .simulator-header nav a,.position-panel a{color:#a7e9da}
@@ -145,7 +146,7 @@
 </style><link rel="stylesheet" href="assets/interface.css"><link rel="stylesheet" href="assets/factions.css">
 <main>
 <header class="simulator-header">
-<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="release-version" hidden></strong><span id="engine-version" hidden></span><small id="interface-version">Interface · Guide BGA V3</small></div>
+<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="app-version">Version V221</strong><small id="publication" hidden></small><span id="engine-version" hidden></span><small id="interface-version">Interface · Guide BGA V3</small></div>
 <nav aria-label="Navigation du projet"><a id="nav-simulateur" href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a id="nav-factions" href="factions.html">Choix des factions</a></nav>
 </header>
 <section class="position-panel" aria-label="Position de la partie">
@@ -173,6 +174,7 @@
 <p>Depuis le plateau BGA, ouvre l’extension « Projet Gaia – Importer ma table » et clique sur « Analyser cette partie ». Tu peux aussi y coller l’adresse du plateau. Chaque clic importe une nouvelle position depuis ta session.</p></details>
 </div>
 <div id="simulation-options" class="position-options" hidden>
+<p>Référentiel des règles · <strong id="release-version" hidden></strong></p>
 <label for="mode-suites">Actions personnelles en fin de plan</label><select id="mode-suites"><option value="rapide">Sélection rapide</option><option value="toutes">Comparer toutes les actions générées (plus lent)</option></select>
 <p id="simulation-diagnostics" role="status"></p>
 <div class="position-test">
@@ -1658,6 +1660,20 @@ function afficherSequences({coups=[],traites,total,error,done,nombre,modeLimite}
   +(traites===total?' · Finalisation…':' · Calcul en cours…');
  render();
 }
+// GitHub Pages fournit la révision du déploiement, même si les règles sont inchangées.
+async function afficherPublication(){
+ const badge=byId('publication');
+ try{
+  const res=await fetch('publication.txt',{cache:'no-store'});
+  if(!res.ok)return;
+  const match=/^(?:([0-9a-f]{40}) +)?([0-9]{14})$/i.exec((await res.text()).trim());
+  if(!match)return;
+  badge.textContent='Rév. '+(match[1]?.slice(0,7) || match[2]);
+  badge.hidden=false;
+ }catch{
+  // Sans réseau, la version embarquée dans la page reste visible.
+ }
+}
 async function afficherVersion(){
  const badge=byId('release-version');
  try{
@@ -1700,6 +1716,7 @@ byId('zoom-in').onclick=()=>setZoom(zoom+0.5);
 byId('zoom-reset').onclick=()=>setZoom(1);
 brancherDepartage();
 setZoom(1);
+afficherPublication();
 afficherVersion();
 if(new URLSearchParams(location.search).get('factions')==='1'){
  navigationFactions(true);
