@@ -300,8 +300,8 @@ def noter(position, diagnostics, coups_disponibles=None, details=None, rapide=Fa
     comparer(position,details,notes,cibles_accessibles,budget_secondes=BUDGET_REPORT_RAPIDE if rapide else None)
     if progression: progression('Contrôle des opportunités expirantes…')
     renoncement(position,details,notes,cibles_accessibles)
-    if progression: progression('Comparaison de l’initiative…')
-    comparer_initiative(position,details,notes,rapide=rapide)
+    comparer_initiative(position,details,notes,rapide=rapide,progression=progression)
+    if progression: progression('Préparation du classement…')
     if rapide:
         diagnostics.append('Notation rapide : paiements échantillonnés et recherche approfondie bornée ; critères stratégiques actifs.')
     return coups,notes
