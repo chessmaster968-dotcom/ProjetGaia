@@ -16,13 +16,15 @@ NOTES_SIMULEES = {'A': (0, 2, 4), 'B': (11, 8, 7), 'C': (None, 6, 5)}
 
 
 def executer(candidats=POSITIONS, scores=NOTES_SIMULEES, *, budget=30, protection=False,
-             interruption=None, signatures=None, **mode):
+             interruption=None, signatures=None, academie=None, horizon=None, **mode):
     position = {'gamestate': {'active_player': '1'}, 'players': {'1': {}}, 'board': {'roundNum': 3}}
     notes, effets = {}, {}
     for groupe, coup, priorite in candidats:
         notes.setdefault(groupe, {})[coup] = {'priorite': priorite}
         effets[groupe, coup] = dict(coup=coup, passe=groupe == 'Passer', alliance=False,
                                     cout=ZERO, gains=groupe == 'Bricolage')
+        if groupe == 'Académie' and academie:
+            effets[groupe, coup].update(academie)
     origine = deepcopy((position, effets, notes))
     horloge = 0
     operations, publications, progression = [], [], []
@@ -47,7 +49,8 @@ def executer(candidats=POSITIONS, scores=NOTES_SIMULEES, *, budget=30, protectio
         if (coup, indice) == interruption and horloge >= budget:
             options['interrompre']()
             raise AssertionError('La simulation aurait dû s’arrêter à son point de contrôle')
-        note = scores[coup][indice]
+        table = horizon if horizon and options.get('comparer_passage') else scores
+        note = table[coup][indice]
         if note is None:
             return {'raison': 'Suite non simulable'}
         resultat = {'plan': note, 'suite': f'Suite {coup}/{indice}', 'reponses': []}
@@ -77,6 +80,51 @@ def executer(candidats=POSITIONS, scores=NOTES_SIMULEES, *, budget=30, protectio
 
 def paiements(lignes):
     return [(ligne['coup'], ligne['transition']['indice_paiement'], ligne.get('plan')) for ligne in lignes]
+
+
+def verifier_academie():
+    candidats = (('Puissance', 'P', 30), ('Académie', 'Q', 20), ('Passer', 'Fin', 10))
+    courts = {'P': (2, 2.52), 'Q': (2, 2.21), 'Fin': (0, 4.28)}
+    longs = {'P': (6, 6.39), 'Q': (6, 6.51)}
+    gratuit = {'gains': {'qic': 1}}
+    options = dict(progressif=True, academie=gratuit, horizon=longs)
+
+    # La première paire reste exploitable, même si le troisième plan est interrompu.
+    for budget in (3, 4):
+        lignes, _, _, publies = executer(candidats, courts, budget=budget, interruption=('P', 1), **options)
+        assert paiements(lignes) == [('Q', 1, 6.51), ('Fin', 1, 4.28)]
+        assert all(l['horizon_passage'] for l in lignes + publies)
+        assert {l['coup'] for l in publies} == {'Q', 'Fin'}
+    lignes, _, _, publies = executer(candidats, courts, budget=3, interruption=('Q', 1), **options)
+    assert paiements(lignes) == [('P', 1, 2.52)] == paiements(publies)
+    assert 'horizon_passage' not in lignes[0]
+
+    # Toutes les variantes de paiement gardent la même échéance. L'initiative
+    # ou un autre coup peuvent encore l'emporter sur le QIC.
+    for direct, gagnant in ((4.28, 'P'), (9, 'Fin')):
+        notes = dict(courts, Fin=(0, direct))
+        lignes, _, _, publies = executer(candidats, notes, budget=6,
+            **dict(options, horizon=dict(longs, P=(7, 6.39))))
+        assert all(l['horizon_passage'] for l in lignes + publies)
+        assert max(lignes, key=lambda l: l['plan'])['coup'] == gagnant
+        assert ('P', 0, 7) in paiements(lignes)
+
+    # Construction, bonus en crédits et gains payants ne sont pas ce QIC gratuit.
+    for autre in (dict(gratuit, construction=((1, 2), 8)), {'gains': {'credits': 4}},
+                  dict(gratuit, cout=(1,) + ZERO[1:])):
+        lignes, _, _, _ = executer(candidats, courts, budget=3, progressif=True, academie=autre)
+        assert paiements(lignes) == [('P', 1, 2.52), ('Q', 1, 2.21), ('Fin', 1, 4.28)]
+    for notes in (dict(courts, Fin=(0, None)), dict(courts, P=(1, 8))):
+        lignes, _, _, publies = executer(candidats, notes, budget=6, **options)
+        assert not any(l.get('horizon_passage') for l in lignes + publies)
+
+    # Réserver une des dix places si la priorité initiale du bonus est trop basse.
+    mines = tuple(('Mine ordinaire', f'M{i}', 15) for i in range(9))
+    choix = (candidats[0], ('Passer', 'Fin', 25), *mines, ('Académie', 'Q', 1))
+    scores = {coup: (1, 1) for _, coup, _ in mines}
+    lignes, _, _, _ = executer(choix, dict(courts, **scores), budget=11,
+                               **dict(options, horizon=dict(longs, **scores)))
+    assert len(lignes) == 10 and [l['coup'] for l in lignes[:3]] == ['Q', 'Fin', 'P']
 
 
 def verifier():
@@ -145,3 +193,4 @@ def verifier():
 
 if __name__ == '__main__':
     verifier()
+    verifier_academie()

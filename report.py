@@ -12,7 +12,7 @@ from evaluation import Evaluation, evaluation, estimation_ouverture, estimation_
 
 UNITES=('crédits','minerai','connaissance','QIC','charge','jeton','PV')
 MAX_CANDIDATS=4
-VERSION_INITIATIVE=221
+VERSION_INITIATIVE=222
 BUDGET_REPORT_RAPIDE=8.0
 
 

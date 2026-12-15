@@ -146,7 +146,7 @@
 </style><link rel="stylesheet" href="assets/interface.css"><link rel="stylesheet" href="assets/factions.css">
 <main>
 <header class="simulator-header">
-<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="app-version">Version V221</strong><small id="publication" hidden></small><span id="engine-version" hidden></span><small id="interface-version">Interface · Guide BGA V3</small></div>
+<div class="simulator-brand"><h1>Projet Gaia</h1><strong id="app-version">Version V222</strong><small id="publication" hidden></small><span id="engine-version" hidden></span><small id="interface-version">Interface · Guide BGA V3</small></div>
 <nav aria-label="Navigation du projet"><a id="nav-simulateur" href="index.html" aria-current="page">Simulateur</a><a href="coverage.html">Couverture des règles</a><a id="nav-factions" href="factions.html">Choix des factions</a></nav>
 </header>
 <section class="position-panel" aria-label="Position de la partie">
@@ -1300,7 +1300,7 @@ byId('alliance-numero').onchange=e=>{
 };
 // L’extension peut ouvrir la même page plusieurs fois de suite.
 function nouveauMoteur(){
- return new Worker('lecteur.js?v=gaia-221&chargement='+Date.now());
+ return new Worker('lecteur.js?v=gaia-222&chargement='+Date.now());
 }
 let worker, version=0;
 let sourceTestPosition;

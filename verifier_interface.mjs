@@ -222,3 +222,28 @@ for(const [source,attendu] of [['a'.repeat(40)+' 20260314123456','Rév. aaaaaaa'
  if(attendu)assert.equal(badge.textContent,attendu);
 }
 console.log('Version du simulateur distincte des règles, révision publiée et repli local vérifiés.');
+
+// Exécuter le vrai gestionnaire du worker en remplaçant seulement le calcul Pyodide.
+async function lotsPlans(horizons){
+ const messages=[],variables=new Map();
+ let temps=0;
+ const python={
+  globals:variables,
+  runPython(){
+   horizons.forEach((horizon_passage,i)=>{
+    temps+=2000;
+    variables.get('publier_plan')(JSON.stringify({horizon_passage}),i+1,horizons.length);
+   });
+   return horizons.length;
+  }
+ };
+ const charger=new Function('postMessage','performance','python',
+  'let onmessage;\n'+w+'\nruntime=python; return onmessage;');
+ await charger(m=>messages.push(m),{now:()=>temps},python)({data:{type:'sequences'}});
+ assert.ok(messages.at(-1).done);
+ assert.equal(messages.flatMap(m=>m.coups).length,horizons.length);
+ return messages.map(m=>m.coups.length);
+}
+assert.deepEqual(await lotsPlans([true,true,true]),[1,1,1,0]);
+assert.deepEqual(await lotsPlans([false,false,true,true]),[1,1,2]);
+console.log('Plans à horizon commun publiés immédiatement ou après basculement complet.');
