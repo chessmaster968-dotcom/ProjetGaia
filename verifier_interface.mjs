@@ -126,3 +126,37 @@ assert.equal(badgeHorsLigne.hidden,false);
 console.log('Bandeau : version du référentiel, changement de version et indisponibilité vérifiés.');
 assert.match(h,/id="interface-version"[^>]*>Interface · Guide BGA V3/);
 console.log('Guide V3 : construction, technologie et recherche séparées.');
+
+ 
+// Export local : source brute intacte, indépendante de l'archivage et du moteur.
+assert.match(h,/id="export-json"[^>]* disabled/);
+const boutonsExport={'save-test-position':{},'export-json':{}};
+const telechargements=[],liberations=[];
+let blobExport;
+const apiExport=new Function('byId','URL','document','setTimeout',
+ `let sourceTestPosition, envoiTestEnCours=false;
+ ${extract(h,'function actualiserBoutonTest()','byId(\'save-test-position\').onclick=')}
+ return {source(s,envoi=false){sourceTestPosition=s;envoiTestEnCours=envoi;actualiserBoutonTest();},clic:byId('export-json').onclick};`)(
+ id=>boutonsExport[id],
+ {createObjectURL(blob){blobExport=blob;return 'blob:position';},revokeObjectURL(url){liberations.push(url);}},
+ {body:{append(){}},createElement(tag){assert.equal(tag,'a');return {click(){telechargements.push([this.href,this.download]);},remove(){}};}},
+ callback=>callback());
+apiExport.source(undefined);
+assert.equal(boutonsExport['export-json'].disabled,true);
+apiExport.clic();
+assert.equal(telechargements.length,0);
+const brut='  {"notifications":{"move_nbr":165},"players":{"1":{"name":"Étoile"}}}\n';
+apiExport.source(brut,true);
+assert.equal(boutonsExport['save-test-position'].disabled,true);
+assert.equal(boutonsExport['export-json'].disabled,false);
+apiExport.clic();
+assert.deepEqual(telechargements,[['blob:position','gaia-bga-coup-165.json']]);
+assert.equal(await blobExport.text(),brut);
+assert.equal(blobExport.type,'application/json;charset=utf-8');
+assert.deepEqual(liberations,['blob:position']);
+apiExport.source('{"players":{}}');
+apiExport.clic();
+assert.equal(telechargements.at(-1)[1],'gaia-bga-coup-inconnu.json');
+apiExport.source(undefined);
+assert.equal(boutonsExport['export-json'].disabled,true);
+console.log('Export JSON : source brute, nom, disponibilité et remise à zéro vérifiés.');

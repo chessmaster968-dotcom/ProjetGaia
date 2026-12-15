@@ -25,9 +25,17 @@ def main():
             expect(page.locator('#count-total')).to_contain_text('Exemple sans estimation')
             expect(page.locator('#position')).to_contain_text('Position d’exemple')
             expect(page.locator('#import')).to_be_hidden()
+            expect(page.locator('#export-json')).to_be_disabled()
             page.locator('#position-import-button').click()
             expect(page.locator('#import')).to_be_visible()
             page.locator('#import').set_input_files(str(export))
+            # The export must not wait for notation or anticipation.
+            expect(page.locator('#export-json')).to_be_enabled()
+            with page.expect_download() as transfert:
+                page.locator('#export-json').click()
+            telechargement = transfert.value
+            assert telechargement.suggested_filename.startswith('gaia-bga-coup-')
+            assert telechargement.path().read_bytes() == export.read_bytes()
             expect(page.locator('#sequences-status')).to_be_visible(timeout=180000)
             expect(page.locator('#position')).to_contain_text('Position importée')
             expect(page.locator('#import')).to_be_hidden()
