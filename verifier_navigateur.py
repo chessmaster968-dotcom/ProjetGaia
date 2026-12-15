@@ -10,6 +10,42 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 
+def verifier_copie_extension(page, root):
+    # Même transfert de fichier que l'extension. Seul l'exemple public est copié.
+    source = (root / 'coup61.json').read_text(encoding='utf-8')
+    page.clock.install()
+    page.evaluate("""source => {
+        window.Worker = class { postMessage(){} terminate(){} };
+        const transfert = new DataTransfer();
+        transfert.items.add(new File([source], 'position-bga.json', {type:'application/json'}));
+        const input = document.querySelector('#import');
+        input.files = transfert.files;
+        input.dispatchEvent(new Event('change', {bubbles:true}));
+    }""", source)
+    expect(page.locator('#decision')).to_contain_text('Chargement du moteur')
+    page.clock.fast_forward(121000)
+    expect(page.locator('#decision')).to_contain_text('limite de 120 secondes')
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'],
+                                   origin=page.evaluate('location.origin'))
+    page.locator('#copy-json').click()
+    expect(page.locator('#export-status')).to_contain_text('JSON copié')
+    assert page.evaluate('navigator.clipboard.readText()') == source
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async () => {throw new Error('Refus simulé');}}
+    })""")
+    page.locator('#copy-json').click()
+    texte = page.locator('#export-text')
+    expect(texte).to_be_visible()
+    expect(texte).to_be_focused()
+    assert texte.evaluate('el => el.value.slice(el.selectionStart, el.selectionEnd)') == source
+    expect(page.locator('#decision')).to_contain_text('limite de 120 secondes')
+    page.evaluate("analyserImport('{}')")
+    expect(texte).to_be_hidden()
+    expect(texte).to_have_value('')
+    expect(page.locator('#export-json')).to_be_disabled()
+    expect(page.locator('#copy-json')).to_be_hidden()
+
+
 def main():
     export=Path(sys.argv[1]).resolve()
     root=Path(__file__).resolve().parent
@@ -26,16 +62,21 @@ def main():
             expect(page.locator('#position')).to_contain_text('Position d’exemple')
             expect(page.locator('#import')).to_be_hidden()
             expect(page.locator('#export-json')).to_be_disabled()
+            expect(page.locator('#export-hint')).to_be_visible()
+            expect(page.locator('#copy-json')).to_be_hidden()
             page.locator('#position-import-button').click()
             expect(page.locator('#import')).to_be_visible()
             page.locator('#import').set_input_files(str(export))
             # The export must not wait for notation or anticipation.
             expect(page.locator('#export-json')).to_be_enabled()
+            expect(page.locator('#export-hint')).to_be_hidden()
+            expect(page.locator('#copy-json')).to_be_visible()
             with page.expect_download() as transfert:
                 page.locator('#export-json').click()
             telechargement = transfert.value
             assert telechargement.suggested_filename.startswith('gaia-bga-coup-')
             assert telechargement.path().read_bytes() == export.read_bytes()
+            expect(page.locator('#export-status')).to_contain_text(telechargement.suggested_filename)
             expect(page.locator('#sequences-status')).to_be_visible(timeout=180000)
             expect(page.locator('#position')).to_contain_text('Position importée')
             expect(page.locator('#import')).to_be_hidden()
@@ -118,6 +159,7 @@ def main():
             expect(page.locator('#classement-complet')).to_be_checked()
             expect(page.locator('#moves tr').first).to_be_visible()
             expect(page.locator('#count-filtre')).to_contain_text('avec ces filtres')
+            verifier_copie_extension(page, root)
             assert not erreurs, erreurs
             print(json.dumps(dict(decisions=synthese,variantes=total,chromium='OK')))
             browser.close()

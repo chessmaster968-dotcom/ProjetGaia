@@ -118,6 +118,10 @@
 #position{margin:0;color:#e3edf3;font-size:.94rem}
 .position-actions{gap:8px}
 .position-actions button{font-size:.88rem}
+#export-json:disabled{color:#a7bac5;background:transparent;border-color:#536873;cursor:not-allowed}
+#export-hint{margin:6px 0 0;color:#bacbd4;font-size:.86rem}
+#export-status{color:#ffda87;overflow-wrap:anywhere}
+#export-text{width:100%;margin-top:8px;padding:8px;border:1px solid #68818d;border-radius:6px;color:#e3edf3;background:#10232f}
 #position-import-button{background:#ecc77e;border-color:#ecc77e;color:#132330;font-weight:650}
 .position-actions button[aria-expanded=true]{outline:1px solid #e8c987;outline-offset:2px}
 .position-options{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
@@ -149,8 +153,12 @@
 <div class="position-actions">
 <button id="position-import-button" type="button" aria-expanded="false" aria-controls="import-position">Importer une position</button>
 <button id="export-json" type="button" disabled title="Télécharger la position importée, même pendant le calcul">Exporter le JSON</button>
+<button id="copy-json" type="button" hidden>Copier le JSON</button>
 <button id="position-options-button" type="button" aria-expanded="false" aria-controls="simulation-options">Options avancées</button>
 </div></div>
+<p id="export-hint">Pour exporter une position, importe-la d’abord depuis BGA ou un fichier.</p>
+<p id="export-status" role="status"></p>
+<textarea id="export-text" aria-label="JSON de la position à copier" readonly spellcheck="false" rows="4" hidden></textarea>
 <div id="import-position" class="position-options" hidden>
 <div class="import-sources">
 <div><label for="import">Fichier exporté depuis BGA (.json)</label><input id="import" type="file" accept=".json,application/json"></div>
@@ -1327,16 +1335,47 @@ byId('forget-test-token').onclick=()=>{oublierJetonTest();retourEnregistrementTe
 function actualiserBoutonTest(){
  byId('save-test-position').disabled=!sourceTestPosition||envoiTestEnCours;
  byId('export-json').disabled=!sourceTestPosition;
+ byId('copy-json').hidden=!sourceTestPosition;
+ byId('export-hint').hidden=!!sourceTestPosition;
+ if(!sourceTestPosition){actionExport++;afficherRetourExport('');}
 }
+let actionExport=0;
+function afficherRetourExport(message,selection=false){
+ const texte=byId('export-text');
+ texte.hidden=!selection;
+ texte.value=selection?sourceTestPosition:'';
+ byId('export-status').textContent=message;
+ if(selection){texte.focus();texte.select();}
+}
+byId('copy-json').onclick=async()=>{
+ if(!sourceTestPosition)return;
+ const action=++actionExport;
+ afficherRetourExport('Copie en cours…');
+ try{
+  await navigator.clipboard.writeText(sourceTestPosition);
+  if(action===actionExport)afficherRetourExport('JSON copié. Tu peux le coller dans la conversation.');
+ }catch{
+  if(action===actionExport)afficherRetourExport('Copie automatique indisponible. Le JSON est sélectionné. Utilise Ctrl+C ou le menu Copier.',true);
+ }
+};
 byId('export-json').onclick=()=>{
  if(!sourceTestPosition)return;
- const d=JSON.parse(sourceTestPosition);
- const coup=String(d.notifications?.move_nbr??'inconnu').replace(/[^a-zA-Z0-9_-]/g,'')||'inconnu';
- const url=URL.createObjectURL(new Blob([sourceTestPosition],{type:'application/json;charset=utf-8'}));
- const lien=document.createElement('a');
- lien.href=url;lien.download='gaia-bga-coup-'+coup+'.json';
- document.body.append(lien);
- try{lien.click();}finally{lien.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ actionExport++;
+ try{
+  const d=JSON.parse(sourceTestPosition);
+  const coup=String(d.notifications?.move_nbr??'inconnu').replace(/[^a-zA-Z0-9_-]/g,'')||'inconnu';
+  const lien=document.createElement('a');
+  lien.download='gaia-bga-coup-'+coup+'.json';
+  const url=URL.createObjectURL(new Blob([sourceTestPosition],{type:'application/json;charset=utf-8'}));
+  try{
+   lien.href=url;
+   document.body.append(lien);
+   lien.click();
+  }finally{lien.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  afficherRetourExport('Téléchargement demandé pour '+lien.download+'. Si le fichier n’apparaît pas, clique sur « Copier le JSON ».');
+ }catch{
+  afficherRetourExport('Téléchargement impossible. Le JSON est sélectionné. Utilise Ctrl+C ou le menu Copier.',true);
+ }
 };
 byId('save-test-position').onclick=async()=>{
  if(!sourceTestPosition||envoiTestEnCours)return;
